@@ -1,0 +1,26 @@
+{
+  "name": "adma-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.34.3",
+  "scripts": {
+    "dev": "corepack pnpm --filter @adma/frontend dev",
+    "dev:frontend": "corepack pnpm --filter @adma/frontend dev",
+    "dev:backend": "corepack pnpm --filter @adma/backend dev",
+    "build": "corepack pnpm --filter @adma/frontend build",
+    "build:frontend": "corepack pnpm --filter @adma/frontend build",
+    "build:backend": "corepack pnpm --filter @adma/backend build",
+    "build:database": "corepack pnpm --filter @adma/database build",
+    "build:all": "corepack pnpm -r --if-present build",
+    "typecheck": "corepack pnpm -r --if-present typecheck",
+    "verify": "corepack pnpm typecheck && corepack pnpm build:all",
+    "preview": "corepack pnpm --filter @adma/frontend preview",
+    "format": "corepack pnpm --filter @adma/frontend format",
+    "db:up": "docker compose -f database/docker-compose.yml up -d postgres",
+    "db:down": "docker compose -f database/docker-compose.yml down",
+    "db:migrate": "corepack pnpm --filter @adma/database migration:run",
+    "db:status": "corepack pnpm --filter @adma/database migration:show",
+    "db:revert": "corepack pnpm --filter @adma/database migration:revert",
+    "db:seed": "corepack pnpm --filter @adma/database seed"
+  }
+}

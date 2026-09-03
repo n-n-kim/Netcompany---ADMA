@@ -1,0 +1,44 @@
+@baseUrl = http://localhost:3001/api
+@clubId = 00000000-0000-4000-8000-000000000001
+
+### Liveness
+GET {{baseUrl}}/health
+
+### Database readiness
+GET {{baseUrl}}/health/ready
+
+### Clubs: server-side search, filter, sort, and pagination
+GET {{baseUrl}}/clubs?search=club&status=ACTIVE&page=1&limit=10&sortBy=name&sortOrder=asc
+
+### Club detail
+GET {{baseUrl}}/clubs/{{clubId}}
+
+### Create club
+POST {{baseUrl}}/clubs
+Content-Type: application/json
+
+{
+  "name": "Demo Club",
+  "code": "DEMO",
+  "description": "Safe record for local API exploration",
+  "status": "ACTIVE"
+}
+
+### Update club
+PATCH {{baseUrl}}/clubs/{{clubId}}
+Content-Type: application/json
+
+{
+  "description": "Updated through the ADMA API"
+}
+
+### Deactivate club
+PATCH {{baseUrl}}/clubs/{{clubId}}/status
+Content-Type: application/json
+
+{
+  "status": "INACTIVE"
+}
+
+### Scaffold status example
+GET {{baseUrl}}/budget-plans/status

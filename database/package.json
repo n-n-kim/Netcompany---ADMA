@@ -1,0 +1,25 @@
+{
+  "name": "@adma/database",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ADMA PostgreSQL migrations and seed data",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "migration:run": "typeorm-ts-node-commonjs -d typeorm.datasource.ts migration:run",
+    "migration:revert": "typeorm-ts-node-commonjs -d typeorm.datasource.ts migration:revert",
+    "migration:show": "typeorm-ts-node-commonjs -d typeorm.datasource.ts migration:show",
+    "seed": "ts-node seeds/run-seed.ts"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.2",
+    "pg": "^8.16.3",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^0.3.27"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.3",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.3"
+  }
+}
