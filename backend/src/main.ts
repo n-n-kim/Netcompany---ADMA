@@ -49,3 +49,4 @@ function parseCorsOrigins(value: string): string[] | boolean {
 }
 
 void bootstrap();
+
