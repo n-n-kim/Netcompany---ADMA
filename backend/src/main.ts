@@ -1,16 +1,17 @@
 import { ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import type { EnvConfig } from "./config/env.config";
 import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./modules/app/app.module";
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
-  const configService = app.get(ConfigService);
+  const configService = app.get<ConfigService<EnvConfig, true>>(ConfigService);
 
   app.setGlobalPrefix("api");
   app.enableCors({
-    origin: parseCorsOrigins(configService.get<string>("CORS_ORIGINS", "")),
+    origin: parseCorsOrigins(configService.get("cors.origins", { infer: true })),
     credentials: true,
   });
   app.useGlobalPipes(
@@ -21,9 +22,8 @@ async function bootstrap(): Promise<void> {
       transformOptions: { enableImplicitConversion: false },
     }),
   );
-  app.enableShutdownHooks();
 
-  if (configService.get<string>("NODE_ENV", "development") !== "production") {
+  if (configService.get("env", { infer: true }) !== "production") {
     const swaggerConfig = new DocumentBuilder()
       .setTitle("ADMA API")
       .setDescription("After Dark Management Application API")
@@ -36,7 +36,7 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  await app.listen(configService.get<number>("PORT", 3001));
+  await app.listen(configService.get("port", { infer: true }));
 }
 
 function parseCorsOrigins(value: string): string[] | boolean {

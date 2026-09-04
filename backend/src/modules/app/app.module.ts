@@ -7,7 +7,7 @@ import { BudgetCatalogModule } from "../budget-catalog/budget-catalog.module";
 import { BudgetPlansModule } from "../budget-plans/budget-plans.module";
 import { ClubsModule } from "../clubs/clubs.module";
 import { ConfigurationModule } from "../configuration/configuration.module";
-import { environmentValidationSchema } from "../../config/environment.validation";
+import { envConfig, validate } from "../../config/env.config";
 import { createTypeOrmOptions } from "../../config/typeorm.config";
 import { EventsModule } from "../events/events.module";
 import { ExpensesModule } from "../expenses/expenses.module";
@@ -20,8 +20,8 @@ import { ReportsModule } from "../reports/reports.module";
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
-      validationSchema: environmentValidationSchema,
-      validationOptions: { abortEarly: false },
+      load: [envConfig],
+      validate,
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
