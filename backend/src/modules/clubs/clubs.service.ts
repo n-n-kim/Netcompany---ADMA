@@ -5,24 +5,15 @@ import {
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { QueryFailedError, Repository } from "typeorm";
-import { CreateClubDto } from "./dto/create-club.dto";
+import { CreateClubDto } from "./dto/request/create-club.dto";
 import {
   ClubSortBy,
   ListClubsQueryDto,
   SortOrder,
-} from "./dto/list-clubs-query.dto";
-import { UpdateClubDto } from "./dto/update-club.dto";
+} from "./dto/query/list-clubs-query.dto";
+import { UpdateClubDto } from "./dto/request/update-club.dto";
 import { Club, ClubStatus } from "./entities/club.entity";
-
-export interface PaginatedClubs {
-  data: Club[];
-  meta: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
-}
+import { PaginatedClubsDto } from "./dto/response/paginated-clubs.dto";
 
 interface PostgresDriverError {
   code?: string;
@@ -42,9 +33,9 @@ export class ClubsService {
   constructor(
     @InjectRepository(Club)
     private readonly clubRepository: Repository<Club>,
-  ) {}
+  ) { }
 
-  async findAll(query: ListClubsQueryDto): Promise<PaginatedClubs> {
+  async findAll(query: ListClubsQueryDto): Promise<PaginatedClubsDto> {
     const builder = this.clubRepository.createQueryBuilder("club");
 
     if (query.search) {

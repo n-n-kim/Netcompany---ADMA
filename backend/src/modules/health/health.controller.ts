@@ -5,7 +5,7 @@ import { HealthService, type HealthResponse } from "./health.service";
 @ApiTags("health")
 @Controller("health")
 export class HealthController {
-  constructor(private readonly healthService: HealthService) {}
+  constructor(private readonly healthService: HealthService) { }
 
   @Get()
   @ApiOperation({ summary: "Check API process liveness" })

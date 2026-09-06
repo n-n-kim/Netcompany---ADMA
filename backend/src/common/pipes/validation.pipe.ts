@@ -5,7 +5,8 @@ import { ZodSchema } from 'zod';
 export class ZodValidationPipe implements PipeTransform {
   transform(value: unknown, metadata: ArgumentMetadata) {
     const metatype = metadata.metatype as any;
-    const schema: ZodSchema | undefined = metatype?.zodSchema;
+    // Hỗ trợ cả ZodSchema tĩnh từ nestjs-zod (metatype.schema) và custom (metatype.zodSchema)
+    const schema: ZodSchema | undefined = metatype?.schema || metatype?.zodSchema;
     if (!schema) return value;
     const result = schema.safeParse(value);
     if (!result.success) {

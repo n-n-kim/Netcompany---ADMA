@@ -14,6 +14,9 @@ import { ExpensesModule } from "../expenses/expenses.module";
 import { HealthModule } from "../health/health.module";
 import { IamModule } from "../iam/iam.module";
 import { ReportsModule } from "../reports/reports.module";
+import { APP_GUARD, APP_PIPE } from "@nestjs/core";
+import { JwtAccessGuard } from "src/common/guards/jwt-access.guard";
+import { ZodValidationPipe } from "src/common/pipes/validation.pipe";
 
 @Module({
   imports: [
@@ -38,7 +41,18 @@ import { ReportsModule } from "../reports/reports.module";
     ExpensesModule,
     ReportsModule,
     AuditModule,
+    
   ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: JwtAccessGuard
+    },
+    {
+      provide: APP_PIPE,
+      useClass: ZodValidationPipe
+    }
+  ]
 })
 export class AppModule {}
 

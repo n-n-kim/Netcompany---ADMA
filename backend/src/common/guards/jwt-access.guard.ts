@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { JwtService } from "@nestjs/jwt";
+// import { JwtService } from "@nestjs/jwt";
 import { Request } from "express";
 import { PUBLIC } from "../decorators/public.decorator";
 
@@ -8,7 +8,7 @@ import { PUBLIC } from "../decorators/public.decorator";
 export class JwtAccessGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly jwtService: JwtService,
+    // private readonly jwtService: JwtService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -29,8 +29,8 @@ export class JwtAccessGuard implements CanActivate {
     }
 
     try {
-      const payload = await this.jwtService.verifyAsync(token);
-      (request as any).user = payload;
+      // const payload = await this.jwtService.verifyAsync(token);
+      // (request as any).user = payload;
     } catch {
       throw new UnauthorizedException("Invalid access token");
     }

@@ -16,22 +16,23 @@ import {
   ApiOperation,
   ApiTags,
 } from "@nestjs/swagger";
-import { ClubsService, type PaginatedClubs } from "./clubs.service";
-import { CreateClubDto } from "./dto/create-club.dto";
-import { ListClubsQueryDto } from "./dto/list-clubs-query.dto";
-import { UpdateClubStatusDto } from "./dto/update-club-status.dto";
-import { UpdateClubDto } from "./dto/update-club.dto";
+import { ClubsService } from "./clubs.service";
+import { CreateClubDto } from "./dto/request/create-club.dto";
+import { ListClubsQueryDto } from "./dto/query/list-clubs-query.dto";
+import { UpdateClubStatusDto } from "./dto/request/update-club-status.dto";
+import { UpdateClubDto } from "./dto/request/update-club.dto";
+import { PaginatedClubsDto } from "./dto/response/paginated-clubs.dto";
 import { Club } from "./entities/club.entity";
 
 @ApiTags("clubs")
 @Controller("clubs")
 export class ClubsController {
-  constructor(private readonly clubsService: ClubsService) {}
+  constructor(private readonly clubsService: ClubsService) { }
 
   @Get()
   @ApiOperation({ summary: "List and search clubs" })
-  @ApiOkResponse({ description: "Paginated clubs" })
-  findAll(@Query() query: ListClubsQueryDto): Promise<PaginatedClubs> {
+  @ApiOkResponse({ description: "Paginated clubs", type: PaginatedClubsDto })
+  findAll(@Query() query: ListClubsQueryDto): Promise<PaginatedClubsDto> {
     return this.clubsService.findAll(query);
   }
 
