@@ -15,14 +15,7 @@ async function bootstrap(): Promise<void> {
     origin: parseCorsOrigins(configService.get("cors.origins", { infer: true })),
     credentials: true,
   });
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: { enableImplicitConversion: false },
-    }),
-  );
+
   app.useGlobalFilters(new GlobalExceptionFilter());
 
   if (configService.get("env", { infer: true }) !== "production") {
