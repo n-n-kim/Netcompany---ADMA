@@ -1,5 +1,8 @@
 # ADMA API
 
+Authentication setup and endpoints: [Authentication](../docs/authentication.md).
+`JWT_SECRET` is now required; provision an account before using protected endpoints.
+
 NestJS modular-monolith backend for the ADMA application. The global prefix is
 `/api`. Swagger is served at `/api/docs` outside production.
 
@@ -33,5 +36,5 @@ seed UUIDs are used only for new rows, while an existing row keeps its ID when
 the seed matches its club code.
 
 Database schema changes are migration-only; TypeORM synchronization is disabled.
-Authentication and authorization are not implemented yet; the Bearer scheme in
-Swagger is contract preparation only.
+Authentication supports ADMA password login, Google ID tokens, rotating refresh
+cookies and session revocation. Role/club authorization remains deferred.

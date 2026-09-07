@@ -11,15 +11,21 @@ export interface EnvConfig {
   readonly cors: {
     readonly origins: string;
   };
+  readonly auth: {
+    readonly jwtSecret: string;
+    readonly googleClientId: string;
+  };
 }
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-  PORT: z.string().transform(Number).default(3001),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   DATABASE_URL: z.string().url(),
   DATABASE_SSL: z.preprocess((val) => val === "true" || val === true, z.boolean()),
   DATABASE_LOGGING: z.preprocess((val) => val === "true" || val === true, z.boolean()),
   CORS_ORIGINS: z.string(),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must contain at least 32 characters'),
+  GOOGLE_CLIENT_ID: z.string().default(''),
 });
 
 export function validate(config: Record<string, unknown>) {
@@ -47,5 +53,9 @@ export const envConfig = (): EnvConfig => ({
   },
   cors: {
     origins: process.env.CORS_ORIGINS || "http://localhost:5173,http://localhost:8443",
+  },
+  auth: {
+    jwtSecret: process.env.JWT_SECRET!,
+    googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   },
 });

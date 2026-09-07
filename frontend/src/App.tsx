@@ -1,4 +1,6 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import Login from './pages/Login';
 import { AppProvider } from './context/AppContext';
 import { AppShell } from './components/Shell';
 
@@ -47,9 +49,24 @@ import ExpenseReport from './pages/expenses/ExpenseReport';
 import Reports from './pages/Reports';
 
 export default function App() {
+  return <BrowserRouter><AuthProvider><AuthenticatedApp /></AuthProvider></BrowserRouter>;
+}
+
+function AuthenticatedApp() {
+  const { user, loading, error, retry } = useAuth();
+  const location = useLocation();
+  if (loading) return <main className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-500" role="status">Loading your session…</main>;
+  if (error) return <main className="min-h-screen flex flex-col gap-4 items-center justify-center bg-slate-50"><p role="alert">{error}</p><button onClick={retry} className="rounded bg-slate-900 px-4 py-2 text-white">Retry</button></main>;
+  if (!user) {
+    return location.pathname === '/login' ? <Login /> : <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
+  }
+  if (location.pathname === '/login') {
+    const from = (location.state as { from?: unknown } | null)?.from;
+    const destination = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login') ? from : '/dashboard';
+    return <Navigate to={destination} replace />;
+  }
   return (
-    <BrowserRouter>
-      <AppProvider>
+      <AppProvider key={user.id}>
         <AppShell>
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -118,6 +135,5 @@ export default function App() {
           </Routes>
         </AppShell>
       </AppProvider>
-    </BrowserRouter>
   );
 }

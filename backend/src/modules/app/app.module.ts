@@ -15,8 +15,8 @@ import { HealthModule } from "../health/health.module";
 import { IamModule } from "../iam/iam.module";
 import { ReportsModule } from "../reports/reports.module";
 import { APP_GUARD, APP_PIPE } from "@nestjs/core";
-import { JwtAccessGuard } from "src/common/guards/jwt-access.guard";
-import { ZodValidationPipe } from "src/common/pipes/validation.pipe";
+import { JwtAccessGuard } from "../../common/guards/jwt-access.guard";
+import { ZodValidationPipe } from "../../common/pipes/validation.pipe";
 
 @Module({
   imports: [

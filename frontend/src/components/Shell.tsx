@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { ROLES, type Role } from '../data/mock';
 import { ToastContainer } from './ui';
 
@@ -152,7 +153,15 @@ function Sidebar({ collapsed }: { collapsed: boolean }) {
 
 // ─── Header ───────────────────────────────────────────────────────────────────
 function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
-  const { state, dispatch, currentUser } = useApp();
+  const { state, currentUser, toast } = useApp();
+  const { signOut } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+  const logout = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try { await signOut(); navigate('/login', { replace: true }); }
+    catch { toast('Unable to sign out. Please check your connection and try again.', 'error'); setSigningOut(false); }
+  };
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -192,16 +201,9 @@ function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
 
       <div className="flex-1" />
 
-      {/* Role switcher */}
+      {/* Role supplied by the signed-in account */}
       <div className="flex items-center gap-2">
-        <span className="text-[11px] text-slate-400 font-medium uppercase tracking-wide hidden lg:block">View as</span>
-        <select
-          value={state.role}
-          onChange={e => dispatch({ type: 'SET_ROLE', role: e.target.value as Role })}
-          className="h-7 px-2 border border-slate-200 rounded text-xs text-slate-600 font-medium bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
-        </select>
+        <span className="px-2 py-1 rounded text-xs text-slate-600 font-medium bg-slate-50">{ROLES.find(role => role.value === state.role)?.label}</span>
       </div>
 
       {/* Notification bell */}
@@ -258,9 +260,8 @@ function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
         </button>
         {profileOpen && (
           <div className="absolute right-0 top-full mt-1.5 w-40 bg-white border border-gray-200 rounded shadow-lg z-50">
-            {['Profile', 'Settings', 'Sign Out'].map(item => (
-              <button key={item} className="w-full text-left px-4 py-2 text-xs text-slate-600 hover:bg-gray-50 first:rounded-t last:rounded-b">{item}</button>
-            ))}
+            <p className="px-4 py-2 text-xs text-slate-500 break-words">{currentUser.email}</p>
+            <button onClick={() => void logout()} disabled={signingOut} className="w-full text-left px-4 py-2 text-xs text-slate-600 hover:bg-gray-50 rounded-b disabled:opacity-50">{signingOut ? 'Signing out…' : 'Sign Out'}</button>
           </div>
         )}
       </div>

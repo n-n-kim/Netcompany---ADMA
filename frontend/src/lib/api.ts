@@ -32,9 +32,10 @@ function errorMessage(payload: unknown, fallback: string) {
   return typeof error === "string" && error.trim() ? error : fallback;
 }
 
-export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+async function rawRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
+  headers.set("X-ADMA-CSRF", "1");
 
   if (options.json !== undefined) {
     headers.set("Content-Type", "application/json");
@@ -42,6 +43,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 
   const response = await fetch(requestUrl(path), {
     ...options,
+    credentials: 'include',
+    cache: 'no-store',
     headers,
     body: options.json === undefined ? undefined : JSON.stringify(options.json),
   });
@@ -68,6 +71,47 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   return payload as T;
+}
+
+// Serialize cookie-changing requests across tabs as well as within this tab.
+let sessionQueue: Promise<unknown> = Promise.resolve();
+export function withSessionLock<T>(operation: () => Promise<T>): Promise<T> {
+  const run = async (): Promise<T> => navigator.locks
+    ? await navigator.locks.request('adma-session', operation)
+    : await operation();
+  const result = sessionQueue.then(run, run);
+  sessionQueue = result.catch(() => undefined);
+  return result;
+}
+
+let refreshing: Promise<void> | null = null;
+function renewSession(): Promise<void> {
+  if (!refreshing) {
+    refreshing = withSessionLock(async () => {
+      // Another tab/request may already have renewed the shared cookies.
+      try { await rawRequest('/auth/me'); return; }
+      catch (error) { if (!(error instanceof ApiError) || error.status !== 401) throw error; }
+      await rawRequest('/auth/refresh', { method: 'POST' });
+    }).finally(() => { refreshing = null; });
+  }
+  return refreshing;
+}
+
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  try { return await rawRequest<T>(path, options); }
+  catch (error) {
+    const canRefresh = !path.startsWith('/auth/') || path === '/auth/me';
+    if (!(error instanceof ApiError) || error.status !== 401 || !canRefresh) throw error;
+    try {
+      await renewSession();
+      return await rawRequest<T>(path, options);
+    } catch (refreshError) {
+      if (refreshError instanceof ApiError && refreshError.status === 401) {
+        window.dispatchEvent(new Event('adma:session-expired'));
+      }
+      throw refreshError;
+    }
+  }
 }
 
 export function getApiErrorMessage(error: unknown, fallback = "Unable to reach the server.") {

@@ -1,7 +1,8 @@
 import { createContext, useContext, useReducer, type ReactNode } from 'react';
+import { useAuth, type AuthUser } from './AuthContext';
 import {
   type Role, type BudgetPlan, type AdjustmentRequest, type Invoice, type EventRecord,
-  BUDGET_PLANS, ADJUSTMENT_REQUESTS, INVOICES, EVENTS, CURRENT_USER_BY_ROLE, USERS,
+  BUDGET_PLANS, ADJUSTMENT_REQUESTS, INVOICES, EVENTS,
 } from '../data/mock';
 
 interface Toast {
@@ -21,7 +22,6 @@ interface AppState {
 }
 
 type AppAction =
-  | { type: 'SET_ROLE'; role: Role }
   | { type: 'UPDATE_PLAN_STATUS'; planId: string; status: BudgetPlan['status'] }
   | { type: 'UPDATE_ADJUSTMENT_STATUS'; id: string; status: AdjustmentRequest['status'] }
   | { type: 'UPDATE_INVOICE_STATUS'; id: string; status: Invoice['status']; reviewedBy?: string; reviewNote?: string; reviewedAt?: string }
@@ -35,8 +35,6 @@ type AppAction =
 
 function reducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
-    case 'SET_ROLE':
-      return { ...state, role: action.role };
     case 'UPDATE_PLAN_STATUS':
       return {
         ...state,
@@ -91,12 +89,13 @@ const AppContext = createContext<{
   state: AppState;
   dispatch: React.Dispatch<AppAction>;
   toast: (message: string, type?: Toast['type']) => void;
-  currentUser: (typeof USERS)[number];
+  currentUser: AuthUser;
 } | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [state, dispatch] = useReducer(reducer, {
-    role: 'chairman',
+    role: user!.role,
     budgetPlans: BUDGET_PLANS,
     adjustments: ADJUSTMENT_REQUESTS,
     invoices: INVOICES,
@@ -109,7 +108,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'ADD_TOAST', message, toastType: type });
   };
 
-  const currentUser = CURRENT_USER_BY_ROLE[state.role];
+  const currentUser = user!;
 
   return (
     <AppContext.Provider value={{ state, dispatch, toast, currentUser }}>

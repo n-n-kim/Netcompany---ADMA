@@ -21,6 +21,9 @@
     "db:migrate": "corepack pnpm --filter @adma/database migration:run",
     "db:status": "corepack pnpm --filter @adma/database migration:show",
     "db:revert": "corepack pnpm --filter @adma/database migration:revert",
-    "db:seed": "corepack pnpm --filter @adma/database seed"
+    "db:seed": "corepack pnpm --filter @adma/database seed",
+    "user:create": "corepack pnpm --filter @adma/backend user:create",
+    "test:auth": "corepack pnpm --filter @adma/backend test:auth",
+    "test:auth:integration": "corepack pnpm --filter @adma/backend test:auth:integration"
   }
 }

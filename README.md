@@ -1,5 +1,7 @@
 # ADMA — NestJS wireframe
 
+Sign in/sign out setup, initial accounts, Google configuration and tests: [Authentication](docs/authentication.md).
+
 Source code được chia thành đúng ba phần để có thể triển khai từng phần độc lập:
 
 ```text
@@ -70,8 +72,8 @@ corepack pnpm dev:frontend
 
 ## Mock mode và API mode
 
-Frontend mặc định vẫn dùng mock data để bạn implement từng module mà không bị
-phụ thuộc vào phần còn lại:
+Frontend mặc định dùng mock data cho các module nghiệp vụ. Đăng nhập luôn cần
+backend và PostgreSQL, kể cả khi dùng mock mode:
 
 ```dotenv
 VITE_DATA_SOURCE=mock
@@ -99,10 +101,10 @@ API mẫu nằm tại [backend/requests.http](backend/requests.http).
 ## Phạm vi hiện tại
 
 Clubs là vertical slice chạy end-to-end đầu tiên: React → REST API → NestJS
-service → TypeORM repository → PostgreSQL. IAM, configuration, budget,
+service → TypeORM repository → PostgreSQL. Configuration, budget,
 adjustment, events, expenses, reports và audit mới là module/controller
 wireframe để bạn implement tiếp.
 
-Authentication và authorization thật chưa được triển khai. Role switcher trên
-frontend hiện chỉ phục vụ prototype; backend guard phải được bổ sung trước khi
-đưa lên production.
+Authentication đã có email/mật khẩu, Google, JWT, refresh và logout thu hồi phiên.
+Frontend lấy tên/role từ tài khoản đăng nhập. Phân quyền chi tiết theo role/club
+chưa triển khai; xem [authentication.md](docs/authentication.md) để cấu hình và tạo tài khoản.
