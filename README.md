@@ -26,8 +26,7 @@ ADMA/
 │   ├── typeorm.datasource.ts
 │   ├── package.json
 │   └── .env.example
-├── package.json              # chỉ điều phối workspace
-└── pnpm-workspace.yaml
+└── package.json              # chỉ điều phối workspace
 ```
 
 Root `dev` và `build` vẫn chuyển tiếp tới `frontend`, đồng thời frontend build
@@ -40,27 +39,27 @@ dù source đã được chia folder.
 Copy-Item frontend/.env.example frontend/.env
 Copy-Item backend/.env.example backend/.env
 Copy-Item database/.env.example database/.env
-corepack pnpm install
+npm install
 ```
 
 Khởi động database và chuẩn bị schema:
 
 ```powershell
-corepack pnpm db:up
-corepack pnpm db:migrate
-corepack pnpm db:seed
+npm run db:up
+npm run db:migrate
+npm run db:seed
 ```
 
 Chạy backend:
 
 ```powershell
-corepack pnpm dev:backend
+npm run dev:backend
 ```
 
 Chạy frontend trong terminal khác:
 
 ```powershell
-corepack pnpm dev:frontend
+npm run dev:frontend
 ```
 
 - Frontend: `http://localhost:8443`
