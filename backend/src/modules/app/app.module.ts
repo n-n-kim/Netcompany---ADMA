@@ -17,6 +17,7 @@ import { ReportsModule } from "../reports/reports.module";
 import { APP_GUARD, APP_PIPE } from "@nestjs/core";
 import { JwtAccessGuard } from "src/common/guards/jwt-access.guard";
 import { ZodValidationPipe } from "src/common/pipes/validation.pipe";
+import { FiscalYearModule } from "../fiscal-year/fiscal-year.module";
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { ZodValidationPipe } from "src/common/pipes/validation.pipe";
       useFactory: createTypeOrmOptions,
     }),
     HealthModule,
+    FiscalYearModule,
     ClubsModule,
     IamModule,
     ConfigurationModule,
