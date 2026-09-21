@@ -1,22 +1,21 @@
 
 import { ItemResponse } from "src/common/dto/response/item-response";
 import { FiscalYearStatus } from "../../enums/fiscal-year-status.enum";
-export class FiscalYearItemResponseDto extends ItemResponse{
+
+export class FiscalYearItemResponseDto extends ItemResponse {
   title: string;
 
-  year: number
+  year: number;
 
   submissionOpenDate: Date;
 
   submissionDeadlineDate: Date;
 
-  submissionDate: Date;
-
   status: FiscalYearStatus;
 
-  targetBudgetPool: number
+  targetBudgetPool: number;
 
-  startedDate: Date
+  startedDate: Date;
 
-  endedDate: Date
+  endedDate: Date;
 }

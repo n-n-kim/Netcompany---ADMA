@@ -1,4 +1,5 @@
 export enum FiscalYearStatus {
   INITIAL = 'INITIAL',
-  PUBLISHED = 'PUBLISHED'
+  DRAFT = 'DRAFT',
+  PUBLISHED = 'PUBLISHED',
 }
