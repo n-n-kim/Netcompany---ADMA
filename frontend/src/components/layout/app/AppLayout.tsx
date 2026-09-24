@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Outlet } from 'react-router';
 import { Sidebar, MobileSidebar } from '@/components/layout/app/Sidebar';
 import { Header } from '@/components/layout/app/Header';
-import { Toaster } from '@/components/ui/sonner';
 
 export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -29,8 +28,6 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
-
-      <Toaster />
     </div>
   );
 }
