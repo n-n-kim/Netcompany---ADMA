@@ -2,7 +2,7 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap');
+
 
 @custom-variant dark (&:is(.dark *));
 
@@ -380,7 +380,12 @@
     color: var(--priority-high);
     border-radius: var(--rounded-md);
     padding: 2px 8px;
-    @apply text-label-badge;
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 14px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
   .badge-medium {
     background: var(--priority-medium-bg);
@@ -388,7 +393,12 @@
     color: var(--priority-medium);
     border-radius: var(--rounded-md);
     padding: 2px 8px;
-    @apply text-label-badge;
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 14px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
   .badge-low {
     background: var(--priority-low-bg);
@@ -396,7 +406,12 @@
     color: var(--priority-low);
     border-radius: var(--rounded-md);
     padding: 2px 8px;
-    @apply text-label-badge;
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 14px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
 
   /* ── Table numeric cells ── */
