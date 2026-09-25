@@ -4,7 +4,7 @@ import { LessThan, ILike } from "typeorm";
 import { Injectable } from "@nestjs/common";
 
 @Injectable()
-export class FiscalYearRepository extends BaseRepository<FiscalYear>{
+export class FiscalYearRepository extends BaseRepository<FiscalYear> {
 
   async getListWithLazyLoad({
     limit = 10,
