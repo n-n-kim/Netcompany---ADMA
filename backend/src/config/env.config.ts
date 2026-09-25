@@ -11,6 +11,10 @@ export interface EnvConfig {
   readonly cors: {
     readonly origins: string;
   };
+  readonly jwt: {
+    readonly secret: string;
+    readonly expiresIn: string;
+  };
 }
 
 export const envSchema = z.object({
@@ -20,6 +24,8 @@ export const envSchema = z.object({
   DATABASE_SSL: z.preprocess((val) => val === "true" || val === true, z.boolean()),
   DATABASE_LOGGING: z.preprocess((val) => val === "true" || val === true, z.boolean()),
   CORS_ORIGINS: z.string(),
+  JWT_SECRET: z.string().min(1),
+  JWT_EXPIRES_IN: z.string().default('7d'),
 });
 
 export function validate(config: Record<string, unknown>) {
@@ -47,5 +53,9 @@ export const envConfig = (): EnvConfig => ({
   },
   cors: {
     origins: process.env.CORS_ORIGINS || "http://localhost:5173,http://localhost:8443",
+  },
+  jwt: {
+    secret: process.env.JWT_SECRET || 'default_secret_change_me',
+    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
 });

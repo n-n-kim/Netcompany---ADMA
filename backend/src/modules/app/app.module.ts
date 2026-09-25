@@ -12,6 +12,7 @@ import { ZodValidationPipe } from "src/common/pipes/validation.pipe";
 import { FiscalYearModule } from "../fiscal-year/fiscal-year.module";
 import { UserModule } from "../user/user.module";
 import { ClubModule } from "../club/club.module";
+import { AuthModule } from "../auth/auth.module";
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { ClubModule } from "../club/club.module";
     }),
     HealthModule,
     FiscalYearModule,
+    AuthModule,
     UserModule,
     ClubModule,
     BudgetPlansModule,

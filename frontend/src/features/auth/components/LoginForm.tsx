@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLogin, type LoginCredentials } from '@/features/auth/hooks/useLogin';
-import { loginSchema, type LoginFormValues } from '@/features/auth/schemas/login-form';
+import { loginSchema, type LoginFormValues } from '@/features/auth/schemas/login.schema';
 
 
 /* ── Component ───────────────────────────────────────── */
