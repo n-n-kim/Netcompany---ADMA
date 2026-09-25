@@ -52,7 +52,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
   const notifCount = 3;
 
   const displayName = user?.name ?? 'Guest';
-  const displayRole = user?.role === 'admin' ? 'Administrator' : 'Club Owner';
+  const displayRole = user?.roleName ?? (user?.role === 'ADMIN' ? 'Administrator' : 'Club Member');
 
   return (
     <header className="h-14 min-h-14 bg-white border-b border-border-default flex items-center px-4 gap-3 sticky top-0 z-20 shrink-0">

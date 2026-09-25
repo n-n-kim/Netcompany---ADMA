@@ -1,41 +1,10 @@
 import { useLocation, useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { loginApi } from '@/features/auth/api/auth.api';
+import type { LoginBody } from '@/features/auth/types';
 
-/* ── Types ───────────────────────────────────────────── */
-export interface LoginCredentials {
-    email: string;
-    password: string;
-}
-
-export interface LoginResponse {
-    user: {
-        id: string;
-        name: string;
-        role: 'admin' | 'user';
-    };
-    token: string;
-}
-
-/* ── Fake API call — TODO: replace with real endpoint ── */
-async function loginApi(credentials: LoginCredentials): Promise<LoginResponse> {
-    // Simulate network delay
-    await new Promise((r) => setTimeout(r, 600));
-
-    // TODO: thay bằng axios call thật:
-    // const { data } = await axios.post<LoginResponse>('/api/auth/login', credentials);
-    // return data;
-
-    // Fake response
-    if (credentials.email && credentials.password) {
-        return {
-            user: { id: '1', name: 'Linh Nguyen', role: 'admin' },
-            token: 'fake-token-' + Date.now(),
-        };
-    }
-
-    throw new Error('Invalid credentials');
-}
+export type { LoginBody };
 
 /* ── Hook ────────────────────────────────────────────── */
 export function useLogin() {
@@ -46,9 +15,11 @@ export function useLogin() {
         (location.state as { from?: { pathname: string } } | null)?.from?.pathname ?? '/';
 
     const mutation = useMutation({
-        mutationFn: loginApi,
-        onSuccess: ({ user, token }) => {
-            setAuth(user, token);
+        mutationFn: (body: LoginBody) => loginApi(body),
+        onSuccess: ({ data }) => {
+            // accessToken đã được backend set vào httpOnly cookie tự động
+            // Chỉ cần lưu thông tin user vào store
+            setAuth(data.user);
             navigate(from, { replace: true });
         },
     });
@@ -56,7 +27,23 @@ export function useLogin() {
     return {
         login: mutation.mutate,
         isPending: mutation.isPending,
-        error: mutation.error?.message ?? null,
+        error: mutation.error
+            ? extractErrorMessage(mutation.error)
+            : null,
         isError: mutation.isError,
     };
+}
+
+/* ── Helpers ─────────────────────────────────────────── */
+function extractErrorMessage(error: unknown): string {
+    if (
+        error &&
+        typeof error === 'object' &&
+        'response' in error &&
+        (error as any).response?.data?.message
+    ) {
+        return (error as any).response.data.message;
+    }
+    if (error instanceof Error) return error.message;
+    return 'Đăng nhập thất bại. Vui lòng thử lại.';
 }

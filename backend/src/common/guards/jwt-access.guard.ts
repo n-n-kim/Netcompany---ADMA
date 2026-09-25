@@ -1,14 +1,14 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
-import { Reflector } from "@nestjs/core";
-// import { JwtService } from "@nestjs/jwt";
-import { Request } from "express";
-import { PUBLIC } from "../decorators/public.decorator";
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
+import { Request } from 'express';
+import { PUBLIC } from '../decorators/public.decorator';
 
 @Injectable()
 export class JwtAccessGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    // private readonly jwtService: JwtService,
+    private readonly jwtService: JwtService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -22,23 +22,28 @@ export class JwtAccessGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<Request>();
-    const token = this.extractTokenFromHeader(request);
-    
+    const token = this.extractToken(request);
+
     if (!token) {
-      throw new UnauthorizedException("Access token not found");
+      throw new UnauthorizedException('Access token not found');
     }
 
     try {
-      // const payload = await this.jwtService.verifyAsync(token);
-      // (request as any).user = payload;
+      const payload = await this.jwtService.verifyAsync(token);
+      (request as any).user = payload;
     } catch {
-      throw new UnauthorizedException("Invalid access token");
+      throw new UnauthorizedException('Invalid or expired access token');
     }
-    
+
     return true;
   }
 
-  private extractTokenFromHeader(request: Request): string | undefined {
+  private extractToken(request: Request): string | undefined {
+    // 1. Cookie (ưu tiên)
+    const cookieToken = request.cookies?.accessToken;
+    if (cookieToken) return cookieToken;
+
+    // 2. Authorization header fallback
     const [type, token] = request.headers.authorization?.split(' ') ?? [];
     return type === 'Bearer' ? token : undefined;
   }
