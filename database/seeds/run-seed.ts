@@ -1,5 +1,6 @@
 import dataSource from "../typeorm.datasource";
 import { seedClubs } from "./club.seed";
+import { seedCoreReferenceData } from './core-reference.seed';
 
 async function run(): Promise<void> {
   await dataSource.initialize();
@@ -7,6 +8,10 @@ async function run(): Promise<void> {
   try {
     const count = await seedClubs(dataSource);
     console.log(`Seeded ${count} ADMA clubs.`);
+    const referenceCount = await seedCoreReferenceData(dataSource);
+    console.log(
+      `Seeded ${referenceCount.users} users and ${referenceCount.fiscalYears} fiscal years.`,
+    );
   } finally {
     await dataSource.destroy();
   }

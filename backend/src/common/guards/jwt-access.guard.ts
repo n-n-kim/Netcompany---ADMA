@@ -43,6 +43,16 @@ export class JwtAccessGuard implements CanActivate {
     const cookieToken = request.cookies?.accessToken;
     if (cookieToken) return cookieToken;
 
+    const rawCookie = request.headers.cookie;
+    if (rawCookie) {
+      const accessToken = rawCookie
+        .split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith('accessToken='))
+        ?.slice('accessToken='.length);
+      if (accessToken) return decodeURIComponent(accessToken);
+    }
+
     // 2. Authorization header fallback
     const [type, token] = request.headers.authorization?.split(' ') ?? [];
     return type === 'Bearer' ? token : undefined;

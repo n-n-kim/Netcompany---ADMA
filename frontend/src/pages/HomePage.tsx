@@ -1,3 +1,5 @@
+import { Navigate } from 'react-router';
+
 export default function HomePage() {
-  return <h1 className="text-2xl font-bold">Trang chủ</h1>;
+  return <Navigate to="/planning" replace />;
 }

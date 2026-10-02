@@ -42,3 +42,36 @@ Content-Type: application/json
 
 ### Scaffold status example
 GET {{baseUrl}}/budget-plans/status
+
+### Login as Club Owner (HTTP clients normally retain the accessToken cookie)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "club@net.com",
+  "password": "123456"
+}
+
+### Find an open fiscal year before creating a plan
+GET {{baseUrl}}/fiscal-years?limit=10
+
+### Create a draft budget plan as Club Owner
+# Replace the UUID with a PUBLISHED fiscal year whose submission window is open.
+POST {{baseUrl}}/budget-plans
+Content-Type: application/json
+
+{
+  "fiscalYearId": "00000000-0000-4000-8000-000000000010",
+  "description": "Annual budget plan prepared by the Club Owner"
+}
+
+### Create a draft budget plan as Chairman
+# Login as chairman@net.com first, then provide both fiscalYearId and clubId.
+POST {{baseUrl}}/budget-plans
+Content-Type: application/json
+
+{
+  "fiscalYearId": "00000000-0000-4000-8000-000000000010",
+  "clubId": "{{clubId}}",
+  "description": "Annual budget plan prepared on behalf of the club"
+}

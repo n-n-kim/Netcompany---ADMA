@@ -37,6 +37,7 @@ const NAV: NavSection[] = [
     section: 'Budget Planning',
     items: [
       { label: 'Planning Overview', to: '/planning', icon: <BarChart3 size={16} /> },
+      { label: 'Create Budget Plan', to: '/planning/new', icon: <ClipboardCheck size={16} /> },
     ],
   },
   {
@@ -48,7 +49,7 @@ const NAV: NavSection[] = [
   {
     section: 'Budget Review',
     items: [
-      { label: 'Approval Queue', to: '/approval-queue', icon: <ClipboardCheck size={16} />, badge: 22 },
+      { label: 'Approval Queue', to: '/approval-queue', icon: <ClipboardCheck size={16} /> },
       { label: 'Approved Plans', to: '/approved-plans', icon: <CheckCircle size={16} /> },
       { label: 'Change Requests', to: '/change-requests', icon: <RefreshCcw size={16} /> },
     ],

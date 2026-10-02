@@ -25,12 +25,17 @@ export const router = createBrowserRouter([
 
       // Protected pages — phải đăng nhập mới vào được
       {
-        // element: <ProtectedRoute />,
+        element: <ProtectedRoute />,
         children: [
           {
             element: <AppLayout />,
             children: [
               { path: '/', lazy: page(() => import('@/pages/HomePage')) },
+              { path: '/planning', lazy: page(() => import('@/pages/budget-plans/PlanningOverviewPage')) },
+              { path: '/planning/new', lazy: page(() => import('@/pages/budget-plans/BudgetPlanBuilderPage')) },
+              { path: '/planning/:id', lazy: page(() => import('@/pages/budget-plans/BudgetPlanDetailPage')) },
+              { path: '/planning/:id/edit', lazy: page(() => import('@/pages/budget-plans/BudgetPlanBuilderPage')) },
+              { path: '/approval-queue', lazy: page(() => import('@/pages/budget-plans/ApprovalQueuePage')) },
             ],
           },
         ],

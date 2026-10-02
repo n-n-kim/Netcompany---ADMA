@@ -12,7 +12,7 @@ export function useLogin() {
     const navigate = useNavigate();
     const location = useLocation();
     const from =
-        (location.state as { from?: { pathname: string } } | null)?.from?.pathname ?? '/';
+        (location.state as { from?: { pathname: string } } | null)?.from?.pathname ?? '/planning';
 
     const mutation = useMutation({
         mutationFn: (body: LoginBody) => loginApi(body),

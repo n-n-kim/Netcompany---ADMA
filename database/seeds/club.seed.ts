@@ -84,7 +84,7 @@ export async function seedClubs(dataSource: DataSource): Promise<number> {
     for (const club of CLUB_SEED_DATA) {
       await manager.query(
         `
-          INSERT INTO "clubs"
+          INSERT INTO "club"
             ("id", "name", "code", "description", "member_count", "status")
           VALUES ($1, $2, $3, $4, $5, $6)
           ON CONFLICT ("code") DO UPDATE SET
