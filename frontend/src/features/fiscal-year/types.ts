@@ -1,6 +1,6 @@
 // ─── Enums ───────────────────────────────────────────────────────────────────
 
-export type FiscalYearStatus = 'INITIAL' | 'DRAFT' | 'PUBLISHED';
+export type FiscalYearStatus = 'DRAFT' | 'PUBLISHED';
 
 // ─── Fiscal Year entity ───────────────────────────────────────────────────────
 

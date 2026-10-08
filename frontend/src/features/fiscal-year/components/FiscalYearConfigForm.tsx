@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import {
   usePublishFiscalYear,
   useSaveDraftFiscalYear,
+  useUpdateFiscalYear,
 } from '@/features/fiscal-year/hooks/useFiscalYear';
 import type { FiscalYear, FiscalYearStatus } from '@/features/fiscal-year/types';
 import { useForm, Controller } from 'react-hook-form';
@@ -25,7 +26,7 @@ import { toLocalInput, toIso, formatVnd, formatDisplay, formatShortMoney } from 
 
 /* ── Helpers ─────────────────────────────────────────── */
 const STATUS_STYLE: Record<FiscalYearStatus, string> = {
-  INITIAL: 'bg-slate-100 text-slate-600',
+
   DRAFT: 'bg-amber-100 text-amber-700',
   PUBLISHED: 'bg-emerald-100 text-emerald-700',
 };
@@ -39,8 +40,17 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
 
   const saveDraft = useSaveDraftFiscalYear(fiscalYear.id);
   const publish = usePublishFiscalYear(fiscalYear.id);
+  const update = useUpdateFiscalYear(fiscalYear.id);
 
   const locked = fiscalYear.status === 'PUBLISHED';
+  const now = new Date();
+  const startedDate = fiscalYear.startedDate ? new Date(fiscalYear.startedDate) : null;
+  const isFullyLocked = startedDate ? now >= startedDate : false;
+  
+  const oldOpenDate = fiscalYear.submissionOpenDate ? new Date(fiscalYear.submissionOpenDate) : null;
+  const isOpenDateLocked = isFullyLocked || (locked && oldOpenDate ? oldOpenDate <= now : false);
+  const isDeadlineLocked = isFullyLocked;
+  const isPoolLocked = isFullyLocked;
 
   const {
     register,
@@ -81,14 +91,27 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
   const onSaveDraft = (data: FormValues) => {
     saveDraft.mutate(
       {
-
         submissionOpenDate: toIso(data.openDate),
         submissionDeadlineDate: toIso(data.deadline),
         targetBudgetPool: Number(data.pool.replace(/[^\d]/g, '')),
       },
       {
         onSuccess: () => toast.success('Draft saved'),
-        onError: () => toast.error('Failed to save draft'),
+        onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to save draft'),
+      }
+    );
+  };
+
+  const onUpdate = (data: FormValues) => {
+    update.mutate(
+      {
+        submissionOpenDate: toIso(data.openDate),
+        submissionDeadlineDate: toIso(data.deadline),
+        targetBudgetPool: Number(data.pool.replace(/[^\d]/g, '')),
+      },
+      {
+        onSuccess: () => toast.success('Fiscal year updated'),
+        onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to update'),
       }
     );
   };
@@ -106,7 +129,7 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
         toast.success(`Fiscal year ${fiscalYear.year} published`);
         setConfirmOpen(false);
       },
-      onError: () => toast.error('Failed to publish'),
+      onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to publish'),
     });
   };
 
@@ -126,9 +149,9 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
         </span>
       </div>
 
-      {locked && (
-        <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          <Lock size={14} /> This fiscal year is published and can no longer be edited.
+      {isFullyLocked && (
+        <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <Lock size={14} /> This fiscal year has already started and can no longer be edited.
         </div>
       )}
 
@@ -139,7 +162,7 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
             <Input
               type="datetime-local"
               {...register('openDate')}
-              disabled={locked}
+              disabled={isOpenDateLocked}
             />
           </Field>
 
@@ -147,7 +170,7 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
             <Input
               type="datetime-local"
               {...register('deadline')}
-              disabled={locked}
+              disabled={isDeadlineLocked}
             />
           </Field>
         </div>
@@ -158,11 +181,11 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
         <div>
           <Field
             label="Total annual budget pool"
-            required={!locked}
+            required={!isPoolLocked}
             error={errors.pool?.message}
-            hint={!locked && poolNumber > 0 ? formatShortMoney(poolNumber) : undefined}
+            hint={!isPoolLocked && poolNumber > 0 ? formatShortMoney(poolNumber) : undefined}
           >
-            {locked ? (
+            {isPoolLocked ? (
               <div className="w-full rounded-lg border border-border-default bg-slate-50 px-4 py-3">
                 <div className="text-xl font-bold tracking-tight text-slate-900 tabular-nums">
                   {formatVnd(poolBigInt)} <span className="text-base font-semibold text-slate-500">₫</span>
@@ -202,51 +225,66 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
 
       <div className="flex items-center justify-end gap-3 rounded-xl border border-border-default bg-white p-4 shadow-sm">
         <Button
-          variant="outline"
+          variant={locked ? 'default' : 'outline'}
           size="xl"
-          disabled={locked || saveDraft.isPending}
-          onClick={handleSubmit(onSaveDraft)}
+          disabled={isFullyLocked || saveDraft.isPending || update.isPending}
+          onClick={handleSubmit(locked ? onUpdate : onSaveDraft)}
+          className={locked ? 'bg-pine-700 text-white hover:bg-pine-800' : ''}
         >
-          <Save /> {saveDraft.isPending ? 'Saving…' : 'Save draft'}
+          <Save /> {saveDraft.isPending || update.isPending ? 'Saving…' : (locked ? 'Save' : 'Save draft')}
         </Button>
-        <Button
-          size="xl"
-          disabled={locked}
-          className="bg-pine-700 text-white hover:bg-pine-800"
-          onClick={onPublishClick}
-        >
-          <Send /> Publish
-        </Button>
+        {!locked && (
+          <Button
+            size="xl"
+            disabled={isFullyLocked}
+            className="bg-pine-700 text-white hover:bg-pine-800"
+            onClick={onPublishClick}
+          >
+            <Send /> Publish
+          </Button>
+        )}
       </div>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Publish fiscal year {fiscalYear.year}?</DialogTitle>
-            <DialogDescription>
+        <DialogContent className="sm:max-w-[600px] p-6">
+          <DialogHeader className="mb-2">
+            <DialogTitle className="text-xl">Publish fiscal year {fiscalYear.year}?</DialogTitle>
+            <DialogDescription className="text-base">
               Once published, the configuration is locked and clubs can start submitting plans.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2 rounded-lg bg-surface p-3 text-sm">
-            <div className="flex items-center gap-2">
-              <CalendarDays size={14} className="text-text-muted" />
-              <span>
-                <b>{formatDisplay(openDateValue)}</b> → <b>{formatDisplay(deadlineValue)}</b>
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm">
+            <div className="grid grid-cols-[160px_1fr] items-start gap-2">
+              <span className="flex items-center gap-1.5 font-medium text-slate-500">
+                <CalendarDays size={16} /> Submission phase:
+              </span>
+              <span className="font-semibold text-slate-900">
+                {formatDisplay(openDateValue)} <span className="font-normal text-slate-400 px-1">→</span> {formatDisplay(deadlineValue)}
               </span>
             </div>
-            <div className="flex items-center gap-2">
-              <Wallet size={14} className="text-text-muted" />
-              <span>
-                <b>{formatVnd(poolNumber || 0)}</b> VND pool
+            <div className="grid grid-cols-[160px_1fr] items-start gap-2">
+              <span className="flex items-center gap-1.5 font-medium text-slate-500">
+                <CalendarDays size={16} /> Fiscal year phase:
+              </span>
+              <span className="font-semibold text-slate-900">
+                {formatDisplay(fiscalYear.startedDate as any)} <span className="font-normal text-slate-400 px-1">→</span> {formatDisplay(fiscalYear.endedDate as any)}
+              </span>
+            </div>
+            <div className="grid grid-cols-[160px_1fr] items-start gap-2">
+              <span className="flex items-center gap-1.5 font-medium text-slate-500">
+                <Wallet size={16} /> Budget pool:
+              </span>
+              <span className="font-semibold text-slate-900 text-lg">
+                {formatVnd(poolNumber || 0)} ₫
               </span>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmOpen(false)}>
+          <DialogFooter className="mt-6 gap-3 sm:space-x-0">
+            <Button variant="outline" className="h-12 rounded-md px-8 text-base font-semibold" onClick={() => setConfirmOpen(false)}>
               Cancel
             </Button>
             <Button
-              className="bg-pine-700 text-white hover:bg-pine-800"
+              className="h-12 rounded-md bg-pine-700 px-10 text-base font-semibold text-white hover:bg-pine-800"
               disabled={publish.isPending}
               onClick={handlePublish}
             >

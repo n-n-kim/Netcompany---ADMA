@@ -8,7 +8,7 @@ export const fiscalYearUpdateSchema = z.object({
 
   submissionOpenDate: isoDateField().optional(),
   submissionDeadlineDate: isoDateField().optional(),
-  targetBudgetPool: z.number().int().optional(),
+  targetBudgetPool: z.number().max(9000000000000000, "Ngân sách tối đa không được vượt quá 9 triệu tỷ").optional(),
 });
 
 export class FiscalYearUpdateDto extends createZodDto(fiscalYearUpdateSchema) { }

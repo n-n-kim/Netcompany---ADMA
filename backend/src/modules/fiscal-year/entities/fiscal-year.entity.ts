@@ -21,7 +21,14 @@ export class FiscalYear extends BaseEntity {
   @Column({ type: 'varchar', name: "status" })
   status: FiscalYearStatus;
 
-  @Column({ type: 'int', name: 'target_budget_pool' })
+  @Column({ 
+    type: 'bigint', 
+    name: 'target_budget_pool',
+    transformer: {
+      to: (value: number) => value,
+      from: (value: string) => Number(value)
+    }
+  })
   targetBudgetPool: number
 
   @Column({
