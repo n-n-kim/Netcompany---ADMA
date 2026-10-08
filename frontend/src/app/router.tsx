@@ -31,6 +31,10 @@ export const router = createBrowserRouter([
             element: <AppLayout />,
             children: [
               { path: '/', lazy: page(() => import('@/pages/HomePage')) },
+              {
+                path: '/planning/fiscal-year-config',
+                lazy: page(() => import('@/pages/planning/FiscalYearConfigPage')),
+              },
             ],
           },
         ],

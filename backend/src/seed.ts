@@ -57,7 +57,7 @@ async function seed() {
         id                       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         title                    VARCHAR(255) NOT NULL,
         year                     INTEGER NOT NULL,
-        status                   VARCHAR(255) NOT NULL DEFAULT 'INITIAL',
+        status                   VARCHAR(255) NOT NULL DEFAULT 'DRAFT',
         submission_open_date     TIMESTAMPTZ,
         submission_deadline_date TIMESTAMPTZ,
         target_budget_pool       INTEGER,
@@ -94,10 +94,10 @@ async function seed() {
     console.log('🔐 Password hashed.');
 
     const users = [
-      { email: 'chairman@net.com', name: 'Chairman',    role: 'ADMIN',  roleName: 'CHAIRMAN'    },
-      { email: 'club@net.com',     name: 'Club Owner',  role: 'MEMBER', roleName: 'CLUB_OWNER'  },
-      { email: 'contri@net.com',   name: 'Contributor', role: 'MEMBER', roleName: 'CONTRIBUTOR' },
-      { email: 'finan@net.com',    name: 'Financial',   role: 'MEMBER', roleName: 'CONTRIBUTOR' },
+      { email: 'chairman@net.com', name: 'Chairman', role: 'ADMIN', roleName: 'CHAIRMAN' },
+      { email: 'club@net.com', name: 'Club Owner', role: 'MEMBER', roleName: 'CLUB_OWNER' },
+      { email: 'contri@net.com', name: 'Contributor', role: 'MEMBER', roleName: 'CONTRIBUTOR' },
+      { email: 'finan@net.com', name: 'Financial', role: 'MEMBER', roleName: 'CONTRIBUTOR' },
     ];
 
     for (const u of users) {
@@ -120,8 +120,8 @@ async function seed() {
       { year: 2023, title: 'Fiscal Year 2023', status: 'PUBLISHED' },
       { year: 2024, title: 'Fiscal Year 2024', status: 'PUBLISHED' },
       { year: 2025, title: 'Fiscal Year 2025', status: 'PUBLISHED' },
-      { year: 2026, title: 'Fiscal Year 2026', status: 'INITIAL'   },
-      { year: 2027, title: 'Fiscal Year 2027', status: 'INITIAL'   },
+      { year: 2026, title: 'Fiscal Year 2026', status: 'DRAFT' },
+      { year: 2027, title: 'Fiscal Year 2027', status: 'DRAFT' },
     ];
 
     for (const fy of fiscalYears) {

@@ -5,6 +5,7 @@ import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./modules/app/app.module";
 import { GlobalExceptionFilter } from "./common/filters/global-exception.filter";
+import cookieParser from "cookie-parser";
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
@@ -15,6 +16,8 @@ async function bootstrap(): Promise<void> {
     origin: parseCorsOrigins(configService.get("cors.origins", { infer: true })),
     credentials: true,
   });
+
+  app.use(cookieParser());
 
   app.useGlobalFilters(new GlobalExceptionFilter());
 

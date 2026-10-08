@@ -15,7 +15,7 @@ export class FiscalYearService {
     response.id = entity.id;
     response.createdAt = entity.createdAt;
     response.updatedAt = entity.updatedAt;
-    response.title = entity.title;
+
     response.year = entity.year;
     response.submissionOpenDate = entity.submissionOpenDate;
     response.submissionDeadlineDate = entity.submissionDeadlineDate;
@@ -56,13 +56,45 @@ export class FiscalYearService {
       throw new NotFoundException(`Fiscal year with id ${id} not found`);
     }
 
-    // Published fiscal years are locked — no edits allowed
-    if (fiscalYear.status === FiscalYearStatus.PUBLISHED) {
-      throw new BadRequestException('Cannot edit a fiscal year that has already been published');
+    const now = new Date();
+
+    if (now >= fiscalYear.startedDate) {
+      throw new BadRequestException('Cannot edit because the fiscal year has already started');
     }
 
-    // Exclude status from general update to prevent direct status manipulation
     const { status: _status, ...updateData } = dto as any;
+
+    if (fiscalYear.status === FiscalYearStatus.PUBLISHED) {
+      if (updateData.submissionOpenDate && new Date(updateData.submissionOpenDate).getTime() !== fiscalYear.submissionOpenDate.getTime()) {
+        if (fiscalYear.submissionOpenDate <= now) {
+          throw new BadRequestException('Cannot change open date because the submission phase has already started');
+        }
+      }
+
+      const newOpenDate = updateData.submissionOpenDate ? new Date(updateData.submissionOpenDate) : fiscalYear.submissionOpenDate;
+      const newDeadline = updateData.submissionDeadlineDate ? new Date(updateData.submissionDeadlineDate) : fiscalYear.submissionDeadlineDate;
+      
+      if (newDeadline <= newOpenDate) {
+        throw new BadRequestException('submissionDeadlineDate must be after submissionOpenDate');
+      }
+      
+      if (newDeadline > fiscalYear.startedDate) {
+        throw new BadRequestException('submissionDeadlineDate cannot be after the fiscal year startedDate');
+      }
+    } else {
+      // if (updateData.submissionOpenDate && new Date(updateData.submissionOpenDate) <= now) {
+      //   throw new BadRequestException('submissionOpenDate must be a future date');
+      // }
+      if (updateData.submissionOpenDate && updateData.submissionDeadlineDate) {
+        if (new Date(updateData.submissionDeadlineDate) <= new Date(updateData.submissionOpenDate)) {
+          throw new BadRequestException('submissionDeadlineDate must be after submissionOpenDate');
+        }
+      }
+      if (updateData.submissionDeadlineDate && new Date(updateData.submissionDeadlineDate) > fiscalYear.startedDate) {
+        throw new BadRequestException('submissionDeadlineDate cannot be after the fiscal year startedDate');
+      }
+    }
+
     const updated = await this.fiscalYearRepository.updateById(id, updateData);
     return this.mapToItemResponse(updated!);
   }
@@ -73,9 +105,8 @@ export class FiscalYearService {
       throw new NotFoundException(`Fiscal year with id ${id} not found`);
     }
 
-    // Only INITIAL or DRAFT can be published
+    // Only DRAFT can be published
     if (
-      fiscalYear.status !== FiscalYearStatus.INITIAL &&
       fiscalYear.status !== FiscalYearStatus.DRAFT
     ) {
       throw new BadRequestException(
@@ -96,16 +127,22 @@ export class FiscalYearService {
 
     const now = new Date();
 
-    // submissionOpenDate must be in the future
-    if (fiscalYear.submissionOpenDate <= now) {
-      throw new BadRequestException('submissionOpenDate must be a future date');
+    if (now >= fiscalYear.startedDate) {
+      throw new BadRequestException('Cannot publish because the fiscal year has already started');
     }
+
+    // submissionOpenDate must be in the future (temporarily disabled)
+    // if (fiscalYear.submissionOpenDate <= now) {
+    //   throw new BadRequestException('submissionOpenDate must be a future date');
+    // }
 
     // submissionDeadlineDate must be after submissionOpenDate
     if (fiscalYear.submissionDeadlineDate <= fiscalYear.submissionOpenDate) {
-      throw new BadRequestException(
-        'submissionDeadlineDate must be after submissionOpenDate'
-      );
+      throw new BadRequestException('submissionDeadlineDate must be after submissionOpenDate');
+    }
+
+    if (fiscalYear.submissionDeadlineDate > fiscalYear.startedDate) {
+      throw new BadRequestException('submissionDeadlineDate cannot be after the fiscal year startedDate');
     }
 
     const updated = await this.fiscalYearRepository.updateById(id, {
@@ -120,14 +157,32 @@ export class FiscalYearService {
       throw new NotFoundException(`Fiscal year with id ${id} not found`);
     }
 
-    // Only INITIAL or DRAFT records can be saved as draft
+    // Only DRAFT records can be saved as draft
     if (
-      fiscalYear.status !== FiscalYearStatus.INITIAL &&
       fiscalYear.status !== FiscalYearStatus.DRAFT
     ) {
       throw new BadRequestException(
         `Cannot save draft. Fiscal year is already in status: ${fiscalYear.status}`
       );
+    }
+
+    const now = new Date();
+    if (now >= fiscalYear.startedDate) {
+      throw new BadRequestException('Cannot edit because the fiscal year has already started');
+    }
+
+    // if (dto.submissionOpenDate && new Date(dto.submissionOpenDate) <= now) {
+    //   throw new BadRequestException('submissionOpenDate must be a future date');
+    // }
+
+    if (dto.submissionOpenDate && dto.submissionDeadlineDate) {
+      if (new Date(dto.submissionDeadlineDate) <= new Date(dto.submissionOpenDate)) {
+        throw new BadRequestException('submissionDeadlineDate must be after submissionOpenDate');
+      }
+    }
+
+    if (dto.submissionDeadlineDate && new Date(dto.submissionDeadlineDate) > fiscalYear.startedDate) {
+      throw new BadRequestException('submissionDeadlineDate cannot be after the fiscal year startedDate');
     }
 
     const updated = await this.fiscalYearRepository.updateById(id, {
