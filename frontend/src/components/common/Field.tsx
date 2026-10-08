@@ -23,7 +23,9 @@ export function Field({
       {children}
       {error ? (
         <p className="text-xs text-red-600">{error}</p>
-      ) : ''}
+      ) : hint ? (
+        <p className="text-xs font-medium text-slate-500">{hint}</p>
+      ) : null}
     </div>
   );
 }

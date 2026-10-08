@@ -18,10 +18,10 @@ export const formatDisplay = (local: string) =>
 export const formatShortMoney = (n: number) => {
   if (!n) return '';
   if (n >= 1e9) {
-    return `= ${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(n / 1e9)} tỷ`;
+    return `= ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n / 1e9)} billion`;
   }
   if (n >= 1e6) {
-    return `= ${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(n / 1e6)} triệu`;
+    return `= ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n / 1e6)} million`;
   }
-  return `= ${new Intl.NumberFormat('vi-VN').format(n)} ₫`;
+  return `= ${new Intl.NumberFormat('en-US').format(n)} ₫`;
 };
