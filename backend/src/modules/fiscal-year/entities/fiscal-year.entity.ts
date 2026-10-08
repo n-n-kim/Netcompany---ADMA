@@ -4,8 +4,7 @@ import { FiscalYearStatus } from "../enums/fiscal-year-status.enum";
 
 @Entity("fiscal_year")
 export class FiscalYear extends BaseEntity {
-  @Column({ type: "varchar" })
-  title: string;
+
 
   @Column({
     type: "int",

@@ -15,7 +15,7 @@ export class FiscalYearService {
     response.id = entity.id;
     response.createdAt = entity.createdAt;
     response.updatedAt = entity.updatedAt;
-    response.title = entity.title;
+
     response.year = entity.year;
     response.submissionOpenDate = entity.submissionOpenDate;
     response.submissionDeadlineDate = entity.submissionDeadlineDate;

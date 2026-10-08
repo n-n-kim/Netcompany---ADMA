@@ -3,6 +3,7 @@ export type { FiscalYear, FiscalYearStatus, FiscalYearListQuery, FiscalYearUpdat
 
 export {
   useGetFiscalYearList,
+  useInfiniteFiscalYearList,
   useGetFiscalYearDetail,
   useUpdateFiscalYear,
   usePublishFiscalYear,

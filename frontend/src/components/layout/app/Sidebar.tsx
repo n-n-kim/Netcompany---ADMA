@@ -10,6 +10,7 @@ import {
   Receipt,
   BarChart3,
   ChevronDown,
+  Settings2,
 } from 'lucide-react';
 
 /* ── Types ───────────────────────────────────────────── */
@@ -37,6 +38,7 @@ const NAV: NavSection[] = [
     section: 'Budget Planning',
     items: [
       { label: 'Planning Overview', to: '/planning', icon: <BarChart3 size={16} /> },
+      { label: 'Fiscal Year Config', to: '/planning/fiscal-year-config', icon: <Settings2 size={16} /> },
     ],
   },
   {
@@ -72,7 +74,7 @@ function NavItemLink({ item, onClose }: { item: NavItem; onClose?: () => void })
   return (
     <NavLink
       to={item.to}
-      end={item.to === '/'}
+      end={item.to === '/' || item.to === '/planning'}
       onClick={onClose}
       className={({ isActive }) =>
         cn(

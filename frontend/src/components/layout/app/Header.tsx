@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Search, Bell, ChevronDown, CalendarRange, LogOut, User, Menu } from 'lucide-react';
+import { Bell, ChevronDown, LogOut, User, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { FiscalYearSelect } from '@/features/fiscal-year/components/FiscalYearSelect';
 
 /* ── Helpers ─────────────────────────────────────────── */
 function getInitials(name: string) {
@@ -51,6 +52,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const notifCount = 3;
 
+
   const displayName = user?.name ?? 'Guest';
   const displayRole = user?.roleName ?? (user?.role === 'ADMIN' ? 'Administrator' : 'Club Member');
 
@@ -74,20 +76,8 @@ export function Header({ onMenuToggle }: HeaderProps) {
       {/* ── Spacer ── */}
       <div className="flex-1" />
 
-      {/* ── Fiscal Year — ẩn trên màn rất nhỏ ── */}
-      <button
-        className={cn(
-          'hidden sm:flex items-center gap-1.5 h-[34px] px-3 rounded-md',
-          'bg-surface-canvas border border-border-default',
-          'text-[12px] font-semibold text-primary tracking-[0.01em] whitespace-nowrap',
-          'transition-all duration-150 cursor-pointer',
-          'hover:bg-priority-low-bg hover:border-primary',
-        )}
-      >
-        <CalendarRange size={13} />
-        <span>FY 2026 PLANNING</span>
-        <ChevronDown size={12} className="opacity-60" />
-      </button>
+      {/* ── Fiscal Year select (lazy load) ── */}
+      <FiscalYearSelect />
 
       {/* ── Notification Bell ── */}
       <button

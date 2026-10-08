@@ -6,7 +6,7 @@ export type FiscalYearStatus = 'INITIAL' | 'DRAFT' | 'PUBLISHED';
 
 export interface FiscalYear {
   id: string;
-  title: string;
+
   year: number;
   status: FiscalYearStatus;
   submissionOpenDate: string;      // ISO date string
@@ -20,10 +20,10 @@ export interface FiscalYear {
 
 // ─── Lazy-load pagination ─────────────────────────────────────────────────────
 
+// Cursor = year của item cuối; request kế tiếp gửi `year=lastItem` để lấy các năm < lastItem
 export interface LazyLoadPagination {
-  hasNextPage: boolean;
-  nextCursor: string | null;
-  total: number;
+  hasNext: boolean;
+  lastItem: number | null;
 }
 
 // ─── API response shapes ──────────────────────────────────────────────────────
@@ -50,7 +50,7 @@ export interface FiscalYearListQuery {
 // ─── Update body ──────────────────────────────────────────────────────────────
 
 export interface FiscalYearUpdateBody {
-  title?: string;
+
   submissionOpenDate?: string;     // ISO date string
   submissionDeadlineDate?: string;
   targetBudgetPool?: number;
