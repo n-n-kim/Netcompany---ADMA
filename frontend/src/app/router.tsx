@@ -35,6 +35,10 @@ export const router = createBrowserRouter([
                 path: '/planning/fiscal-year-config',
                 lazy: page(() => import('@/pages/planning/FiscalYearConfigPage')),
               },
+              {
+                path: '/planning/budget',
+                lazy: page(() => import('@/pages/planning/BudgetPlanningPage')),
+              },
             ],
           },
         ],

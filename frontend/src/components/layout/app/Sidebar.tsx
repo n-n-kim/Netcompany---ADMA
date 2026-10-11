@@ -38,6 +38,7 @@ const NAV: NavSection[] = [
     section: 'Budget Planning',
     items: [
       { label: 'Planning Overview', to: '/planning', icon: <BarChart3 size={16} /> },
+      { label: 'Setup Plan', to: '/planning/budget', icon: <ClipboardCheck size={16} /> },
       { label: 'Fiscal Year Config', to: '/planning/fiscal-year-config', icon: <Settings2 size={16} /> },
     ],
   },
