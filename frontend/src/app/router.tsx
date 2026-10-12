@@ -39,6 +39,10 @@ export const router = createBrowserRouter([
                 path: '/planning/budget',
                 lazy: page(() => import('@/pages/planning/BudgetPlanningPage')),
               },
+              {
+                path: '/planning/events/create',
+                lazy: page(() => import('@/pages/planning/CreateEventPage')),
+              },
             ],
           },
         ],

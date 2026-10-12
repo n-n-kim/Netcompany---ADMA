@@ -1,7 +1,14 @@
+import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { SetupPlanView } from '@/features/budget-planning/components/SetupPlanView';
 import { MOCK_SETUP_PLAN } from '@/features/budget-planning/mockData';
 
+type View = 'list' | 'create';
+
 export default function BudgetPlanningPage() {
+
+
+  // ── List view ──────────────────────────────────────────────────────────────
   return (
     <div className="flex flex-col gap-4 -m-6 min-h-[calc(100vh-56px)]">
       {/* Page title bar */}
@@ -12,9 +19,6 @@ export default function BudgetPlanningPage() {
         <div className="flex items-end justify-between mt-1">
           <h1 className="text-[22px] font-bold tracking-tight text-text-primary">
             Setup Plan{' '}
-            <span className="text-[16px] font-normal text-text-muted ml-1">
-              FY {MOCK_SETUP_PLAN.fiscalYear}
-            </span>
           </h1>
         </div>
       </div>

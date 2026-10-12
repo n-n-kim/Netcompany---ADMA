@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
   ListFilter,
   Plus,
@@ -15,6 +16,7 @@ import { BudgetBreakdownSection } from './BudgetBreakdownSection';
 // ─── Events Tab ───────────────────────────────────────────────────────────────
 
 function EventsTab({ plan }: { plan: SetupPlan }) {
+  const navigate = useNavigate();
   return (
     <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm overflow-hidden">
       {/* Tab toolbar */}
@@ -29,6 +31,7 @@ function EventsTab({ plan }: { plan: SetupPlan }) {
           </button>
           <button
             id="create-event-btn"
+            onClick={() => navigate('/planning/events/create')}
             className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#103633] rounded-md hover:bg-[#164844] transition-colors"
           >
             <Plus size={13} />
