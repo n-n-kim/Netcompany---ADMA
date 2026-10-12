@@ -22,6 +22,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { BudgetBreakdownView } from './BudgetBreakdownView';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -1674,6 +1675,7 @@ function VendorsSection() {
 
 export default function CreateEventPage() {
   const navigate = useNavigate();
+  const [pageStep, setPageStep] = useState<'SETUP' | 'BREAKDOWN'>('SETUP');
 
   // Override <main> so this page can manage its own scroll
   useEffect(() => {
@@ -1698,18 +1700,20 @@ export default function CreateEventPage() {
   }, []);
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-      {/* Page header — always visible, never scrolls */}
-      <div className="flex-shrink-0 px-6 pt-5 pb-4 bg-white border-b border-[#EDF2F7] shadow-sm z-10">
+    <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-[#F6FAFA]">
+      {/* Page header — persistent across both Event Info and Budget Breakdown steps */}
+      <div className="flex-shrink-0 px-8 pt-5 pb-0 bg-white border-b border-[#EDF2F7] shadow-xs z-20">
         <p className="text-[11px] text-[#718096] tracking-wide">
           Planning &nbsp;/&nbsp; Events &nbsp;/&nbsp;{' '}
           <span className="font-semibold text-[#103633]">New Event</span>
         </p>
         <div className="flex items-center justify-between mt-1">
           <h1 className="text-[22px] font-bold tracking-tight text-[#181c1e]">
-            Create New Event &amp; Schedule Setup
+            {pageStep === 'SETUP'
+              ? 'Create New Event & Schedule Setup'
+              : 'Create New Event & Budget Breakdown'}
           </h1>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => navigate(-1)}
@@ -1717,45 +1721,116 @@ export default function CreateEventPage() {
             >
               Cancel
             </button>
-            <button
-              type="button"
-              className="flex items-center gap-2 px-4 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-sm hover:shadow-md transition-all"
-            >
-              Save &amp; Continue
-              <ArrowRight size={14} />
-            </button>
+            {pageStep === 'SETUP' ? (
+              <button
+                type="button"
+                onClick={() => setPageStep('BREAKDOWN')}
+                className="flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all"
+              >
+                Save &amp; Continue
+                <ArrowRight size={14} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => navigate('/planning')}
+                className="flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all"
+              >
+                <Check size={14} strokeWidth={2.5} />
+                Hoàn tất &amp; Lưu sự kiện
+              </button>
+            )}
           </div>
+        </div>
+
+        {/* ── STEP NAVIGATION BAR / TAB BAR ── */}
+        <div className="flex items-center gap-8 mt-4 border-t border-[#EDF2F7] pt-2">
+          <button
+            type="button"
+            onClick={() => setPageStep('SETUP')}
+            className={cn(
+              'group flex items-center gap-2.5 pb-2.5 px-1 text-[13px] font-bold border-b-2 transition-all cursor-pointer',
+              pageStep === 'SETUP'
+                ? 'border-[#103633] text-[#103633]'
+                : 'border-transparent text-[#718096] hover:text-[#181c1e] hover:border-[#CBD5E0]'
+            )}
+          >
+            <span
+              className={cn(
+                'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold transition-colors',
+                pageStep === 'SETUP'
+                  ? 'bg-[#103633] text-white shadow-2xs'
+                  : 'bg-[#EDF2F7] text-[#718096] group-hover:bg-[#E2E8F0]'
+              )}
+            >
+              1
+            </span>
+            <span>Event Info &amp; Schedule</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPageStep('BREAKDOWN')}
+            className={cn(
+              'group flex items-center gap-2.5 pb-2.5 px-1 text-[13px] font-bold border-b-2 transition-all cursor-pointer',
+              pageStep === 'BREAKDOWN'
+                ? 'border-[#103633] text-[#103633]'
+                : 'border-transparent text-[#718096] hover:text-[#181c1e] hover:border-[#CBD5E0]'
+            )}
+          >
+            <span
+              className={cn(
+                'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold transition-colors',
+                pageStep === 'BREAKDOWN'
+                  ? 'bg-[#103633] text-white shadow-2xs'
+                  : 'bg-[#EDF2F7] text-[#718096] group-hover:bg-[#E2E8F0]'
+              )}
+            >
+              2
+            </span>
+            <span>Budget Items &amp; Breakdown</span>
+          </button>
         </div>
       </div>
 
-      {/* Scrollable content area */}
-      <div className="flex-1 overflow-y-auto px-6 py-6 bg-[#F6FAFA]">
-        <div className="flex flex-col gap-6">
-          <BasicInformationSection />
-          <RecurrenceSection />
-          <AgendaSection />
-          <ContributorsSection />
-          <VendorsSection />
+      {/* ── Page Content by Step ── */}
+      {pageStep === 'SETUP' ? (
+        <div className="flex-1 overflow-y-auto px-6 py-6 bg-[#F6FAFA]">
+          <div className="flex flex-col gap-6">
+            <BasicInformationSection />
+            <RecurrenceSection />
+            <AgendaSection />
+            <ContributorsSection />
+            <VendorsSection />
 
-          {/* Bottom action bar */}
-          <div className="flex items-center justify-between py-4 border-t border-[#EDF2F7]">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="px-4 py-2 text-[13px] font-medium text-[#718096] border border-[#E2E8F0] rounded-md hover:bg-white transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="flex items-center gap-2 px-6 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-sm hover:shadow-md transition-all"
-            >
-              Proceed to Budget Breakdown
-              <ArrowRight size={14} />
-            </button>
+            {/* Bottom action bar */}
+            <div className="flex items-center justify-between py-4 border-t border-[#EDF2F7]">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="px-4 py-2 text-[13px] font-medium text-[#718096] border border-[#E2E8F0] rounded-md hover:bg-white transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => setPageStep('BREAKDOWN')}
+                className="flex items-center gap-2 px-6 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-sm hover:shadow-md transition-all"
+              >
+                Proceed to Budget Breakdown
+                <ArrowRight size={14} />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <BudgetBreakdownView
+          eventName="Neon Nights Residency (Weekly Badminton)"
+          onBackToSetup={() => setPageStep('SETUP')}
+          onConfirm={() => navigate('/planning')}
+          hideHeaderBreadcrumb
+        />
+      )}
     </div>
   );
 }
