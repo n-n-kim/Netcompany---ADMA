@@ -8,14 +8,14 @@ import {
   Check,
   X,
   Trash2,
-  FolderOpen,
+  Store,
+  Pencil,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { SetupPlan, AnnualPurchaseItem, BudgetBreakdown } from '../types';
+import type { SetupPlan, AnnualPurchaseItem } from '../types';
 import { EventRow } from './EventRow';
 import { StatusBadge } from './StatusBadge';
 import { VndAmount } from './VndAmount';
-import { BudgetBreakdownSection } from './BudgetBreakdownSection';
 
 // ─── Events Tab ───────────────────────────────────────────────────────────────
 
@@ -45,12 +45,11 @@ function EventsTab({ plan }: { plan: SetupPlan }) {
       </div>
 
       {/* Table header */}
-      <div className="grid grid-cols-[32px_1fr_160px_140px_80px_60px_60px] gap-0 px-4 py-2 bg-[#F7FAFA] border-b border-[#EDF2F7]">
+      <div className="grid grid-cols-[32px_1fr_160px_140px_60px_60px] gap-0 px-4 py-2 bg-[#F7FAFA] border-b border-[#EDF2F7]">
         <span />
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Event Name</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Frequency</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Dates</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Status</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-center">Items</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-right">Actions</span>
       </div>
@@ -67,143 +66,97 @@ function EventsTab({ plan }: { plan: SetupPlan }) {
 
 // ─── Annual Purchase Row ──────────────────────────────────────────────────────
 
+// Grid layout matching BudgetBreakdownView (no DEPEND ON PARTICIPANT)
+const AP_GRID = 'grid-cols-[40px_2.4fr_2fr_1.6fr_70px_120px_120px]';
+
 function AnnualPurchaseRow({
   item,
   index,
-  onUpdate,
   onDelete,
 }: {
   item: AnnualPurchaseItem;
   index: number;
-  onUpdate: (updated: AnnualPurchaseItem) => void;
   onDelete: (id: string) => void;
 }) {
-  const hasBreakdown = !!item.breakdown;
-  const [breakdownOpen, setBreakdownOpen] = useState(false);
-
-  const handleUpdateBreakdown = (updatedBreakdown: BudgetBreakdown) => {
-    onUpdate({
-      ...item,
-      items: updatedBreakdown.lineItems.length,
-      breakdown: updatedBreakdown,
-    });
-  };
-
-  const handleDeleteBreakdown = () => {
-    onUpdate({
-      ...item,
-      items: undefined,
-      breakdown: undefined,
-    });
-    setBreakdownOpen(false);
-  };
-
-  const handleCreateBreakdown = () => {
-    const newBd: BudgetBreakdown = {
-      id: `bd-${Date.now()}`,
-      name: `${item.name.toUpperCase()} BREAKDOWN`,
-      icon: 'equipment',
-      lineItems: [],
-    };
-    onUpdate({
-      ...item,
-      items: 0,
-      breakdown: newBd,
-    });
-    setBreakdownOpen(true);
-  };
-
   return (
-    <>
-      {/* Top-level item row — Image 2 style */}
-      <div
-        className={cn(
-          'grid grid-cols-[2fr_1fr_80px_130px_60px_80px] gap-0 px-5 py-3 border-b border-[#F0F4F4] items-center group',
-          'hover:bg-[#F7FAFA] transition-colors',
-          index % 2 === 0 ? 'bg-white' : 'bg-[#FAFCFC]',
-        )}
-      >
-        {/* Item name — bold, blue link style like screenshot */}
-        <button
-          type="button"
-          className={cn(
-            'text-left text-[13px] font-semibold leading-snug transition-colors',
-            hasBreakdown
-              ? 'text-[#0070BB] hover:underline cursor-pointer'
-              : 'text-text-primary cursor-default',
-          )}
-          onClick={hasBreakdown ? () => setBreakdownOpen((v) => !v) : undefined}
-        >
-          {item.name}
-        </button>
-
-        {/* Category — coloured link style */}
-        <span className="text-[13px] text-[#0070BB] font-medium">{item.category}</span>
-
-        {/* Qty */}
-        <span className="text-[13px] text-text-secondary text-center font-mono">
-          {item.quantity}
-        </span>
-
-        {/* Unit price */}
-        <span className="text-right">
-          <VndAmount amount={item.unitPrice} size="sm" className="text-text-secondary" />
-        </span>
-
-        {/* Items count (sub-lines) */}
-        <span className="text-center text-[13px] text-text-secondary">
-          {item.items !== undefined ? item.items : '—'}
-        </span>
-
-        {/* Actions */}
-        <div className="flex items-center justify-end gap-1.5 text-right">
-          {hasBreakdown ? (
-            <button
-              type="button"
-              className="text-[11px] font-bold text-[#103633] hover:text-[#164844] hover:underline transition-colors uppercase tracking-wider"
-              onClick={() => setBreakdownOpen((v) => !v)}
-            >
-              EDIT
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="text-[10px] font-semibold text-[#0070BB] hover:underline transition-colors uppercase"
-              onClick={handleCreateBreakdown}
-              title="Thêm phân bổ"
-            >
-              + BREAKDOWN
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => onDelete(item.id)}
-            className="opacity-0 group-hover:opacity-100 p-1 text-[#A0AEC0] hover:text-red-500 rounded transition-all ml-1"
-            title="Xóa item"
-          >
-            <Trash2 size={13} />
-          </button>
-        </div>
+    <div
+      className={cn(
+        `grid ${AP_GRID} gap-2 px-4 py-3 border-b border-[#F1F5F5] items-center group`,
+        'hover:bg-[#F9FCFC] transition-colors bg-white text-[12px] text-[#181c1e]',
+      )}
+    >
+      {/* # */}
+      <div className="font-mono text-[11px] text-[#718096]">
+        {String(index + 1).padStart(2, '0')}
       </div>
 
-      {/* Inline breakdown section — with showParticipantDepend={false} */}
-      {hasBreakdown && breakdownOpen && item.breakdown && (
-        <div className="bg-[#F7FAFA] border-b border-[#E2E8F0] px-4 py-3 animate-in fade-in duration-150">
-          <BudgetBreakdownSection
-            breakdown={item.breakdown}
-            defaultOpen
-            showParticipantDepend={false}
-            onUpdateBreakdown={handleUpdateBreakdown}
-            onDeleteBreakdown={handleDeleteBreakdown}
-          />
-        </div>
-      )}
-    </>
+      {/* TITLE + category as subtitle */}
+      <div className="pr-2">
+        <div className="font-bold text-[13px] text-[#181c1e] leading-snug">{item.name}</div>
+        <div className="text-[11px] text-[#718096] leading-tight mt-0.5">{item.category}</div>
+      </div>
+
+      {/* DESCRIPTION */}
+      <div className="text-[#4A5568] text-[12px] leading-relaxed pr-2">
+        {(item as any).description || '—'}
+      </div>
+
+      {/* VENDOR */}
+      <div>
+        {(item as any).vendor ? (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#EDF2F7] text-[11px] font-medium text-[#4A5568] max-w-full truncate shadow-2xs">
+            <Store size={12} className="text-[#718096] flex-shrink-0" />
+            <span className="truncate">{(item as any).vendor}</span>
+          </span>
+        ) : (
+          <span className="text-[#A0AEC0] text-[11px]">—</span>
+        )}
+      </div>
+
+      {/* QTY */}
+      <div className="text-center font-bold text-[13px]">
+        {item.quantity.toLocaleString('vi-VN')}
+      </div>
+
+      {/* UNIT PRICE */}
+      <div className="text-right font-medium text-[13px]">
+        {item.unitPrice.toLocaleString('vi-VN')}
+      </div>
+
+      {/* TOTAL + edit + delete on hover */}
+      <div className="text-right font-bold text-[13px] flex items-center justify-end gap-1">
+        <span>{item.totalPrice.toLocaleString('vi-VN')}</span>
+        <button
+          type="button"
+          className="opacity-0 group-hover:opacity-100 p-1 text-[#718096] hover:text-[#103633] rounded transition-all"
+          title="Chỉnh sửa item"
+        >
+          <Pencil size={12} />
+        </button>
+        <button
+          type="button"
+          onClick={() => onDelete(item.id)}
+          className="opacity-0 group-hover:opacity-100 p-1 text-[#A0AEC0] hover:text-red-500 rounded transition-all"
+          title="Xóa item"
+        >
+          <Trash2 size={12} />
+        </button>
+      </div>
+    </div>
   );
 }
 
 // ─── Annual Purchases Tab ─────────────────────────────────────────────────────
+
+const AVAILABLE_VENDORS = [
+  'District Sports Complex',
+  'SoundWave AV Pro',
+  'Ky Nguyen Studio',
+  'The Grand Palace Dining',
+  'Pioneer Pro Audio VN',
+  'HazeFX Global',
+  'VietPro Uniforms',
+];
 
 function AnnualPurchasesTab({
   purchases,
@@ -219,19 +172,21 @@ function AnnualPurchasesTab({
   const [newItem, setNewItem] = useState({
     name: '',
     category: 'Hardware',
+    description: '',
+    vendor: AVAILABLE_VENDORS[0],
+    customVendor: '',
     quantity: 1,
     unitPrice: 1000000,
   });
 
-  // ── Add Breakdown Modal State ──
-  const [showAddBreakdownModal, setShowAddBreakdownModal] = useState(false);
-  const [newBreakdownName, setNewBreakdownName] = useState('');
-  const [selectedItemIdForBreakdown, setSelectedItemIdForBreakdown] = useState<string>('');
 
   const handleSaveNewItem = () => {
     if (!newItem.name.trim()) return;
     const qty = Math.max(1, Number(newItem.quantity) || 1);
     const price = Math.max(0, Number(newItem.unitPrice) || 0);
+    const vendorToUse = newItem.customVendor.trim()
+      ? newItem.customVendor.trim()
+      : newItem.vendor === 'custom' ? 'Custom Vendor' : newItem.vendor;
 
     const created: AnnualPurchaseItem = {
       id: `ap-${Date.now()}`,
@@ -242,74 +197,27 @@ function AnnualPurchasesTab({
       totalPrice: qty * price,
       items: undefined,
       status: 'PLANNED',
+      ...(newItem.description.trim() ? { description: newItem.description.trim() } as any : {}),
+      ...(vendorToUse ? { vendor: vendorToUse } as any : {}),
     };
 
     setPurchases((prev) => [...prev, created]);
     setIsAddingItem(false);
-    setNewItem({ name: '', category: 'Hardware', quantity: 1, unitPrice: 1000000 });
+    setNewItem({ name: '', category: 'Hardware', description: '', vendor: AVAILABLE_VENDORS[0], customVendor: '', quantity: 1, unitPrice: 1000000 });
   };
 
-  const handleUpdateItem = (updated: AnnualPurchaseItem) => {
-    setPurchases((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-  };
 
   const handleDeleteItem = (id: string) => {
     setPurchases((prev) => prev.filter((p) => p.id !== id));
   };
 
-  const handleCreateBreakdownSubmit = () => {
-    if (!newBreakdownName.trim()) return;
-    const nameUpper = newBreakdownName.trim().toUpperCase();
-
-    if (selectedItemIdForBreakdown) {
-      setPurchases((prev) =>
-        prev.map((item) => {
-          if (item.id === selectedItemIdForBreakdown) {
-            return {
-              ...item,
-              items: item.breakdown ? item.breakdown.lineItems.length : 0,
-              breakdown: {
-                id: `bd-${Date.now()}`,
-                name: nameUpper,
-                icon: 'equipment',
-                lineItems: item.breakdown ? item.breakdown.lineItems : [],
-              },
-            };
-          }
-          return item;
-        })
-      );
-    } else {
-      const created: AnnualPurchaseItem = {
-        id: `ap-${Date.now()}`,
-        name: newBreakdownName.trim(),
-        category: 'Hardware',
-        quantity: 1,
-        unitPrice: 0,
-        totalPrice: 0,
-        items: 0,
-        status: 'PLANNED',
-        breakdown: {
-          id: `bd-${Date.now()}`,
-          name: nameUpper,
-          icon: 'folder',
-          lineItems: [],
-        },
-      };
-      setPurchases((prev) => [...prev, created]);
-    }
-
-    setNewBreakdownName('');
-    setSelectedItemIdForBreakdown('');
-    setShowAddBreakdownModal(false);
-  };
 
   return (
     <div className="flex flex-col gap-4">
       {/* ── Main table card ── */}
       <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm overflow-hidden">
 
-        {/* Table header row — Image 2 style */}
+        {/* Table header row */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-[#EDF2F7]">
           <h2 className="text-[13px] font-bold tracking-widest uppercase text-text-primary">
             Annual Equipment
@@ -319,219 +227,173 @@ function AnnualPurchasesTab({
           </span>
         </div>
 
-        {/* Column headers */}
-        <div className="grid grid-cols-[2fr_1fr_80px_130px_60px_80px] gap-0 px-5 py-2 bg-[#F7FAFA] border-b border-[#EDF2F7]">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Item Name</span>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Category</span>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-center">QTY</span>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-right">Unit Price</span>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-center">Items</span>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-right">Actions</span>
+        {/* Column headers — matching BudgetBreakdownView layout */}
+        <div className={`grid ${AP_GRID} gap-2 px-4 py-2.5 bg-white border-b border-[#EDF2F7] text-[#718096] text-[10px] font-bold uppercase tracking-wider items-center`}>
+          <div>#</div>
+          <div>TITLE</div>
+          <div>DESCRIPTION</div>
+          <div>VENDOR</div>
+          <div className="text-center">QTY</div>
+          <div className="text-right">UNIT PRICE</div>
+          <div className="text-right">TOTAL</div>
         </div>
 
-        {/* Purchase rows — each can expand its breakdown without Depend on Participant */}
-        <div>
+        {/* Purchase rows */}
+        <div className="divide-y divide-[#F1F5F5]">
           {purchases.map((item, idx) => (
             <AnnualPurchaseRow
               key={item.id}
               item={item}
               index={idx}
-              onUpdate={handleUpdateItem}
               onDelete={handleDeleteItem}
             />
           ))}
+          {purchases.length === 0 && (
+            <div className="py-8 text-center text-[12px] text-[#A0AEC0] italic bg-[#FAFCFC]">
+              Chưa có hạng mục nào. Bấm "+ Add line item" bên dưới để thêm.
+            </div>
+          )}
         </div>
 
-        {/* Inline Add Item Row when + ADD ITEM is clicked */}
+        {/* Inline Add Item Row — matching BudgetBreakdownView inline input row */}
         {isAddingItem && (
-          <div className="grid grid-cols-[2fr_1fr_80px_130px_60px_80px] gap-2 px-5 py-2.5 bg-[#F0F7F6] border-b border-[#103633]/30 items-center animate-in fade-in duration-150">
-            <div>
+          <div className={`grid ${AP_GRID} gap-2 px-4 py-3 bg-[#F0F7F6] border-y-2 border-[#103633]/30 items-start text-[12px] animate-in fade-in duration-150`}>
+            {/* # */}
+            <div className="font-mono text-[11px] text-[#103633] font-bold pt-2">
+              {String(purchases.length + 1).padStart(2, '0')}
+            </div>
+
+            {/* TITLE */}
+            <div className="pr-1 pt-0.5">
               <input
                 autoFocus
                 type="text"
-                placeholder="Item Name *"
+                placeholder="Item Title *"
                 value={newItem.name}
                 onChange={(e) => setNewItem((p) => ({ ...p, name: e.target.value }))}
-                className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1 text-[12px] font-semibold text-[#181c1e] focus:outline-none focus:border-[#103633]"
+                className="w-full bg-white rounded border border-[#CBD5E0] px-2.5 py-1.5 text-[12px] font-semibold text-[#181c1e] focus:outline-none focus:border-[#103633] focus:ring-1 focus:ring-[#103633]"
               />
             </div>
-            <div>
-              <select
-                value={newItem.category}
-                onChange={(e) => setNewItem((p) => ({ ...p, category: e.target.value }))}
-                className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1 text-[11px] text-[#0070BB] font-medium focus:outline-none focus:border-[#103633]"
-              >
-                <option value="Hardware">Hardware</option>
-                <option value="Consumables">Consumables</option>
-                <option value="Services">Services</option>
-                <option value="Apparel">Apparel</option>
-                <option value="Operations">Operations</option>
-              </select>
+
+            {/* DESCRIPTION */}
+            <div className="pr-1 pt-0.5">
+              <textarea
+                rows={2}
+                placeholder="Description / operational notes…"
+                value={newItem.description}
+                onChange={(e) => setNewItem((p) => ({ ...p, description: e.target.value }))}
+                className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1.5 text-[11px] text-[#4A5568] focus:outline-none focus:border-[#103633] resize-none"
+              />
             </div>
-            <div>
+
+            {/* VENDOR */}
+            <div className="flex flex-col gap-1">
+              <select
+                value={newItem.vendor}
+                onChange={(e) => setNewItem((p) => ({ ...p, vendor: e.target.value }))}
+                className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1.5 text-[11px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
+              >
+                {AVAILABLE_VENDORS.map((v) => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+                <option value="custom">+ Other Vendor…</option>
+              </select>
+              {newItem.vendor === 'custom' && (
+                <input
+                  type="text"
+                  placeholder="Tên vendor mới…"
+                  value={newItem.customVendor}
+                  onChange={(e) => setNewItem((p) => ({ ...p, customVendor: e.target.value }))}
+                  className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1 text-[11px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
+                />
+              )}
+            </div>
+
+            {/* QTY */}
+            <div className="pt-1">
               <input
                 type="number"
                 min={1}
                 value={newItem.quantity}
                 onChange={(e) => setNewItem((p) => ({ ...p, quantity: Math.max(1, Number(e.target.value)) }))}
-                className="w-full bg-white rounded border border-[#CBD5E0] px-1 py-1 text-[12px] text-center font-mono focus:outline-none focus:border-[#103633]"
+                className="w-full rounded border bg-white border-[#CBD5E0] text-[#181c1e] px-1.5 py-1.5 text-center text-[12px] font-bold focus:outline-none focus:border-[#103633]"
+                placeholder="SL"
               />
             </div>
-            <div>
+
+            {/* UNIT PRICE */}
+            <div className="pt-1">
               <input
                 type="number"
                 min={0}
                 step={50000}
                 value={newItem.unitPrice}
                 onChange={(e) => setNewItem((p) => ({ ...p, unitPrice: Math.max(0, Number(e.target.value)) }))}
-                className="w-full bg-white rounded border border-[#CBD5E0] px-1.5 py-1 text-[12px] text-right focus:outline-none focus:border-[#103633]"
+                className="w-full bg-white rounded border border-[#CBD5E0] px-1.5 py-1.5 text-right text-[12px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
+                placeholder="Đơn giá"
               />
             </div>
-            <div className="text-center text-[12px] text-text-muted">—</div>
-            <div className="flex items-center justify-end gap-1">
-              <button
-                type="button"
-                onClick={() => setIsAddingItem(false)}
-                className="p-1 rounded text-[#718096] hover:text-[#181c1e] text-[11px]"
-                title="Hủy"
-              >
-                <X size={14} />
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveNewItem}
-                disabled={!newItem.name.trim()}
-                className={cn(
-                  'flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-white rounded transition-colors',
-                  newItem.name.trim() ? 'bg-[#103633] hover:bg-[#164844]' : 'bg-[#A0AEC0] cursor-not-allowed'
-                )}
-              >
-                <Check size={12} strokeWidth={2.5} />
-                Save
-              </button>
+
+            {/* TOTAL + Save/Cancel */}
+            <div className="flex flex-col items-end pt-1 gap-1.5">
+              <div className="font-extrabold text-[12px] text-[#103633] text-right">
+                {((Number(newItem.quantity) || 1) * (Number(newItem.unitPrice) || 0)).toLocaleString('vi-VN')}
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setIsAddingItem(false)}
+                  className="p-1 rounded text-[#718096] hover:text-[#181c1e] hover:bg-white text-[11px] font-medium"
+                  title="Hủy"
+                >
+                  <X size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveNewItem}
+                  disabled={!newItem.name.trim()}
+                  className={cn(
+                    'flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-white rounded transition-colors shadow-2xs',
+                    newItem.name.trim() ? 'bg-[#103633] hover:bg-[#164844] cursor-pointer' : 'bg-[#A0AEC0] cursor-not-allowed'
+                  )}
+                >
+                  <Check size={12} strokeWidth={2.5} />
+                  Save
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {/* Total footer row */}
-        <div className="grid grid-cols-[2fr_1fr_80px_130px_60px_80px] gap-0 px-5 py-3 bg-[#F7FAFA] border-t border-[#E2E8F0]">
-          <span className="col-span-3 text-right text-[11px] font-bold uppercase tracking-wider text-text-secondary pr-4">
+        <div className={`grid ${AP_GRID} gap-2 px-4 py-3 bg-[#F7FAFA] border-t border-[#E2E8F0]`}>
+          <span className="col-span-5 text-right text-[11px] font-bold uppercase tracking-wider text-text-secondary pr-2">
             Total Annual Items
           </span>
           <span className="text-right">
             <VndAmount amount={totalBudget} size="md" className="text-text-primary font-bold" />
           </span>
-          <span className="col-span-2" />
+          <span />
         </div>
 
-        {/* Add Item button — bottom right like screenshot */}
-        <div className="flex justify-end px-5 py-3 bg-white border-t border-[#EDF2F7]">
-          <button
-            type="button"
-            id="add-purchase-btn"
-            onClick={() => setIsAddingItem(true)}
-            className="flex items-center gap-1.5 text-[12px] font-semibold text-[#103633] hover:text-[#164844] transition-colors group"
-          >
-            <span className="w-5 h-5 rounded flex items-center justify-center border border-[#103633] group-hover:bg-[#103633] group-hover:text-white transition-colors">
-              <Plus size={11} />
-            </span>
-            ADD ITEM
-          </button>
-        </div>
-      </div>
-
-      {/* ── Add Breakdown button ── */}
-      <div className="flex justify-start">
-        <button
-          type="button"
-          id="add-breakdown-btn"
-          onClick={() => {
-            setNewBreakdownName('');
-            setSelectedItemIdForBreakdown(purchases[0]?.id || '');
-            setShowAddBreakdownModal(true);
-          }}
-          className="flex items-center gap-2 px-4 py-2 text-[12px] font-semibold text-[#103633] border border-dashed border-[#103633] rounded-lg hover:bg-[#EEF5F4] transition-colors"
-        >
-          <Plus size={13} />
-          ADD BREAKDOWN
-        </button>
-      </div>
-
-      {/* ── Add Breakdown Modal ── */}
-      {showAddBreakdownModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white rounded-lg shadow-xl border border-[#EDF2F7] w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#EDF2F7] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FolderOpen size={16} className="text-[#103633]" />
-                <h3 className="text-[14px] font-bold text-[#181c1e] uppercase tracking-wide">
-                  Add Annual Breakdown
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddBreakdownModal(false)}
-                className="text-[#718096] hover:text-[#181c1e] p-1 rounded"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="p-5 flex flex-col gap-4">
-              <div>
-                <label className="block text-[11px] font-bold text-[#4A5568] uppercase tracking-wider mb-1.5">
-                  Tên Phân bổ / Danh mục chi phí *
-                </label>
-                <input
-                  autoFocus
-                  type="text"
-                  value={newBreakdownName}
-                  onChange={(e) => setNewBreakdownName(e.target.value)}
-                  className="w-full bg-[#F7FAFA] border border-[#CBD5E0] rounded-md px-3 py-2 text-[13px] font-semibold text-[#181c1e] focus:outline-none focus:border-[#103633] focus:bg-white"
-                  placeholder="e.g. ANNUAL AUDIO & LIGHTING GEAR"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-[#4A5568] uppercase tracking-wider mb-1.5">
-                  Gắn vào Thiết bị Hàng năm (Tùy chọn)
-                </label>
-                <select
-                  value={selectedItemIdForBreakdown}
-                  onChange={(e) => setSelectedItemIdForBreakdown(e.target.value)}
-                  className="w-full bg-[#F7FAFA] border border-[#CBD5E0] rounded-md px-3 py-2 text-[12px] font-medium text-[#181c1e] focus:outline-none focus:border-[#103633] focus:bg-white"
-                >
-                  <option value="">Tạo như một Hạng mục Thiết bị Mới</option>
-                  {purchases.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.category})
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-[#718096] mt-1">
-                  Chọn thiết bị cần thêm danh sách chi tiết breakdown, hoặc tạo mới.
-                </p>
-              </div>
-            </div>
-            <div className="px-5 py-3 bg-[#F7FAFA] border-t border-[#EDF2F7] flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowAddBreakdownModal(false)}
-                className="px-3.5 py-1.5 text-[12px] font-semibold text-[#4A5568] hover:bg-[#E2E8F0] rounded transition-colors"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={handleCreateBreakdownSubmit}
-                disabled={!newBreakdownName.trim()}
-                className="px-4 py-1.5 text-[12px] font-bold text-white bg-[#103633] hover:bg-[#164844] rounded transition-colors disabled:opacity-50"
-              >
-                Tạo Breakdown
-              </button>
-            </div>
+        {/* Add line item button — matching BudgetBreakdownView style */}
+        {!isAddingItem && (
+          <div className="px-4 py-2.5 bg-white border-t border-[#F0F4F4]">
+            <button
+              type="button"
+              id="add-purchase-btn"
+              onClick={() => setIsAddingItem(true)}
+              className="flex items-center gap-1.5 text-[12px] font-semibold text-[#103633] hover:text-[#164844] transition-colors group"
+            >
+              <span className="w-5 h-5 rounded flex items-center justify-center border border-[#103633] group-hover:bg-[#103633] group-hover:text-white transition-colors">
+                <Plus size={11} />
+              </span>
+              + Add line item
+            </button>
           </div>
-        </div>
-      )}
+        )}
+    </div>
+
     </div>
   );
 }

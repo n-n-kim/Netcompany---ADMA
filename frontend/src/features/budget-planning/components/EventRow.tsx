@@ -241,7 +241,7 @@ export function EventRow({ event }: { event: BudgetEvent }) {
       {/* Main event row */}
       <div
         className={cn(
-          'grid grid-cols-[32px_1fr_160px_140px_80px_60px_60px] gap-0 px-4 py-3 items-center cursor-pointer',
+          'grid grid-cols-[32px_1fr_160px_140px_60px_60px] gap-0 px-4 py-3 items-center cursor-pointer',
           'hover:bg-[#F7FAFA] transition-colors',
           expanded && 'bg-[#F7FAFA]',
         )}
@@ -261,9 +261,6 @@ export function EventRow({ event }: { event: BudgetEvent }) {
         {/* Event name */}
         <div>
           <p className="text-[14px] font-semibold text-text-primary">{event.name}</p>
-          {event.category && (
-            <p className="text-[12px] text-[#0070BB] mt-0.5">{event.category}</p>
-          )}
         </div>
 
         {/* Frequency */}
@@ -274,10 +271,6 @@ export function EventRow({ event }: { event: BudgetEvent }) {
           {event.dateStart} – {event.dateEnd}
         </span>
 
-        {/* Status */}
-        <span className="flex items-center">
-          <StatusBadge status={event.status} />
-        </span>
 
         {/* Items */}
         <span className="text-[13px] text-text-secondary text-center">{event.items}</span>

@@ -20,9 +20,11 @@ import {
   Search,
   Check,
   RotateCcw,
+  Repeat,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { BudgetBreakdownView } from './BudgetBreakdownView';
+import { BudgetBreakdownView, type Occurrence } from './BudgetBreakdownView';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -400,7 +402,7 @@ function getWeekDays(baseDate: Date) {
       year: d.getFullYear(),
       full: d.toLocaleDateString('en-US', { weekday: 'long' }),
       weekdayIdx: i === 0 ? 6 : i - 1, // 0=Mon, ..., 6=Sun
-      isToday: d.toDateString() === new Date(2026, 7, 16).toDateString(),
+      isToday: d.toDateString() === new Date().toDateString(),
     };
   });
 }
@@ -433,11 +435,109 @@ function formatHeaderTitle(currentDate: Date, viewMode: 'week' | 'day'): string 
   }
 }
 
-function RecurrenceSection() {
+function formatDateStr(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function parseDateStr(str: string): Date {
+  const parts = str.split('-').map(Number);
+  return new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+}
+
+function getWeekdayIdx(d: Date): number {
+  return d.getDay() === 0 ? 6 : d.getDay() - 1; // 0=Mon, ..., 6=Sun
+}
+
+function getWeekDiff(d1: Date, d2: Date): number {
+  const monday1 = new Date(d1.getFullYear(), d1.getMonth(), d1.getDate());
+  monday1.setDate(monday1.getDate() - (monday1.getDay() === 0 ? 6 : monday1.getDay() - 1));
+
+  const monday2 = new Date(d2.getFullYear(), d2.getMonth(), d2.getDate());
+  monday2.setDate(monday2.getDate() - (monday2.getDay() === 0 ? 6 : monday2.getDay() - 1));
+
+  const diffMs = monday2.getTime() - monday1.getTime();
+  return Math.round(diffMs / (7 * 24 * 60 * 60 * 1000));
+}
+
+function computeOccurrences(
+  startStr: string,
+  endStr: string,
+  freq: FreqType,
+  intervalVal: number,
+  weekdaySet: Set<number>,
+  monthDayStr: string,
+  baseDate: Date | null,
+): Occurrence[] {
+  if (!startStr || !endStr) return [];
+  const start = parseDateStr(startStr);
+  const end = parseDateStr(endStr);
+  if (start > end) return [];
+
+  const list: Occurrence[] = [];
+  const cur = new Date(start);
+
+  if (freq === 'ONCE') {
+    list.push({
+      id: `occ-${formatDateStr(cur)}`,
+      date: cur.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
+    });
+    return list;
+  }
+
+  let count = 0;
+  while (cur <= end && count < 200) {
+    const curStr = formatDateStr(cur);
+    const calWeekday = getWeekdayIdx(cur);
+
+    let matches = false;
+    if (freq === 'WEEKLY') {
+      if (weekdaySet.has(calWeekday)) {
+        if (intervalVal <= 1) {
+          matches = true;
+        } else {
+          const diffWeeks = getWeekDiff(start, cur);
+          if (diffWeeks >= 0 && diffWeeks % intervalVal === 0) {
+            matches = true;
+          }
+        }
+      }
+    } else if (freq === 'MONTHLY') {
+      const targetDay = monthDayStr ? Number(monthDayStr) : (baseDate ? baseDate.getDate() : 1);
+      if (cur.getDate() === targetDay) {
+        if (intervalVal <= 1) {
+          matches = true;
+        } else {
+          const diffMonths = (cur.getFullYear() - start.getFullYear()) * 12 + (cur.getMonth() - start.getMonth());
+          if (diffMonths >= 0 && diffMonths % intervalVal === 0) {
+            matches = true;
+          }
+        }
+      }
+    }
+
+    if (matches) {
+      list.push({
+        id: `occ-${curStr}`,
+        date: cur.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
+      });
+    }
+
+    cur.setDate(cur.getDate() + 1);
+    count++;
+  }
+
+  return list;
+}
+
+function RecurrenceSection({ onOccurrencesChange }: { onOccurrencesChange?: (occs: Occurrence[] | undefined) => void } = {}) {
   // ── Navigation & View Mode state ──
-  const [currentDate, setCurrentDate] = useState<Date>(new Date(2026, 7, 16)); // August 16, 2026
+  const [currentDate, setCurrentDate] = useState<Date>(new Date()); // today
   const [viewMode, setViewMode] = useState<'week' | 'day'>('week');
-  const [miniDate, setMiniDate] = useState<Date>(new Date(2026, 7, 1)); // August 2026
+  const today = new Date();
+  const [miniDate, setMiniDate] = useState<Date>(new Date(today.getFullYear(), today.getMonth(), 1)); // current month
 
   // ── Drag & Selection state ──
   const [dragDayIdx, setDragDayIdx] = useState<number | null>(null);
@@ -458,7 +558,7 @@ function RecurrenceSection() {
   const [interval, setIntervalVal] = useState(1);
   const [byWeekday, setByWeekday] = useState<Set<number>>(new Set([4])); // Fri default
   const [byMonthDay, setByMonthDay] = useState('');
-  const [seriesStart, setSeriesStart] = useState('2026-08-16');
+  const [seriesStart, setSeriesStart] = useState(() => formatDateStr(new Date()));
   const [seriesEnd, setSeriesEnd] = useState('2026-12-31');
 
   const gridRef = useRef<HTMLDivElement>(null);
@@ -482,7 +582,7 @@ function RecurrenceSection() {
       year: currentDate.getFullYear(),
       full: currentDate.toLocaleDateString('en-US', { weekday: 'long' }),
       weekdayIdx: currentDate.getDay() === 0 ? 6 : currentDate.getDay() - 1,
-      isToday: currentDate.toDateString() === new Date(2026, 7, 16).toDateString(),
+      isToday: currentDate.toDateString() === new Date().toDateString(),
     }];
 
   // ── Navigation Handlers ──
@@ -511,9 +611,9 @@ function RecurrenceSection() {
   };
 
   const handleToday = () => {
-    const today = new Date(2026, 7, 16);
+    const today = new Date();
     setCurrentDate(today);
-    setMiniDate(new Date(2026, 7, 1));
+    setMiniDate(new Date(today.getFullYear(), today.getMonth(), 1));
   };
 
   // Mini Calendar Navigation
@@ -552,6 +652,7 @@ function RecurrenceSection() {
     const slot = getSlotFromY(e.clientY);
     setDragDayIdx(dayIdx);
     setDragDateObj(dayObj);
+    setSeriesStart(formatDateStr(dayObj));
     setAnchor(slot);
     setSelLo(slot);
     setSelHi(slot);
@@ -571,8 +672,9 @@ function RecurrenceSection() {
     if (isDragging) {
       setIsDragging(false);
       if (selLo !== null && selHi !== null && dragDayIdx !== null && dragDateObj !== null) {
-        const weekday = dragDateObj.getDay() === 0 ? 6 : dragDateObj.getDay() - 1;
+        const weekday = getWeekdayIdx(dragDateObj);
         setByWeekday(new Set([weekday]));
+        setSeriesStart(formatDateStr(dragDateObj));
         setShowRecurrenceModal(true);
       }
     }
@@ -584,8 +686,9 @@ function RecurrenceSection() {
       if (isDragging) {
         setIsDragging(false);
         if (selLo !== null && selHi !== null && dragDayIdx !== null && dragDateObj !== null) {
-          const weekday = dragDateObj.getDay() === 0 ? 6 : dragDateObj.getDay() - 1;
+          const weekday = getWeekdayIdx(dragDateObj);
           setByWeekday(new Set([weekday]));
+          setSeriesStart(formatDateStr(dragDateObj));
           setShowRecurrenceModal(true);
         }
       }
@@ -631,11 +734,81 @@ function RecurrenceSection() {
     setAnchor(null);
     setIsRuleActive(false);
     setShowRecurrenceModal(false);
+    onOccurrencesChange?.(undefined);
   };
 
   const handleApplyRule = () => {
+    let finalStart = seriesStart;
+    if (dragDateObj) {
+      const dragStr = formatDateStr(dragDateObj);
+      const dragWeekday = getWeekdayIdx(dragDateObj);
+      if (byWeekday.has(dragWeekday) && (!finalStart || finalStart > dragStr)) {
+        finalStart = dragStr;
+        setSeriesStart(dragStr);
+      }
+    }
     setIsRuleActive(true);
     setShowRecurrenceModal(false);
+
+    const generated = computeOccurrences(
+      finalStart,
+      seriesEnd,
+      frequency,
+      interval,
+      byWeekday,
+      byMonthDay,
+      dragDateObj,
+    );
+    onOccurrencesChange?.(generated.length > 0 ? generated : undefined);
+    toast.success(`Đã lưu và áp dụng lịch lặp lại (${generated.length} buổi sự kiện)!`);
+  };
+
+  // ── Evaluate whether a calendar date should show an active event instance ──
+  const isDateMatchingRule = (calDate: Date, calDateStr: string): boolean => {
+    if (!isRuleActive || selLo === null || selHi === null) return false;
+
+    let effStart = seriesStart;
+    if (dragDateObj) {
+      const dragStr = formatDateStr(dragDateObj);
+      const dragWeekday = getWeekdayIdx(dragDateObj);
+      if (byWeekday.has(dragWeekday) && (!effStart || effStart > dragStr)) {
+        effStart = dragStr;
+      }
+    }
+
+    if (effStart && calDateStr < effStart) return false;
+    if (seriesEnd && calDateStr > seriesEnd) return false;
+
+    if (frequency === 'ONCE') {
+      const targetStr = dragDateObj ? formatDateStr(dragDateObj) : effStart;
+      return calDateStr === targetStr;
+    }
+
+    if (frequency === 'WEEKLY') {
+      const calWeekday = getWeekdayIdx(calDate);
+      if (!byWeekday.has(calWeekday)) return false;
+
+      if (interval > 1) {
+        const baseObj = effStart ? parseDateStr(effStart) : (dragDateObj || calDate);
+        const diffWeeks = getWeekDiff(baseObj, calDate);
+        if (diffWeeks < 0 || diffWeeks % interval !== 0) return false;
+      }
+      return true;
+    }
+
+    if (frequency === 'MONTHLY') {
+      const targetDay = byMonthDay ? Number(byMonthDay) : (dragDateObj ? dragDateObj.getDate() : 1);
+      if (calDate.getDate() !== targetDay) return false;
+
+      if (interval > 1) {
+        const baseObj = effStart ? parseDateStr(effStart) : (dragDateObj || calDate);
+        const diffMonths = (calDate.getFullYear() - baseObj.getFullYear()) * 12 + (calDate.getMonth() - baseObj.getMonth());
+        if (diffMonths < 0 || diffMonths % interval !== 0) return false;
+      }
+      return true;
+    }
+
+    return false;
   };
 
   const miniCalendarDays = getMiniCalendarDays(miniDate.getFullYear(), miniDate.getMonth());
@@ -738,6 +911,27 @@ function RecurrenceSection() {
           </div>
         </div>
 
+        {/* ── Active Recurrence Rule Banner ── */}
+        {isRuleActive && (
+          <div className="flex items-center justify-between px-4 py-2 bg-[#EEF5F4] border-b border-[#D0E2DF] text-[#103633] text-[12px]">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#103633] text-white text-[10px]">
+                <Check size={12} strokeWidth={3} />
+              </span>
+              <span className="font-bold">Lịch lặp lại đã áp dụng:</span>
+              <span className="text-[#181c1e] font-medium">{summaryParts.join(' · ')}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowRecurrenceModal(true)}
+              className="text-[11px] font-bold text-[#103633] hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <Clock size={12} />
+              Chỉnh sửa quy tắc
+            </button>
+          </div>
+        )}
+
         {/* ── Main Area: Left Mini Calendar Sidebar + Right Full Grid ── */}
         <div className="flex min-h-[560px]">
 
@@ -783,7 +977,7 @@ function RecurrenceSection() {
                   const isSelectedDay =
                     item.dateObj.toDateString() === currentDate.toDateString();
                   const isTodayHighlight =
-                    item.dateObj.toDateString() === new Date(2026, 7, 16).toDateString();
+                    item.dateObj.toDateString() === new Date().toDateString();
 
                   return (
                     <button
@@ -908,41 +1102,15 @@ function RecurrenceSection() {
                   )}
                 >
                   {displayDays.map((calDay, dayIdx) => {
-                    const calDateStr = `${calDay.year}-${String(calDay.month + 1).padStart(2, '0')}-${String(calDay.date).padStart(2, '0')}`;
-                    const inDateRange = (!seriesStart || calDateStr >= seriesStart) && (!seriesEnd || calDateStr <= seriesEnd);
-
-                    const dragDayWeekday = dragDateObj ? (dragDateObj.getDay() === 0 ? 6 : dragDateObj.getDay() - 1) : null;
-                    const dragDayMatchesRule =
-                      isRuleActive &&
-                      dragDateObj !== null &&
-                      (
-                        frequency === 'ONCE'
-                          ? true
-                          : frequency === 'WEEKLY'
-                            ? (dragDayWeekday !== null && byWeekday.has(dragDayWeekday))
-                            : (byMonthDay ? dragDateObj.getDate() === Number(byMonthDay) : true)
-                      );
-
-                    const isSelectedDay =
+                    const calDateStr = formatDateStr(calDay.dateObj);
+                    const isDraftSelected =
+                      !isRuleActive &&
                       dragDateObj !== null &&
                       dragDateObj.toDateString() === calDay.dateObj.toDateString() &&
                       selLo !== null &&
-                      selHi !== null &&
-                      (!isRuleActive || (dragDayMatchesRule && inDateRange));
+                      selHi !== null;
 
-                    const isRecurringDay =
-                      isRuleActive &&
-                      inDateRange &&
-                      selLo !== null &&
-                      selHi !== null &&
-                      (!dragDateObj || dragDateObj.toDateString() !== calDay.dateObj.toDateString()) &&
-                      (
-                        frequency === 'WEEKLY'
-                          ? byWeekday.has(calDay.weekdayIdx)
-                          : frequency === 'MONTHLY'
-                            ? (byMonthDay ? calDay.date === Number(byMonthDay) : (dragDateObj ? calDay.date === dragDateObj.getDate() : false))
-                            : false
-                      );
+                    const isConfirmedEvent = isDateMatchingRule(calDay.dateObj, calDateStr);
 
                     return (
                       <div
@@ -968,12 +1136,12 @@ function RecurrenceSection() {
                           );
                         })}
 
-                        {/* Current User Selection Block on the Dragged Day */}
-                        {isSelectedDay && (
+                        {/* Current User Selection Block while dragging (draft) */}
+                        {isDraftSelected && (
                           <div
                             style={{
-                              top: selLo * SLOT_H,
-                              height: (selHi - selLo + 1) * SLOT_H,
+                              top: selLo! * SLOT_H,
+                              height: (selHi! - selLo! + 1) * SLOT_H,
                             }}
                             className="absolute left-1 right-1 rounded-md bg-[#103633]/20 border-2 border-[#103633] text-[#103633] px-2 py-1 shadow-sm z-20 flex flex-col justify-start overflow-hidden pointer-events-none"
                           >
@@ -988,21 +1156,31 @@ function RecurrenceSection() {
                           </div>
                         )}
 
-                        {/* Recurring Event Blocks across other active days */}
-                        {isRecurringDay && (
+                        {/* Confirmed Applied Event Block */}
+                        {isConfirmedEvent && (
                           <div
                             style={{
                               top: selLo! * SLOT_H,
                               height: (selHi! - selLo! + 1) * SLOT_H,
                             }}
-                            className="absolute left-1 right-1 rounded-md bg-[#103633]/12 border border-dashed border-[#103633] text-[#103633] px-2 py-1 shadow-2xs z-15 flex flex-col justify-start overflow-hidden pointer-events-none"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowRecurrenceModal(true);
+                            }}
+                            title="Bấm để xem / chỉnh sửa quy tắc lặp lại"
+                            className="absolute left-1 right-1 rounded-md bg-[#103633] text-white px-2.5 py-1.5 shadow-md z-20 flex flex-col justify-start overflow-hidden cursor-pointer hover:bg-[#164844] transition-all hover:scale-[1.01]"
                           >
-                            <div className="text-[11px] font-semibold truncate leading-tight">
-                              {sessionStartTime} – {sessionEndTime}
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[11px] font-bold truncate leading-tight text-white">
+                                {sessionStartTime} – {sessionEndTime}
+                              </span>
+                              {frequency !== 'ONCE' && (
+                                <RotateCcw size={10} className="text-white/80 flex-shrink-0" />
+                              )}
                             </div>
                             {durationMinutes && (
-                              <div className="text-[10px] opacity-75 truncate">
-                                ({formatDuration(durationMinutes)})
+                              <div className="text-[10px] text-white/80 font-medium truncate mt-0.5">
+                                {formatDuration(durationMinutes)} {frequency !== 'ONCE' ? '· Lịch lặp lại' : '· Buổi sự kiện'}
                               </div>
                             )}
                           </div>
@@ -1676,6 +1854,7 @@ function VendorsSection() {
 export default function CreateEventPage() {
   const navigate = useNavigate();
   const [pageStep, setPageStep] = useState<'SETUP' | 'BREAKDOWN'>('SETUP');
+  const [occurrences, setOccurrences] = useState<Occurrence[] | undefined>(undefined);
 
   // Override <main> so this page can manage its own scroll
   useEffect(() => {
@@ -1727,7 +1906,7 @@ export default function CreateEventPage() {
                 onClick={() => setPageStep('BREAKDOWN')}
                 className="flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all"
               >
-                Save &amp; Continue
+                Continue to Budget Breadkdown
                 <ArrowRight size={14} />
               </button>
             ) : (
@@ -1798,29 +1977,10 @@ export default function CreateEventPage() {
         <div className="flex-1 overflow-y-auto px-6 py-6 bg-[#F6FAFA]">
           <div className="flex flex-col gap-6">
             <BasicInformationSection />
-            <RecurrenceSection />
+            <RecurrenceSection onOccurrencesChange={setOccurrences} />
             <AgendaSection />
             <ContributorsSection />
             <VendorsSection />
-
-            {/* Bottom action bar */}
-            <div className="flex items-center justify-between py-4 border-t border-[#EDF2F7]">
-              <button
-                type="button"
-                onClick={() => navigate(-1)}
-                className="px-4 py-2 text-[13px] font-medium text-[#718096] border border-[#E2E8F0] rounded-md hover:bg-white transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => setPageStep('BREAKDOWN')}
-                className="flex items-center gap-2 px-6 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-sm hover:shadow-md transition-all"
-              >
-                Proceed to Budget Breakdown
-                <ArrowRight size={14} />
-              </button>
-            </div>
           </div>
         </div>
       ) : (
@@ -1829,6 +1989,7 @@ export default function CreateEventPage() {
           onBackToSetup={() => setPageStep('SETUP')}
           onConfirm={() => navigate('/planning')}
           hideHeaderBreadcrumb
+          occurrences={occurrences}
         />
       )}
     </div>

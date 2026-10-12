@@ -18,8 +18,16 @@ import {
   LayoutList,
   Sparkles,
   HelpCircle,
+  Lock,
+  CalendarDays,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+export interface Occurrence {
+  id: string;
+  /** Display label e.g. "Mon, Jan 5, 2026" */
+  date: string;
+}
 
 export interface BudgetLineItem {
   id: string;
@@ -32,6 +40,11 @@ export interface BudgetLineItem {
   quantity: number;
   unitPrice: number;
   total: number;
+  /**
+   * IDs of checked occurrences.
+   * undefined = all occurrences are selected (default).
+   */
+  selectedOccurrenceIds?: string[];
 }
 
 export interface BudgetBreakdownGroup {
@@ -49,6 +62,12 @@ interface BudgetBreakdownViewProps {
   hideHeaderBreadcrumb?: boolean;
   /** When false (e.g. Annual Purchases), hide the 'Depend on Participant' column and inputs */
   showParticipantDepend?: boolean;
+  /**
+   * Calendar occurrences (sessions).
+   * - `undefined` → no calendar info yet → budget breakdown shows locked overlay.
+   * - `[]` or non-empty → breakdown is editable; occurrences column is active.
+   */
+  occurrences?: Occurrence[];
 }
 
 export function BudgetBreakdownView({
@@ -65,6 +84,7 @@ export function BudgetBreakdownView({
   ],
   hideHeaderBreadcrumb = false,
   showParticipantDepend = true,
+  occurrences,
 }: BudgetBreakdownViewProps) {
   // ── View Mode: Detail vs Summary ──
   const [viewMode, setViewMode] = useState<'DETAIL' | 'SUMMARY'>('DETAIL');
@@ -335,8 +355,8 @@ export function BudgetBreakdownView({
     const vendorToUse = newLineItem.customVendor.trim()
       ? newLineItem.customVendor.trim()
       : newLineItem.vendor === 'custom'
-      ? 'Custom Vendor'
-      : newLineItem.vendor;
+        ? 'Custom Vendor'
+        : newLineItem.vendor;
 
     const qty = Math.max(1, Number(newLineItem.quantity) || 1);
     const price = Math.max(0, Number(newLineItem.unitPrice) || 0);
@@ -383,20 +403,105 @@ export function BudgetBreakdownView({
       prev.map((b) =>
         b.id === breakdownId
           ? {
-              ...b,
-              lineItems: b.lineItems.map((i) =>
-                i.id === itemId
-                  ? { ...i, dependOnParticipant: !i.dependOnParticipant }
-                  : i
-              ),
-            }
+            ...b,
+            lineItems: b.lineItems.map((i) =>
+              i.id === itemId
+                ? { ...i, dependOnParticipant: !i.dependOnParticipant }
+                : i
+            ),
+          }
           : b
       )
     );
   };
 
+  // ── Occurrence Picker State ──
+  const [occurrencePickerKey, setOccurrencePickerKey] = useState<string | null>(null);
+
+  const handleToggleOccurrence = (breakdownId: string, itemId: string, occId: string) => {
+    const allIds = occurrences?.map((o) => o.id) ?? [];
+    setBreakdowns((prev) =>
+      prev.map((b) =>
+        b.id !== breakdownId
+          ? b
+          : {
+              ...b,
+              lineItems: b.lineItems.map((item) => {
+                if (item.id !== itemId) return item;
+                const current = item.selectedOccurrenceIds ?? allIds;
+                const isSelected = current.includes(occId);
+                return {
+                  ...item,
+                  selectedOccurrenceIds: isSelected
+                    ? current.filter((id) => id !== occId)
+                    : [...current, occId],
+                };
+              }),
+            }
+      )
+    );
+  };
+
+  const handleSelectAllOccurrences = (breakdownId: string, itemId: string) => {
+    const allIds = occurrences?.map((o) => o.id) ?? [];
+    setBreakdowns((prev) =>
+      prev.map((b) =>
+        b.id !== breakdownId
+          ? b
+          : {
+              ...b,
+              lineItems: b.lineItems.map((item) =>
+                item.id !== itemId ? item : { ...item, selectedOccurrenceIds: allIds }
+              ),
+            }
+      )
+    );
+  };
+
+  const handleClearOccurrences = (breakdownId: string, itemId: string) => {
+    setBreakdowns((prev) =>
+      prev.map((b) =>
+        b.id !== breakdownId
+          ? b
+          : {
+              ...b,
+              lineItems: b.lineItems.map((item) =>
+                item.id !== itemId ? item : { ...item, selectedOccurrenceIds: [] }
+              ),
+            }
+      )
+    );
+  };
+
   return (
-    <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-[#F6FAFA]">
+    <div className="relative flex flex-col flex-1 min-h-0 overflow-hidden bg-[#F6FAFA]">
+
+      {/* ── Locked Overlay: shown when no calendar info ── */}
+      {occurrences === undefined && (
+        <div className="absolute inset-0 z-50 bg-white/80 backdrop-blur-[2px] flex items-center justify-center">
+          <div className="flex flex-col items-center gap-4 text-center px-8 py-10 bg-white rounded-2xl border border-[#EDF2F7] shadow-xl max-w-sm w-full mx-4">
+            <div className="w-14 h-14 rounded-full bg-[#F7FAFA] border border-[#EDF2F7] flex items-center justify-center">
+              <Lock size={24} className="text-[#718096]" />
+            </div>
+            <div>
+              <p className="text-[15px] font-bold text-[#181c1e]">Schedule not configured</p>
+              <p className="text-[12px] text-[#718096] mt-1.5 leading-relaxed">
+                Please set up the event schedule &amp; recurrence rule first.
+                <br />
+                The occurrences column requires calendar info.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onBackToSetup}
+              className="flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] transition-colors shadow-sm"
+            >
+              <CalendarDays size={14} />
+              Go to Event Schedule
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Top Header Bar ── */}
       {!hideHeaderBreadcrumb ? (
