@@ -1,8 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
-import { AdjustmentsModule } from "../adjustments/adjustments.module";
-import { BudgetPlansModule } from "../budget-plans/budget-plans.module";
 import { envConfig, validate } from "../../config/env.config";
 import { createTypeOrmOptions } from "../../config/typeorm.config";
 import { HealthModule } from "../health/health.module";
@@ -31,9 +29,6 @@ import { AuthModule } from "../auth/auth.module";
     AuthModule,
     UserModule,
     ClubModule,
-    BudgetPlansModule,
-    AdjustmentsModule
-
   ],
   providers: [
     {
