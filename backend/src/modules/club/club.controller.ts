@@ -34,4 +34,16 @@ export class ClubController {
       },
     };
   }
+
+  @Get('/:id/members')
+  async getClubMembers(@Param('id') id: string): Promise<CoreResponse> {
+    const data = await this.clubService.getClubMembers(id);
+    return {
+      message: 'Get club members successfully',
+      data: {
+        members: data,
+      },
+    };
+  }
 }
+

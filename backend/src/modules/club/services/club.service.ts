@@ -38,4 +38,21 @@ export class ClubService {
     }
     return this.mapToItemResponse(club);
   }
+
+  async getClubMembers(clubId: string) {
+    const club = await this.clubRepository.findOne({
+      where: { id: clubId } as any,
+      relations: ['members'],
+    });
+    if (!club) {
+      throw new NotFoundException(`Club with id ${clubId} not found`);
+    }
+    return (club.members || []).map((m) => ({
+      id: m.id,
+      name: m.name,
+      email: m.email,
+      roleName: m.roleName,
+    }));
+  }
 }
+

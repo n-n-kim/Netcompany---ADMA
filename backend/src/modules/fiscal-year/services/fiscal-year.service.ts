@@ -1,14 +1,21 @@
-import { Injectable, NotFoundException, BadRequestException } from "@nestjs/common";
+import { Injectable, NotFoundException, BadRequestException, Inject, forwardRef, Optional } from "@nestjs/common";
 import { FiscalYearRepository } from "../repositories/fiscal-year.repository";
 import { FiscalYearListQueryDto } from "../dtos/queries/fiscal-year-list-query.dto";
 import { FiscalYearUpdateDto } from "../dtos/requests/fiscal-year-update.dto";
 import { FiscalYearItemResponseDto } from "../dtos/responses/fiscal-year-item-response.dto";
 import { FiscalYear } from "../entities/fiscal-year.entity";
 import { FiscalYearStatus } from "../enums/fiscal-year-status.enum";
+import { BudgetPlanProvisioningService } from "../../budget-plan/services/budget-plan-provisioning.service";
 
 @Injectable()
 export class FiscalYearService {
-  constructor(private readonly fiscalYearRepository: FiscalYearRepository) { }
+  constructor(
+    private readonly fiscalYearRepository: FiscalYearRepository,
+    @Optional()
+    @Inject(forwardRef(() => BudgetPlanProvisioningService))
+    private readonly provisioningService?: BudgetPlanProvisioningService,
+  ) { }
+
 
   private mapToItemResponse(entity: FiscalYear): FiscalYearItemResponseDto {
     const response = new FiscalYearItemResponseDto();
@@ -148,8 +155,18 @@ export class FiscalYearService {
     const updated = await this.fiscalYearRepository.updateById(id, {
       status: FiscalYearStatus.PUBLISHED,
     } as any);
+
+    if (this.provisioningService) {
+      try {
+        await this.provisioningService.provision({ fiscalYearIds: [id] }, '00000000-0000-0000-0000-000000000000');
+      } catch (err) {
+        console.error('Provisioning error after publishing fiscal year:', err);
+      }
+    }
+
     return this.mapToItemResponse(updated!);
   }
+
 
   async saveDraftFiscalYear(id: string, dto: FiscalYearUpdateDto): Promise<FiscalYearItemResponseDto> {
     const fiscalYear = await this.fiscalYearRepository.findOne({ where: { id } as any });
