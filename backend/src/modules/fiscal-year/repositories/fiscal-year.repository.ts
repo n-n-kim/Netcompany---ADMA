@@ -21,9 +21,7 @@ export class FiscalYearRepository extends BaseRepository<FiscalYear> {
       where.year = LessThan(year);
     }
 
-    if (search) {
-      where.title = ILike(`%${search}%`);
-    }
+
 
     const fiscalYearList = await this.find({
       where,

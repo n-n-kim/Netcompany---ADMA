@@ -40,7 +40,7 @@ export function LoginForm() {
           {/* Corporate Email */}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="email" className="text-[13px] font-semibold text-text-primary">
-              Corporate Email
+              Email
             </label>
             <input
               id="email"

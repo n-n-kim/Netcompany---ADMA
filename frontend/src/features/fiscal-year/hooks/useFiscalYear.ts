@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import {
   getFiscalYearListApi,
   getFiscalYearDetailApi,
@@ -25,6 +25,23 @@ export function useGetFiscalYearList(params?: FiscalYearListQuery) {
     select: (res) => ({
       fiscalYearList: res.data.fiscalYearList,
       pagination: res.metadata?.lazyLoadPagination,
+    }),
+  });
+}
+
+// ─── useInfiniteFiscalYearList (lazy load) ────────────────────────────────────
+
+export function useInfiniteFiscalYearList(params?: Omit<FiscalYearListQuery, 'year'>) {
+  return useInfiniteQuery({
+    queryKey: [...fiscalYearKeys.all, 'infinite', params] as const,
+    initialPageParam: undefined as number | undefined,
+    queryFn: ({ pageParam }) => getFiscalYearListApi({ ...params, year: pageParam }),
+    getNextPageParam: (last) => {
+      const p = last.metadata?.lazyLoadPagination;
+      return p?.hasNext && p.lastItem != null ? p.lastItem : undefined;
+    },
+    select: (data) => ({
+      fiscalYearList: data.pages.flatMap((p) => p.data.fiscalYearList),
     }),
   });
 }

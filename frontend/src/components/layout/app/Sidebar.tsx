@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { cn } from '@/lib/utils';
 import {
@@ -12,7 +12,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 
-/* ── Types ───────────────────────────────────────────── */
+/* â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 interface NavItem {
   label: string;
   to: string;
@@ -25,7 +25,7 @@ interface NavSection {
   items: NavItem[];
 }
 
-/* ── Navigation config ───────────────────────────────── */
+/* â”€â”€ Navigation config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 const NAV: NavSection[] = [
   {
     section: '',
@@ -37,6 +37,7 @@ const NAV: NavSection[] = [
     section: 'Budget Planning',
     items: [
       { label: 'Planning Overview', to: '/planning', icon: <BarChart3 size={16} /> },
+      { label: 'Fiscal Year Config', to: '/planning/fiscal-year-config', icon: <Settings2 size={16} /> },
       { label: 'Create Budget Plan', to: '/planning/new', icon: <ClipboardCheck size={16} /> },
     ],
   },
@@ -68,7 +69,7 @@ const NAV: NavSection[] = [
   },
 ];
 
-/* ── Nav item component ──────────────────────────────── */
+/* â”€â”€ Nav item component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function NavItemLink({ item, onClose }: { item: NavItem; onClose?: () => void }) {
   return (
     <NavLink
@@ -107,12 +108,12 @@ function NavItemLink({ item, onClose }: { item: NavItem; onClose?: () => void })
   );
 }
 
-/* ── Section component ───────────────────────────────── */
+/* â”€â”€ Section component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function NavSectionGroup({ group, onClose }: { group: NavSection; onClose?: () => void }) {
   const location = useLocation();
   const hasMultiple = group.items.length > 1;
 
-  // Nếu có nhiều item, mặc định mở nếu có item đang active
+  // Náº¿u cÃ³ nhiá»u item, máº·c Ä‘á»‹nh má»Ÿ náº¿u cÃ³ item Ä‘ang active
   const hasActiveChild = group.items.some((item) =>
     item.to === '/'
       ? location.pathname === '/'
@@ -139,7 +140,7 @@ function NavSectionGroup({ group, onClose }: { group: NavSection; onClose?: () =
             {group.section}
           </p>
 
-          {/* Chỉ hiện chevron khi có nhiều hơn 1 item */}
+          {/* Chá»‰ hiá»‡n chevron khi cÃ³ nhiá»u hÆ¡n 1 item */}
           {hasMultiple && (
             <ChevronDown
               size={13}
@@ -153,7 +154,7 @@ function NavSectionGroup({ group, onClose }: { group: NavSection; onClose?: () =
         </div>
       )}
 
-      {/* Nav items — luôn hiện nếu 1 item, toggle nếu nhiều item */}
+      {/* Nav items â€” luÃ´n hiá»‡n náº¿u 1 item, toggle náº¿u nhiá»u item */}
       <div
         className={cn(
           'overflow-hidden transition-all duration-200',
@@ -172,18 +173,18 @@ function NavSectionGroup({ group, onClose }: { group: NavSection; onClose?: () =
   );
 }
 
-/* ── Sidebar props ───────────────────────────────────── */
+/* â”€â”€ Sidebar props â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-/* ── Sidebar component ───────────────────────────────── */
+/* â”€â”€ Sidebar component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <aside
       className={cn(
-        // Desktop: luôn hiển thị dạng static
+        // Desktop: luÃ´n hiá»ƒn thá»‹ dáº¡ng static
         'hidden md:flex w-[260px] min-w-[260px] flex-col h-screen sticky top-0 overflow-y-auto overflow-x-hidden z-30 bg-white border-r border-border-default',
       )}
     >
@@ -192,7 +193,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   );
 }
 
-/* ── Mobile drawer ───────────────────────────────────── */
+/* â”€â”€ Mobile drawer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 export function MobileSidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <aside
@@ -208,11 +209,11 @@ export function MobileSidebar({ isOpen, onClose }: SidebarProps) {
   );
 }
 
-/* ── Shared sidebar content ──────────────────────────── */
+/* â”€â”€ Shared sidebar content â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function SidebarContent({ onClose }: { onClose?: () => void }) {
   return (
     <>
-      {/* ── Logo ── */}
+      {/* â”€â”€ Logo â”€â”€ */}
       <div className="h-14 flex items-center gap-2.5 px-4 border-b border-border-default shrink-0">
         <div className="size-8 rounded-md bg-pine-800 flex items-center justify-center text-white text-sm font-bold shrink-0">
           N
@@ -222,7 +223,7 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
         </span>
       </div>
 
-      {/* ── Navigation ── */}
+      {/* â”€â”€ Navigation â”€â”€ */}
       <nav className="flex-1 p-2 flex flex-col">
         {NAV.map((group, gi) => (
           <NavSectionGroup key={gi} group={group} onClose={onClose} />
@@ -231,3 +232,4 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
     </>
   );
 }
+

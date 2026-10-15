@@ -1,11 +1,11 @@
-import type { ComponentType } from 'react';
+﻿import type { ComponentType } from 'react';
 import { createBrowserRouter, Outlet } from 'react-router';
 import ErrorPage from '@/pages/ErrorPage';
 import { ProtectedRoute } from '@/features/auth';
 import { AppLayout } from '@/components/layout/app/AppLayout';
 import { AuthLayout } from '@/components/layout/auth/AuthLayout';
 
-// Lazy load: mỗi page là một chunk riêng
+// Lazy load: má»—i page lÃ  má»™t chunk riÃªng
 const page = (loader: () => Promise<{ default: ComponentType }>) => async () => ({
   Component: (await loader()).default,
 });
@@ -23,7 +23,7 @@ export const router = createBrowserRouter([
         ],
       },
 
-      // Protected pages — phải đăng nhập mới vào được
+      // Protected pages â€” pháº£i Ä‘Äƒng nháº­p má»›i vÃ o Ä‘Æ°á»£c
       {
         element: <ProtectedRoute />,
         children: [
@@ -32,6 +32,7 @@ export const router = createBrowserRouter([
             children: [
               { path: '/', lazy: page(() => import('@/pages/HomePage')) },
               { path: '/planning', lazy: page(() => import('@/pages/budget-plans/PlanningOverviewPage')) },
+              { path: '/planning/fiscal-year-config', lazy: page(() => import('@/pages/planning/FiscalYearConfigPage')) },
               { path: '/planning/new', lazy: page(() => import('@/pages/budget-plans/BudgetPlanBuilderPage')) },
               { path: '/planning/:id', lazy: page(() => import('@/pages/budget-plans/BudgetPlanDetailPage')) },
               { path: '/planning/:id/edit', lazy: page(() => import('@/pages/budget-plans/BudgetPlanBuilderPage')) },
@@ -45,3 +46,4 @@ export const router = createBrowserRouter([
     ],
   },
 ]);
+
