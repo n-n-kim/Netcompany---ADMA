@@ -283,6 +283,9 @@
    TYPOGRAPHY UTILITIES
    ───────────────────────────────────────────── */
 @layer utilities {
+  .header-row {
+    @apply border-b bg-slate-50 text-[11px] uppercase text-text-muted;
+  }
   /* Headline */
   .text-headline-lg {
     font-family: 'Inter', sans-serif;

@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { cn } from '@/lib/utils';
 import {
@@ -10,7 +10,12 @@ import {
   Receipt,
   BarChart3,
   ChevronDown,
+  FilePlus2,
+  ListChecks,
+  CircleDollarSign,
+  Settings2,
 } from 'lucide-react';
+import { useAuthStore } from '@/stores/useAuthStore';
 
 /* â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 interface NavItem {
@@ -26,7 +31,7 @@ interface NavSection {
 }
 
 /* â”€â”€ Navigation config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
-const NAV: NavSection[] = [
+const BASE_NAV: NavSection[] = [
   {
     section: '',
     items: [
@@ -57,9 +62,7 @@ const NAV: NavSection[] = [
   },
   {
     section: 'Expense Tracking',
-    items: [
-      { label: 'Expenses', to: '/expenses', icon: <Receipt size={16} /> },
-    ],
+    items: [],
   },
   {
     section: 'Reporting',
@@ -211,6 +214,27 @@ export function MobileSidebar({ isOpen, onClose }: SidebarProps) {
 
 /* â”€â”€ Shared sidebar content â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function SidebarContent({ onClose }: { onClose?: () => void }) {
+  const role = useAuthStore((state) => state.user?.roleName);
+  const expenseItems: NavItem[] = role === 'FINANCIAL_CONTROLLER'
+    ? [
+        { label: 'Expense Control Center', to: '/expenses', icon: <Receipt size={16} /> },
+        { label: 'Pending Review', to: '/expenses/review', icon: <ListChecks size={16} /> },
+        { label: 'All Invoices', to: '/expenses/invoices', icon: <ClipboardCheck size={16} /> },
+        { label: 'Unplanned Expenses', to: '/expenses/unplanned', icon: <CircleDollarSign size={16} /> },
+      ]
+    : role === 'CHAIRMAN'
+      ? [
+          { label: 'Expense Overview', to: '/expenses', icon: <Receipt size={16} /> },
+          { label: 'Club Spending', to: '/expenses/invoices', icon: <CircleDollarSign size={16} /> },
+          { label: 'Expense Reports', to: '/expenses/reports', icon: <BarChart3 size={16} /> },
+        ]
+      : [
+          { label: role === 'CONTRIBUTOR' ? 'My Invoices' : 'Expense Overview', to: '/expenses', icon: <Receipt size={16} /> },
+          { label: 'Record Expense', to: '/expenses/new', icon: <FilePlus2 size={16} /> },
+        ];
+  const navigation = BASE_NAV.map((group) =>
+    group.section === 'Expense Tracking' ? { ...group, items: expenseItems } : group,
+  );
   return (
     <>
       {/* â”€â”€ Logo â”€â”€ */}
@@ -225,7 +249,7 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
 
       {/* â”€â”€ Navigation â”€â”€ */}
       <nav className="flex-1 p-2 flex flex-col">
-        {NAV.map((group, gi) => (
+        {navigation.map((group, gi) => (
           <NavSectionGroup key={gi} group={group} onClose={onClose} />
         ))}
       </nav>

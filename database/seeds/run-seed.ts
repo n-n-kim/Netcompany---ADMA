@@ -1,6 +1,7 @@
 import dataSource from "../typeorm.datasource";
 import { seedClubs } from "./club.seed";
 import { seedCoreReferenceData } from './core-reference.seed';
+import { seedExpenseReferenceData } from './expense-reference.seed';
 
 async function run(): Promise<void> {
   await dataSource.initialize();
@@ -12,6 +13,8 @@ async function run(): Promise<void> {
     console.log(
       `Seeded ${referenceCount.users} users and ${referenceCount.fiscalYears} fiscal years.`,
     );
+    await seedExpenseReferenceData(dataSource);
+    console.log('Seeded the approved FY 2026 expense reference plan.');
   } finally {
     await dataSource.destroy();
   }

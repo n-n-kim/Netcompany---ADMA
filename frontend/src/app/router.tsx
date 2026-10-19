@@ -1,4 +1,4 @@
-﻿import type { ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import { createBrowserRouter, Outlet } from 'react-router';
 import ErrorPage from '@/pages/ErrorPage';
 import { ProtectedRoute } from '@/features/auth';
@@ -37,6 +37,16 @@ export const router = createBrowserRouter([
               { path: '/planning/:id', lazy: page(() => import('@/pages/budget-plans/BudgetPlanDetailPage')) },
               { path: '/planning/:id/edit', lazy: page(() => import('@/pages/budget-plans/BudgetPlanBuilderPage')) },
               { path: '/approval-queue', lazy: page(() => import('@/pages/budget-plans/ApprovalQueuePage')) },
+              { path: '/expenses', lazy: page(() => import('@/pages/expenses/ExpenseOverviewPage')) },
+              { path: '/expenses/invoices', lazy: page(() => import('@/pages/expenses/ExpenseOverviewPage')) },
+              { path: '/expenses/review', lazy: page(() => import('@/pages/expenses/ExpenseOverviewPage')) },
+              { path: '/expenses/unplanned', lazy: page(() => import('@/pages/expenses/UnplannedExpensesPage')) },
+              { path: '/expenses/reports', lazy: page(() => import('@/pages/expenses/ExpenseReportPage')) },
+              { path: '/expenses/clubs/:clubId', lazy: page(() => import('@/pages/expenses/ClubExpenseDetailPage')) },
+              { path: '/expenses/new', lazy: page(() => import('@/pages/expenses/RecordExpensePage')) },
+              { path: '/expenses/:invoiceId/edit', lazy: page(() => import('@/pages/expenses/RecordExpensePage')) },
+              { path: '/expenses/review/:invoiceId', lazy: page(() => import('@/pages/expenses/ExpenseReviewPage')) },
+              { path: '/expenses/:invoiceId', lazy: page(() => import('@/pages/expenses/ExpenseDetailPage')) },
             ],
           },
         ],

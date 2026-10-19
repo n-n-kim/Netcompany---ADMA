@@ -13,6 +13,7 @@ import { FiscalYearModule } from "../fiscal-year/fiscal-year.module";
 import { UserModule } from "../user/user.module";
 import { ClubModule } from "../club/club.module";
 import { AuthModule } from "../auth/auth.module";
+import { ExpensesModule } from "../expenses/expenses.module";
 
 @Module({
   imports: [
@@ -32,7 +33,8 @@ import { AuthModule } from "../auth/auth.module";
     UserModule,
     ClubModule,
     BudgetPlansModule,
-    AdjustmentsModule
+    AdjustmentsModule,
+    ExpensesModule
 
   ],
   providers: [
