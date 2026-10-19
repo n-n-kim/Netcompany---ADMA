@@ -64,6 +64,10 @@ function createFixture(options: FixtureOptions = {}) {
       options.submissionDeadlineDate ?? new Date(now + 60_000),
     startedDate: new Date('2027-01-01T00:00:00.000Z'),
     endedDate: new Date('2027-12-31T23:59:59.000Z'),
+    targetBudgetPool: 100_000_000,
+    createdAt: new Date(now),
+    updatedAt: new Date(now),
+    deletedAt: new Date(now),
   } as FiscalYear;
   const savedEntities: unknown[] = [];
 

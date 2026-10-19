@@ -33,7 +33,7 @@ const FISCAL_YEARS = [
   { year: 2024, status: 'PUBLISHED', deadlineMonth: 12, deadlineDay: 31 },
   { year: 2025, status: 'PUBLISHED', deadlineMonth: 12, deadlineDay: 31 },
   { year: 2026, status: 'PUBLISHED', deadlineMonth: 12, deadlineDay: 31 },
-  { year: 2027, status: 'INITIAL', deadlineMonth: 12, deadlineDay: 31 },
+  { year: 2027, status: 'DRAFT', deadlineMonth: 12, deadlineDay: 31 },
 ] as const;
 
 export async function seedCoreReferenceData(
@@ -92,8 +92,8 @@ export async function seedCoreReferenceData(
             $1,
             $2,
             $3,
-            make_date($2, 1, 1)::timestamptz,
-            make_date($2, $4, $5)::timestamptz,
+            make_date($2 - 1, 10, 1)::timestamptz,
+            make_date($2 - 1, $4, $5)::timestamptz,
             100000000,
             make_date($2, 1, 1)::timestamptz,
             make_date($2, 12, 31)::timestamptz

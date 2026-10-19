@@ -118,9 +118,26 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
 
   const onPublishClick = async () => {
     const isValid = await trigger();
-    if (isValid) {
-      setConfirmOpen(true);
+    if (!isValid) return;
+
+    const deadline = new Date(deadlineValue);
+    if (startedDate && deadline > startedDate) {
+      toast.error('Submission deadline must be on or before the fiscal year start date');
+      return;
     }
+
+    saveDraft.mutate(
+      {
+        submissionOpenDate: toIso(openDateValue),
+        submissionDeadlineDate: toIso(deadlineValue),
+        targetBudgetPool: Number(poolValue.replace(/[^\d]/g, '')),
+      },
+      {
+        onSuccess: () => setConfirmOpen(true),
+        onError: (err: any) =>
+          toast.error(err.response?.data?.message || 'Failed to save fiscal year before publishing'),
+      },
+    );
   };
 
   const handlePublish = () => {
