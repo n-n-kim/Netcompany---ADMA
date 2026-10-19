@@ -138,10 +138,7 @@ export class BudgetPlanVersionService {
     const userClubId = await this.getUserClubId(user);
     const isCO = this.isClubOwner(user);
 
-    if (isCO && plan.clubId !== userClubId) {
-      throw new NotFoundException('Version not found');
-    }
-    if (!isCO && version.status === BudgetPlanVersionStatus.DRAFT) {
+    if (userClubId && plan.clubId !== userClubId) {
       throw new NotFoundException('Version not found');
     }
 

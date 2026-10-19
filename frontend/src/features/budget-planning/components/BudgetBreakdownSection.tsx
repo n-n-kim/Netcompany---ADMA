@@ -129,7 +129,7 @@ export function BudgetBreakdownSection({
       lineNo: nextLineNo,
       title: newLineItem.title.trim(),
       titleVi: newLineItem.titleVi.trim() || undefined,
-      description: newLineItem.description.trim() || 'Hạng mục trang thiết bị / dịch vụ',
+      description: newLineItem.description.trim() || 'Equipment & operational services',
       vendors: [vendorToUse || 'Direct Booking'],
       dependOnParticipant: showParticipantDepend ? newLineItem.dependOnParticipant : false,
       quantity: qty,
@@ -207,7 +207,7 @@ export function BudgetBreakdownSection({
               {breakdown.name}
             </span>
             <span className="text-[11px] text-text-muted font-medium whitespace-nowrap">
-              ({breakdown.lineItems.length} HẠNG MỤC)
+              ({breakdown.lineItems.length} ITEMS)
             </span>
           </span>
         </div>
@@ -389,7 +389,7 @@ export function BudgetBreakdownSection({
                       type="button"
                       onClick={() => handleDeleteLineItem(li.id)}
                       className="opacity-0 group-hover:opacity-100 p-1 text-[#A0AEC0] hover:text-red-500 rounded transition-all"
-                      title="Xóa hạng mục"
+                      title="Delete item"
                     >
                       <Trash2 size={12} />
                     </button>
@@ -399,7 +399,7 @@ export function BudgetBreakdownSection({
             </div>
           ) : (
             <div className="py-6 px-4 text-center text-[12px] text-[#A0AEC0] italic bg-[#FAFCFC]">
-              Chưa có hạng mục nào trong phân bổ này. Bấm &quot;+ Add line item&quot; bên dưới để thêm.
+              No items in this breakdown yet. Click &quot;+ Add line item&quot; below to add an expense item.
             </div>
           )}
 
@@ -458,7 +458,7 @@ export function BudgetBreakdownSection({
                 {newLineItem.vendor === 'custom' && (
                   <input
                     type="text"
-                    placeholder="Tên vendor mới…"
+                    placeholder="New vendor name…"
                     value={newLineItem.customVendor}
                     onChange={(e) => setNewLineItem((p) => ({ ...p, customVendor: e.target.value }))}
                     className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1 text-[11px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
@@ -487,7 +487,7 @@ export function BudgetBreakdownSection({
                     {newLineItem.dependOnParticipant && <Check size={13} strokeWidth={3} />}
                   </button>
                   <span className="text-[9px] text-center text-[#718096] leading-tight select-none">
-                    {newLineItem.dependOnParticipant ? 'Khóa theo khách' : 'Không'}
+                    {newLineItem.dependOnParticipant ? 'Locked to attendee' : 'No'}
                   </span>
                 </div>
               )}
@@ -505,7 +505,7 @@ export function BudgetBreakdownSection({
                     }))
                   }
                   className="w-full rounded border bg-white border-[#CBD5E0] text-[#181c1e] px-1.5 py-1.5 text-center text-[12px] font-bold focus:outline-none focus:border-[#103633] transition-colors"
-                  placeholder="SL"
+                  placeholder="Qty"
                 />
               </div>
 
@@ -523,7 +523,7 @@ export function BudgetBreakdownSection({
                     }))
                   }
                   className="w-full bg-white rounded border border-[#CBD5E0] px-1.5 py-1.5 text-right text-[12px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
-                  placeholder="Đơn giá"
+                  placeholder="Unit price"
                 />
               </div>
 
@@ -537,7 +537,7 @@ export function BudgetBreakdownSection({
                     type="button"
                     onClick={() => setIsAddingItem(false)}
                     className="p-1 rounded text-[#718096] hover:text-[#181c1e] hover:bg-white text-[11px] font-medium"
-                    title="Hủy"
+                    title="Cancel"
                   >
                     <X size={14} />
                   </button>
@@ -617,7 +617,7 @@ export function BudgetBreakdownSection({
                 onClick={() => setShowRenameModal(false)}
                 className="px-3.5 py-1.5 text-[12px] font-semibold text-[#4A5568] hover:bg-[#E2E8F0] rounded transition-colors"
               >
-                Hủy
+                Cancel
               </button>
               <button
                 type="button"
@@ -652,9 +652,9 @@ export function BudgetBreakdownSection({
               </button>
             </div>
             <div className="p-5 text-[13px] text-[#4A5568] leading-relaxed">
-              Bạn có chắc chắn muốn xóa breakdown <strong className="text-[#181c1e]">{breakdown.name}</strong> gồm{' '}
-              <strong className="text-[#181c1e]">{breakdown.lineItems.length} hạng mục</strong> này không?
-              Thao tác này sẽ xóa tất cả chi phí thuộc phân bổ này.
+              Are you sure you want to delete breakdown <strong className="text-[#181c1e]">{breakdown.name}</strong> with{' '}
+              <strong className="text-[#181c1e]">{breakdown.lineItems.length} line item(s)</strong>?
+              This action will permanently remove all expense items under this category.
             </div>
             <div className="px-5 py-3 bg-[#F7FAFA] border-t border-[#EDF2F7] flex justify-end gap-2">
               <button
@@ -662,14 +662,14 @@ export function BudgetBreakdownSection({
                 onClick={() => setShowDeleteModal(false)}
                 className="px-3.5 py-1.5 text-[12px] font-semibold text-[#4A5568] hover:bg-[#E2E8F0] rounded transition-colors"
               >
-                Hủy
+                Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
                 className="px-4 py-1.5 text-[12px] font-bold text-white bg-red-600 hover:bg-red-700 rounded transition-colors"
               >
-                Xóa Breakdown
+                Delete Breakdown
               </button>
             </div>
           </div>

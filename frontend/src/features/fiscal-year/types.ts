@@ -20,7 +20,7 @@ export interface FiscalYear {
 
 // ─── Lazy-load pagination ─────────────────────────────────────────────────────
 
-// Cursor = year của item cuối; request kế tiếp gửi `year=lastItem` để lấy các năm < lastItem
+// Cursor = year of last item; next request sends `year=lastItem` to get years < lastItem
 export interface LazyLoadPagination {
   hasNext: boolean;
   lastItem: number | null;

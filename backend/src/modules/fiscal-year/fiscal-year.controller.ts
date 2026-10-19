@@ -61,17 +61,4 @@ export class FiscalYearController {
     };
   }
 
-  @Patch('/:id/statuses/draft')
-  async saveDraftFiscalYear(
-    @Param('id') id: string,
-    @Body() dto: FiscalYearUpdateDto
-  ): Promise<CoreResponse> {
-    const data = await this.fiscalYearService.saveDraftFiscalYear(id, dto);
-    return {
-      message: 'Save draft fiscal year successfully',
-      data: {
-        fiscalYear: data
-      }
-    };
-  }
 }

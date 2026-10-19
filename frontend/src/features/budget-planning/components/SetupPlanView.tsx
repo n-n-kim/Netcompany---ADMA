@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import {
   ListFilter,
@@ -19,7 +19,15 @@ import { VndAmount } from './VndAmount';
 
 // ─── Events Tab ───────────────────────────────────────────────────────────────
 
-function EventsTab({ plan }: { plan: SetupPlan }) {
+function EventsTab({
+  plan,
+  versionId,
+  fiscalYearId,
+}: {
+  plan: SetupPlan;
+  versionId?: string;
+  fiscalYearId?: string;
+}) {
   const navigate = useNavigate();
   return (
     <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm overflow-hidden">
@@ -31,18 +39,24 @@ function EventsTab({ plan }: { plan: SetupPlan }) {
         <div className="flex items-center gap-2">
           <button className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-text-secondary border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA] transition-colors">
             <ListFilter size={13} />
-            Lọc trạng thái
+            Filter Status
           </button>
           <button
             id="create-event-btn"
-            onClick={() => navigate('/planning/events/create')}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#103633] rounded-md hover:bg-[#164844] transition-colors"
+            onClick={() => {
+              const q = new URLSearchParams();
+              if (versionId) q.set('versionId', versionId);
+              if (fiscalYearId) q.set('fiscalYearId', fiscalYearId);
+              navigate(`/planning/events/create?${q.toString()}`);
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#103633] rounded-md hover:bg-[#164844] transition-colors cursor-pointer"
           >
             <Plus size={13} />
             CREATE EVENT
           </button>
         </div>
       </div>
+
 
       {/* Table header */}
       <div className="grid grid-cols-[32px_1fr_160px_140px_60px_60px] gap-0 px-4 py-2 bg-[#F7FAFA] border-b border-[#EDF2F7]">
@@ -129,7 +143,7 @@ function AnnualPurchaseRow({
         <button
           type="button"
           className="opacity-0 group-hover:opacity-100 p-1 text-[#718096] hover:text-[#103633] rounded transition-all"
-          title="Chỉnh sửa item"
+          title="Edit item"
         >
           <Pencil size={12} />
         </button>
@@ -137,7 +151,7 @@ function AnnualPurchaseRow({
           type="button"
           onClick={() => onDelete(item.id)}
           className="opacity-0 group-hover:opacity-100 p-1 text-[#A0AEC0] hover:text-red-500 rounded transition-all"
-          title="Xóa item"
+          title="Delete item"
         >
           <Trash2 size={12} />
         </button>
@@ -161,9 +175,13 @@ const AVAILABLE_VENDORS = [
 function AnnualPurchasesTab({
   purchases,
   setPurchases,
+  onSaveItem,
+  onDeleteItem,
 }: {
   purchases: AnnualPurchaseItem[];
   setPurchases: React.Dispatch<React.SetStateAction<AnnualPurchaseItem[]>>;
+  onSaveItem?: (item: any) => Promise<void>;
+  onDeleteItem?: (id: string) => Promise<void>;
 }) {
   const totalBudget = purchases.reduce((acc, item) => acc + item.totalPrice, 0);
 
@@ -179,14 +197,22 @@ function AnnualPurchasesTab({
     unitPrice: 1000000,
   });
 
-
-  const handleSaveNewItem = () => {
+  const handleSaveNewItem = async () => {
     if (!newItem.name.trim()) return;
     const qty = Math.max(1, Number(newItem.quantity) || 1);
     const price = Math.max(0, Number(newItem.unitPrice) || 0);
     const vendorToUse = newItem.customVendor.trim()
       ? newItem.customVendor.trim()
       : newItem.vendor === 'custom' ? 'Custom Vendor' : newItem.vendor;
+
+    if (onSaveItem) {
+      await onSaveItem({
+        name: newItem.name.trim(),
+        description: newItem.description.trim() || undefined,
+        quantity: qty,
+        unitPrice: price,
+      });
+    }
 
     const created: AnnualPurchaseItem = {
       id: `ap-${Date.now()}`,
@@ -206,10 +232,13 @@ function AnnualPurchasesTab({
     setNewItem({ name: '', category: 'Hardware', description: '', vendor: AVAILABLE_VENDORS[0], customVendor: '', quantity: 1, unitPrice: 1000000 });
   };
 
-
-  const handleDeleteItem = (id: string) => {
+  const handleDeleteItem = async (id: string) => {
+    if (onDeleteItem) {
+      await onDeleteItem(id);
+    }
     setPurchases((prev) => prev.filter((p) => p.id !== id));
   };
+
 
 
   return (
@@ -250,7 +279,7 @@ function AnnualPurchasesTab({
           ))}
           {purchases.length === 0 && (
             <div className="py-8 text-center text-[12px] text-[#A0AEC0] italic bg-[#FAFCFC]">
-              Chưa có hạng mục nào. Bấm "+ Add line item" bên dưới để thêm.
+              No items yet. Click "+ Add line item" below to add.
             </div>
           )}
         </div>
@@ -301,7 +330,7 @@ function AnnualPurchasesTab({
               {newItem.vendor === 'custom' && (
                 <input
                   type="text"
-                  placeholder="Tên vendor mới…"
+                  placeholder="New vendor name…"
                   value={newItem.customVendor}
                   onChange={(e) => setNewItem((p) => ({ ...p, customVendor: e.target.value }))}
                   className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1 text-[11px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
@@ -317,7 +346,7 @@ function AnnualPurchasesTab({
                 value={newItem.quantity}
                 onChange={(e) => setNewItem((p) => ({ ...p, quantity: Math.max(1, Number(e.target.value)) }))}
                 className="w-full rounded border bg-white border-[#CBD5E0] text-[#181c1e] px-1.5 py-1.5 text-center text-[12px] font-bold focus:outline-none focus:border-[#103633]"
-                placeholder="SL"
+                placeholder="Qty"
               />
             </div>
 
@@ -330,7 +359,7 @@ function AnnualPurchasesTab({
                 value={newItem.unitPrice}
                 onChange={(e) => setNewItem((p) => ({ ...p, unitPrice: Math.max(0, Number(e.target.value)) }))}
                 className="w-full bg-white rounded border border-[#CBD5E0] px-1.5 py-1.5 text-right text-[12px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
-                placeholder="Đơn giá"
+                placeholder="Unit price"
               />
             </div>
 
@@ -344,7 +373,7 @@ function AnnualPurchasesTab({
                   type="button"
                   onClick={() => setIsAddingItem(false)}
                   className="p-1 rounded text-[#718096] hover:text-[#181c1e] hover:bg-white text-[11px] font-medium"
-                  title="Hủy"
+                  title="Cancel"
                 >
                   <X size={14} />
                 </button>
@@ -392,7 +421,7 @@ function AnnualPurchasesTab({
             </button>
           </div>
         )}
-    </div>
+      </div>
 
     </div>
   );
@@ -400,13 +429,23 @@ function AnnualPurchasesTab({
 
 // ─── Plan Header Banner ───────────────────────────────────────────────────────
 
-function PlanHeader({ plan }: { plan: SetupPlan }) {
+function PlanHeader({
+  plan,
+  onSubmitPlan,
+  isSubmittingPlan,
+}: {
+  plan: SetupPlan;
+  onSubmitPlan?: () => void;
+  isSubmittingPlan?: boolean;
+}) {
   const deadline = new Date(plan.deadline);
   const formattedDeadline = deadline.toLocaleDateString('en-GB', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
   });
+
+  const isSubmittedOrApproved = plan.status === 'SUBMITTED' || plan.status === 'APPROVED';
 
   return (
     <div className="flex items-center justify-between px-4 py-2.5 bg-white border-b border-[#EDF2F7]">
@@ -415,25 +454,34 @@ function PlanHeader({ plan }: { plan: SetupPlan }) {
         <div className="flex items-center gap-1.5 text-[12px] text-text-muted">
           <span className="w-1.5 h-1.5 rounded-full bg-red-400 inline-block" />
           <span>
-            Hạn nộp:{' '}
+            Deadline:{' '}
             <span className="font-semibold text-text-secondary">{formattedDeadline}</span>
             <span className="text-red-500 ml-1">
-              (Còn {plan.daysRemaining} ngày)
+              ({plan.daysRemaining} days left)
             </span>
           </span>
         </div>
       </div>
       <button
         id="submit-plan-btn"
-        className="flex items-center gap-2 px-4 py-2 text-[13px] font-bold text-white rounded-md transition-all duration-150 shadow-sm hover:shadow-md"
+        onClick={onSubmitPlan}
+        disabled={isSubmittingPlan || isSubmittedOrApproved}
+        className={cn(
+          "flex items-center gap-2 px-4 py-2 text-[13px] font-bold text-white rounded-md transition-all duration-150 shadow-sm hover:shadow-md cursor-pointer",
+          (isSubmittingPlan || isSubmittedOrApproved) && "opacity-60 cursor-not-allowed hover:shadow-none"
+        )}
         style={{
-          background: 'linear-gradient(135deg, #103633 0%, #1a5250 100%)',
+          background: isSubmittedOrApproved ? '#718096' : 'linear-gradient(135deg, #103633 0%, #1a5250 100%)',
         }}
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-          <polygon points="5 3 19 12 5 21 5 3"/>
-        </svg>
-        Nộp Kế hoạch cho {plan.submittedTo}
+        {isSubmittingPlan ? (
+          <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+        ) : (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
+        )}
+        {isSubmittedOrApproved ? 'Plan submitted' : `Submit Plan to ${plan.submittedTo || 'BOD'}`}
       </button>
     </div>
   );
@@ -452,13 +500,32 @@ interface Tab {
 
 // ─── Main SetupPlanView ───────────────────────────────────────────────────────
 
-interface Props {
+export interface SetupPlanViewProps {
   plan: SetupPlan;
+  versionId?: string;
+  fiscalYearId?: string;
+  onSubmitPlan?: () => void;
+  isSubmittingPlan?: boolean;
+  onSaveAnnualPurchase?: (item: any) => Promise<void>;
+  onDeleteAnnualPurchase?: (id: string) => Promise<void>;
 }
 
-export function SetupPlanView({ plan }: Props) {
+export function SetupPlanView({
+  plan,
+  versionId,
+  fiscalYearId,
+  onSubmitPlan,
+  isSubmittingPlan,
+  onSaveAnnualPurchase,
+  onDeleteAnnualPurchase,
+}: SetupPlanViewProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('events');
   const [annualPurchases, setAnnualPurchases] = useState<AnnualPurchaseItem[]>(plan.annualPurchases);
+
+  // Sync when plan prop changes
+  useEffect(() => {
+    setAnnualPurchases(plan.annualPurchases);
+  }, [plan.annualPurchases]);
 
   const tabs: Tab[] = [
     {
@@ -478,7 +545,11 @@ export function SetupPlanView({ plan }: Props) {
   return (
     <div className="flex flex-col gap-0 min-h-0">
       {/* Plan status header */}
-      <PlanHeader plan={plan} />
+      <PlanHeader
+        plan={plan}
+        onSubmitPlan={onSubmitPlan}
+        isSubmittingPlan={isSubmittingPlan}
+      />
 
       {/* Tabs */}
       <div className="flex items-center gap-0 border-b border-[#EDF2F7] bg-white px-4">
@@ -512,9 +583,20 @@ export function SetupPlanView({ plan }: Props) {
 
       {/* Tab content */}
       <div className="flex-1 p-4 bg-[#F6FAFA] overflow-auto">
-        {activeTab === 'events' && <EventsTab plan={plan} />}
+        {activeTab === 'events' && (
+          <EventsTab
+            plan={plan}
+            versionId={versionId}
+            fiscalYearId={fiscalYearId}
+          />
+        )}
         {activeTab === 'annual-purchases' && (
-          <AnnualPurchasesTab purchases={annualPurchases} setPurchases={setAnnualPurchases} />
+          <AnnualPurchasesTab
+            purchases={annualPurchases}
+            setPurchases={setAnnualPurchases}
+            onSaveItem={onSaveAnnualPurchase}
+            onDeleteItem={onDeleteAnnualPurchase}
+          />
         )}
       </div>
     </div>

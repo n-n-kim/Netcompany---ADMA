@@ -1,23 +1,23 @@
-// Kiểu dữ liệu user trả về từ backend (UserItemResponseDto)
+// User data type returned from backend (UserItemResponseDto)
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
   role: string;       // e.g. 'ADMIN', 'MEMBER'
-  roleName: string;   // e.g. 'Quản trị viên'
+  roleName: string;   // e.g. 'Administrator'
   clubId: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-// Kiểu dữ liệu request body gửi lên POST /auth/login
+// Request body type for POST /auth/login
 export interface LoginBody {
   email: string;
   password: string;
 }
 
-// Kiểu dữ liệu response từ POST /auth/login (sau khi interceptor xử lý cookie)
-// Backend trả về { message, data: { user } } — accessToken đã được bóc ra thành cookie
+// Response type from POST /auth/login (after cookie interceptor processing)
+// Backend returns { message, data: { user } } — accessToken extracted to httpOnly cookie
 export interface LoginResponse {
   message: string;
   data: {

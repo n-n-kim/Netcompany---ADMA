@@ -1,6 +1,6 @@
 // ─── Status enums ─────────────────────────────────────────────────────────────
 
-export type PlanStatus = 'DRAFT' | 'ACTIVE' | 'PLANNED' | 'READY' | 'SUBMITTED';
+export type PlanStatus = 'DRAFT' | 'ACTIVE' | 'PLANNED' | 'READY' | 'SUBMITTED' | 'APPROVED';
 export type EventFrequency = 'WEEKLY' | 'MONTHLY' | 'ANNUAL' | 'CUSTOM';
 
 // ─── Venue ────────────────────────────────────────────────────────────────────
@@ -29,7 +29,7 @@ export interface EventSession {
 export interface MonthGroup {
   month: string;        // e.g. "JANUARY 2026"
   sessionsCount: number;
-  label: string;        // e.g. "4 Buổi cố định"
+  label: string;        // e.g. "4 Fixed Sessions"
   monthlyBudget: number;
   sessions: EventSession[];
 }
@@ -39,7 +39,7 @@ export interface MonthGroup {
 export interface FixedActivitySummary {
   type: 'FIXED';
   status: PlanStatus;
-  frequency: string;        // e.g. "Thứ 6 hàng tuần"
+  frequency: string;        // e.g. "Every Friday"
   timeRange: string;        // e.g. "21:00 – 02:00"
   budgetPerSession: number;
   annualBudget: number;
@@ -65,7 +65,7 @@ export interface BudgetEvent {
   id: string;
   name: string;
   nameVi?: string;
-  category?: string;         // e.g. "Sinh hoạt CLB Hàng tuần"
+  category?: string;         // e.g. "Weekly Club Activities"
   frequency: EventFrequency;
   frequencyLabel: string;
   dateStart: string;

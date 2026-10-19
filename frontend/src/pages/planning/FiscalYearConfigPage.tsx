@@ -7,9 +7,9 @@ export default function FiscalYearConfigPage() {
   const { targetedFiscalYear: targeted } = useTargetedFiscalYear();
 
   const years = data?.fiscalYearList ?? [];
-  // Năm trên URL quyết định form hiển thị; mặc định là năm mới nhất
+  // Year in URL determines which form displays; defaults to latest year
   const found = years.find((y) => y.year === targeted);
-  // Năm cần tìm có thể ở trang sau → chờ select ở header tải tiếp
+  // Year to find may be on next page -> await header select pagination
   const waitingForTarget = !!targeted && !found && hasNextPage;
   const selected = waitingForTarget ? undefined : (found ?? years[0]);
 
@@ -32,7 +32,7 @@ export default function FiscalYearConfigPage() {
         <p className="text-sm text-text-muted">No fiscal years found.</p>
       )}
 
-      {/* key → reset form state khi đổi năm */}
+      {/* key -> reset form state on year switch */}
       {selected && <FiscalYearConfigForm key={selected.id} fiscalYear={selected} />}
     </div>
   );

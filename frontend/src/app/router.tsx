@@ -5,7 +5,7 @@ import { ProtectedRoute } from '@/features/auth';
 import { AppLayout } from '@/components/layout/app/AppLayout';
 import { AuthLayout } from '@/components/layout/auth/AuthLayout';
 
-// Lazy load: mỗi page là một chunk riêng
+// Lazy load: each page is a separate chunk
 const page = (loader: () => Promise<{ default: ComponentType }>) => async () => ({
   Component: (await loader()).default,
 });
@@ -23,7 +23,7 @@ export const router = createBrowserRouter([
         ],
       },
 
-      // Protected pages — phải đăng nhập mới vào được
+      // Protected pages — authentication required
       {
         // element: <ProtectedRoute />,
         children: [

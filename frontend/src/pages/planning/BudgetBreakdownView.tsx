@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -21,7 +21,14 @@ import {
   Lock,
   CalendarDays,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import {
+  useGetItemBreakdowns,
+  useGetEventItems,
+  useUpdateEventItems,
+  useUpdateItemSelections,
+} from '@/features/budget-planning';
 
 export interface Occurrence {
   id: string;
@@ -54,7 +61,8 @@ export interface BudgetBreakdownGroup {
   lineItems: BudgetLineItem[];
 }
 
-interface BudgetBreakdownViewProps {
+export interface BudgetBreakdownViewProps {
+  eventId?: string;
   eventName?: string;
   onBackToSetup: () => void;
   onConfirm: () => void;
@@ -68,166 +76,31 @@ interface BudgetBreakdownViewProps {
    * - `[]` or non-empty → breakdown is editable; occurrences column is active.
    */
   occurrences?: Occurrence[];
+  onRegisterSave?: (saveFn: () => Promise<void>) => void;
 }
 
 export function BudgetBreakdownView({
-  eventName = 'Neon Nights Residency (Weekly Badminton)',
+  eventId,
+  eventName = '',
   onBackToSetup,
   onConfirm,
-  availableVendors = [
-    'District Sports Complex',
-    'SoundWave AV Pro',
-    'Ky Nguyen Studio',
-    'The Grand Palace Dining',
-    'After Dark Quartet',
-    'Yonex Pro Shop Vietnam',
-  ],
+  availableVendors = [],
   hideHeaderBreadcrumb = false,
   showParticipantDepend = true,
   occurrences,
+  onRegisterSave,
 }: BudgetBreakdownViewProps) {
+  // ── Queries & Mutations ──
+  const { data: standardBreakdowns } = useGetItemBreakdowns('EVENT');
+  const { data: existingEventData } = useGetEventItems(eventId);
+  const updateEventItemsMutation = useUpdateEventItems();
+  const updateItemSelectionsMutation = useUpdateItemSelections();
+
   // ── View Mode: Detail vs Summary ──
   const [viewMode, setViewMode] = useState<'DETAIL' | 'SUMMARY'>('DETAIL');
 
   // ── Breakdown Groups State ──
-  const [breakdowns, setBreakdowns] = useState<BudgetBreakdownGroup[]>([
-    {
-      id: 'breakdown-1',
-      name: 'VENUE & LOGISTICS',
-      isOpen: true,
-      lineItems: [
-        {
-          id: 'item-1',
-          lineNo: 1,
-          title: 'Venue Rental',
-          titleVi: 'Thuê toàn bộ tổ hợp sân',
-          description: 'Full day booking including setup time',
-          vendor: 'District Sports Complex',
-          dependOnParticipant: false,
-          quantity: 1,
-          unitPrice: 150000000,
-          total: 150000000,
-        },
-        {
-          id: 'item-2',
-          lineNo: 3,
-          title: 'A/V Equipment',
-          titleVi: 'Hệ thống âm thanh & ánh sáng chuyên dụng',
-          description: 'Projectors, screens, PA system, lighting',
-          vendor: 'SoundWave AV Pro',
-          dependOnParticipant: false,
-          quantity: 1,
-          unitPrice: 45000000,
-          total: 45000000,
-        },
-        {
-          id: 'item-3',
-          lineNo: 5,
-          title: 'Photography',
-          titleVi: 'Ghi hình khoảnh khắc thể thao & hậu kỳ',
-          description: '2 photographers, full event coverage',
-          vendor: 'Ky Nguyen Studio',
-          dependOnParticipant: false,
-          quantity: 1,
-          unitPrice: 18000000,
-          total: 18000000,
-        },
-      ],
-    },
-    {
-      id: 'breakdown-2',
-      name: 'CATERING & ENTERTAINMENT',
-      isOpen: true,
-      lineItems: [
-        {
-          id: 'item-4',
-          lineNo: 2,
-          title: 'Catering (Dinner)',
-          titleVi: 'Tiệc tối chiêu đãi đại biểu & VĐV',
-          description: '5-course plated meal for all attendees',
-          vendor: 'The Grand Palace Dining',
-          dependOnParticipant: true,
-          quantity: 300,
-          unitPrice: 1200000,
-          total: 360000000,
-        },
-        {
-          id: 'item-5',
-          lineNo: 4,
-          title: 'Live Band',
-          titleVi: 'Ban nhạc biểu diễn gala mở màn',
-          description: 'Jazz quartet for 3 hours',
-          vendor: 'After Dark Quartet',
-          dependOnParticipant: false,
-          quantity: 1,
-          unitPrice: 25000000,
-          total: 25000000,
-        },
-      ],
-    },
-    {
-      id: 'breakdown-3',
-      name: 'EQUIPMENT & OPERATIONS',
-      isOpen: false,
-      lineItems: [
-        {
-          id: 'item-6',
-          lineNo: 6,
-          title: 'Tournament Shuttles & Gear',
-          titleVi: 'Cầu lông thi đấu & phụ kiện chuyên dụng',
-          description: 'Official tournament grade shuttlecocks & equipment',
-          vendor: 'Yonex Pro Shop Vietnam',
-          dependOnParticipant: false,
-          quantity: 20,
-          unitPrice: 1500000,
-          total: 30000000,
-        },
-        {
-          id: 'item-7',
-          lineNo: 7,
-          title: 'First Aid & Medical Support',
-          titleVi: 'Hỗ trợ y tế & cứu thương tại chỗ',
-          description: 'On-site paramedics & emergency response equipment',
-          vendor: 'District Sports Complex',
-          dependOnParticipant: false,
-          quantity: 1,
-          unitPrice: 15000000,
-          total: 15000000,
-        },
-      ],
-    },
-    {
-      id: 'breakdown-4',
-      name: 'MARKETING & PRIZES',
-      isOpen: false,
-      lineItems: [
-        {
-          id: 'item-8',
-          lineNo: 8,
-          title: 'Trophies & Medals',
-          titleVi: 'Cúp lưu niệm & huy chương vinh danh',
-          description: 'Championship trophies, medals & award certificates',
-          vendor: 'District Sports Complex',
-          dependOnParticipant: false,
-          quantity: 1,
-          unitPrice: 20000000,
-          total: 20000000,
-        },
-        {
-          id: 'item-9',
-          lineNo: 9,
-          title: 'Printings & Stage Banners',
-          titleVi: 'In ấn backdrop, banner & bảng tên',
-          description: 'Large format outdoor & court-side branded banners',
-          vendor: 'Ky Nguyen Studio',
-          dependOnParticipant: false,
-          quantity: 1,
-          unitPrice: 12000000,
-          total: 12000000,
-        },
-      ],
-    },
-  ]);
+  const [breakdowns, setBreakdowns] = useState<BudgetBreakdownGroup[]>([]);
 
   // ── Modals State ──
   const [showAddBreakdownModal, setShowAddBreakdownModal] = useState(false);
@@ -242,7 +115,7 @@ export function BudgetBreakdownView({
     customVendor: '',
     dependOnParticipant: false,
     quantity: 1,
-    unitPrice: 1000000,
+    unitPrice: 0,
   });
 
   const [menuOpenBreakdownId, setMenuOpenBreakdownId] = useState<string | null>(null);
@@ -259,6 +132,76 @@ export function BudgetBreakdownView({
     (acc, group) => acc + group.lineItems.length,
     0
   );
+
+  // ── Sync with existing items from backend if loaded ──
+  useEffect(() => {
+    if (existingEventData?.breakdowns && existingEventData.breakdowns.length > 0) {
+      setBreakdowns(
+        existingEventData.breakdowns.map((bg) => ({
+          id: bg.breakdownId,
+          name: bg.breakdownName.toUpperCase(),
+          isOpen: true,
+          lineItems: bg.items.map((it, idx) => ({
+            id: it.id,
+            lineNo: idx + 1,
+            title: it.title,
+            description: it.description || '',
+            vendor: it.vendorName || undefined,
+            dependOnParticipant: it.dependsOnParticipant,
+            quantity: it.quantity,
+            unitPrice: it.unitPrice,
+            total: it.quantity * it.unitPrice,
+          })),
+        }))
+      );
+    }
+  }, [existingEventData]);
+
+  // ── Save Handler for Event Budget Breakdown ──
+  const handleSaveEventBreakdown = useCallback(async () => {
+    if (!eventId) {
+      onConfirm();
+      return;
+    }
+
+    try {
+      const itemsPayload = breakdowns.flatMap((group, gIdx) => {
+        const matched = standardBreakdowns?.find(
+          (b) => b.name.toLowerCase() === group.name.toLowerCase()
+        );
+        const breakdownId =
+          matched?.id ||
+          (standardBreakdowns && standardBreakdowns.length > 0
+            ? standardBreakdowns[gIdx % standardBreakdowns.length].id
+            : group.id);
+
+        return group.lineItems.map((item, iIdx) => ({
+          breakdownId,
+          title: item.title,
+          description: item.description || null,
+          dependsOnParticipant: Boolean(item.dependOnParticipant),
+          quantity: Number(item.quantity) || 1,
+          unitPrice: Number(item.unitPrice) || 0,
+          sortOrder: gIdx * 100 + iIdx,
+        }));
+      });
+
+      await updateEventItemsMutation.mutateAsync({
+        eventId,
+        body: { items: itemsPayload },
+      });
+
+      toast.success('Event budget items saved successfully!');
+      onConfirm();
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Failed to save event budget items.';
+      toast.error(Array.isArray(msg) ? msg.join(', ') : msg);
+    }
+  }, [eventId, breakdowns, standardBreakdowns, updateEventItemsMutation, onConfirm]);
+
+  useEffect(() => {
+    onRegisterSave?.(handleSaveEventBreakdown);
+  }, [handleSaveEventBreakdown, onRegisterSave]);
 
   const sortedBreakdownSummaries = [...breakdowns]
     .map((group) => {
@@ -369,7 +312,7 @@ export function BudgetBreakdownView({
       lineNo: nextLineNo,
       title: newLineItem.title.trim(),
       titleVi: newLineItem.titleVi.trim() || undefined,
-      description: newLineItem.description.trim() || 'Hạng mục chi phí bổ sung',
+      description: newLineItem.description.trim() || 'Additional expense line item',
       vendor: vendorToUse || 'Direct Booking',
       dependOnParticipant: newLineItem.dependOnParticipant,
       quantity: qty,
@@ -514,10 +457,10 @@ export function BudgetBreakdownView({
               className="flex items-center gap-1 hover:text-[#103633] transition-colors"
             >
               <ArrowLeft size={13} />
-              <span>Quay lại Lịch Sự kiện</span>
+              <span>Back to Event Schedule</span>
             </button>
             <span>•</span>
-            <span className="text-[#718096]">Kế hoạch Giải đấu &amp; Sự kiện</span>
+            <span className="text-[#718096]">Tournament &amp; Event Planning</span>
             <span>/</span>
             <span className="font-semibold text-[#181c1e] truncate">{eventName}</span>
           </div>
@@ -527,14 +470,33 @@ export function BudgetBreakdownView({
             <h1 className="text-[20px] font-extrabold tracking-tight text-[#181c1e] uppercase">
               Budget Breakdown
             </h1>
-            <button
-              type="button"
-              onClick={() => setShowAddBreakdownModal(true)}
-              className="flex items-center gap-2 px-4 py-2 text-[12px] font-bold text-[#181c1e] bg-white border border-[#181c1e] rounded-md hover:bg-[#F8FAFA] shadow-2xs transition-all uppercase tracking-wider"
-            >
-              <FolderOpen size={14} />
-              + Add Breakdown
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddBreakdownModal(true)}
+                className="flex items-center gap-2 px-4 py-2 text-[12px] font-bold text-[#181c1e] bg-white border border-[#181c1e] rounded-md hover:bg-[#F8FAFA] shadow-2xs transition-all uppercase tracking-wider"
+              >
+                <FolderOpen size={14} />
+                + Add Breakdown
+              </button>
+              <button
+                type="button"
+                id="save-breakdown-btn"
+                onClick={handleSaveEventBreakdown}
+                disabled={updateEventItemsMutation.isPending}
+                className={cn(
+                  "flex items-center gap-2 px-5 py-2 text-[12px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all uppercase tracking-wider cursor-pointer",
+                  updateEventItemsMutation.isPending && "opacity-60 cursor-not-allowed"
+                )}
+              >
+                {updateEventItemsMutation.isPending ? (
+                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Check size={14} strokeWidth={2.5} />
+                )}
+                Finish &amp; Save Event
+              </button>
+            </div>
           </div>
         </div>
       ) : (
@@ -547,14 +509,33 @@ export function BudgetBreakdownView({
               ({breakdowns.length} categories · {totalItemsCount} items)
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowAddBreakdownModal(true)}
-            className="flex items-center gap-2 px-3.5 py-1.5 text-[12px] font-bold text-[#181c1e] bg-white border border-[#181c1e] rounded-md hover:bg-[#F8FAFA] shadow-2xs transition-all uppercase tracking-wider"
-          >
-            <FolderOpen size={13} />
-            + Add Breakdown
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddBreakdownModal(true)}
+              className="flex items-center gap-2 px-3.5 py-1.5 text-[12px] font-bold text-[#181c1e] bg-white border border-[#181c1e] rounded-md hover:bg-[#F8FAFA] shadow-2xs transition-all uppercase tracking-wider"
+            >
+              <FolderOpen size={13} />
+              + Add Breakdown
+            </button>
+            <button
+              type="button"
+              id="save-breakdown-sub-btn"
+              onClick={handleSaveEventBreakdown}
+              disabled={updateEventItemsMutation.isPending}
+              className={cn(
+                "flex items-center gap-2 px-4 py-1.5 text-[12px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all uppercase tracking-wider cursor-pointer",
+                updateEventItemsMutation.isPending && "opacity-60 cursor-not-allowed"
+              )}
+            >
+              {updateEventItemsMutation.isPending ? (
+                <span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <Check size={13} strokeWidth={2.5} />
+              )}
+              Finish &amp; Save
+            </button>
+          </div>
         </div>
       )}
 
@@ -650,7 +631,7 @@ export function BudgetBreakdownView({
                         {breakdown.name}
                       </span>
                       <span className="text-[11px] font-medium text-[#718096] whitespace-nowrap">
-                        ({breakdown.lineItems.length} HẠNG MỤC)
+                        ({breakdown.lineItems.length} ITEMS)
                       </span>
                     </div>
 
@@ -901,7 +882,7 @@ export function BudgetBreakdownView({
                             {newLineItem.vendor === 'custom' && (
                               <input
                                 type="text"
-                                placeholder="Tên vendor mới…"
+                                placeholder="New vendor name…"
                                 value={newLineItem.customVendor}
                                 onChange={(e) => setNewLineItem((p) => ({ ...p, customVendor: e.target.value }))}
                                 className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1 text-[11px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
@@ -934,7 +915,7 @@ export function BudgetBreakdownView({
                                 {newLineItem.dependOnParticipant && <Check size={13} strokeWidth={3} />}
                               </button>
                               <span className="text-[9px] text-center text-[#718096] leading-tight select-none">
-                                {newLineItem.dependOnParticipant ? 'Khóa theo khách' : 'Không'}
+                                {newLineItem.dependOnParticipant ? 'Locked to attendees' : 'No'}
                               </span>
                             </div>
                           )}
@@ -960,13 +941,13 @@ export function BudgetBreakdownView({
                               )}
                               title={
                                 showParticipantDepend && newLineItem.dependOnParticipant
-                                  ? 'Đã khóa vì phụ thuộc số lượng người tham dự'
-                                  : 'Số lượng'
+                                  ? 'Locked because it depends on number of attendees'
+                                  : 'Quantity'
                               }
                             />
                             {showParticipantDepend && newLineItem.dependOnParticipant && (
                               <span className="block text-[9px] text-[#0B6B38] text-center mt-0.5 font-bold">
-                                (Khóa)
+                                (Locked)
                               </span>
                             )}
                           </div>
@@ -998,7 +979,7 @@ export function BudgetBreakdownView({
                                 type="button"
                                 onClick={() => setActiveBreakdownIdForLineItem(null)}
                                 className="p-1 rounded text-[#718096] hover:text-[#181c1e] hover:bg-white text-[11px] font-medium"
-                                title="Hủy"
+                                title="Cancel"
                               >
                                 <X size={14} />
                               </button>
@@ -1061,7 +1042,7 @@ export function BudgetBreakdownView({
                       {sub.toLocaleString('vi-VN')} <span className="text-[11px] font-normal text-[#718096]">VND</span>
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-[#718096] mt-2">
-                      <span>{b.lineItems.length} hạng mục</span>
+                      <span>{b.lineItems.length} items</span>
                       <span className="font-bold text-[#103633]">{pct}%</span>
                     </div>
                     <div className="w-full bg-[#EDF2F7] rounded-full h-1.5 mt-1.5 overflow-hidden">
@@ -1113,7 +1094,7 @@ export function BudgetBreakdownView({
             className="flex items-center gap-1.5 px-5 py-2.5 text-[12px] font-semibold text-[#718096] bg-white border border-[#E2E8F0] rounded-md hover:bg-[#F8FAFA] hover:text-[#181c1e] transition-colors"
           >
             <X size={14} />
-            Hủy
+            Cancel
           </button>
 
           {/* Confirm & Return Button */}
@@ -1123,7 +1104,7 @@ export function BudgetBreakdownView({
             className="flex items-center gap-2 px-6 py-2.5 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-sm hover:shadow transition-all"
           >
             <Check size={15} />
-            Xác nhận &amp; Quay lại Lịch Sự kiện
+            Confirm &amp; Return to Event Schedule
           </button>
         </div>
       </div>
@@ -1162,7 +1143,7 @@ export function BudgetBreakdownView({
                   className="w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-[13px] text-[#181c1e] focus:outline-none focus:ring-2 focus:ring-[#103633]/20 focus:border-[#103633]"
                 />
                 <p className="text-[11px] text-[#718096] mt-1.5">
-                  Tạo phân loại chi phí trước (Breakdown Category), sau đó bạn có thể thêm các hạng mục (Line Items) vào bên trong.
+                  Create breakdown categories first, then add individual line items within each category.
                 </p>
               </div>
             </div>

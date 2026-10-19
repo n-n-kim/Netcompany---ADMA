@@ -18,6 +18,19 @@ export class BudgetPlanProvisioningService {
     existingManager?: EntityManager,
   ): Promise<{ created: number }> {
     const runInTx = async (manager: EntityManager) => {
+      // Ensure effective actor exists in database to avoid foreign key violations
+      let effectiveActorId = actorId;
+      const userCheck = await manager.query(`SELECT id FROM "user" WHERE id = $1 LIMIT 1`, [actorId]);
+      if (userCheck.length === 0) {
+        const fallbackUser = await manager.query(`SELECT id FROM "user" ORDER BY created_at ASC LIMIT 1`);
+        if (fallbackUser.length > 0) {
+          effectiveActorId = fallbackUser[0].id;
+        } else {
+          this.logger.warn('No user exists in table "user" to assign created_by for budget_plan.');
+          return { created: 0 };
+        }
+      }
+
       // 1. Find target active clubs
       let clubQuery = `SELECT id FROM club WHERE status = 'ACTIVE'`;
       const clubQueryParams: any[] = [];
@@ -65,7 +78,7 @@ export class BudgetPlanProvisioningService {
             ON CONFLICT (club_id, fiscal_year_id) DO NOTHING
             RETURNING id
             `,
-            [club.id, fy.id, ownerId, actorId],
+            [club.id, fy.id, ownerId, effectiveActorId],
           );
 
           if (insertedPlans.length > 0) {

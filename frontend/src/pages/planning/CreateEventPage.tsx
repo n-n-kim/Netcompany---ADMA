@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import {
   Upload,
   X,
@@ -24,11 +24,17 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/stores/useAuthStore';
+import {
+  useGetBudgetPlans,
+  useGetClubMembers,
+  useCreateEvent,
+} from '@/features/budget-planning';
 import { BudgetBreakdownView, type Occurrence } from './BudgetBreakdownView';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface AgendaItem {
+export interface AgendaItem {
   id: string;
   timeStart: string;
   timeEnd: string;
@@ -36,20 +42,42 @@ interface AgendaItem {
   description: string;
 }
 
-interface Contributor {
+export interface Contributor {
   id: string;
+  userId?: string;
   initials: string;
   name: string;
   role: string;
   color: string;
 }
 
-interface Vendor {
+export interface Vendor {
   id: string;
   name: string;
   phone: string;
   email: string;
   address: string;
+}
+
+export interface BasicInfo {
+  imageUrl: string | null;
+  title: string;
+  description: string;
+  location: string;
+  participants: string;
+}
+
+export interface RecurrenceConfig {
+  frequency: FreqType;
+  interval: number;
+  byWeekday: Set<number>;
+  byMonthDay: string;
+  seriesStart: string;
+  seriesEnd: string;
+  sessionStartTime: string | null;
+  sessionEndTime: string | null;
+  durationMinutes: number | null;
+  isRuleActive: boolean;
 }
 
 // ─── Section Wrapper ──────────────────────────────────────────────────────────
@@ -202,19 +230,20 @@ function Select({
 
 // ─── Section 1: Basic Information ────────────────────────────────────────────
 
-function BasicInformationSection() {
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [location, setLocation] = useState('');
-  const [participants, setParticipants] = useState('');
+function BasicInformationSection({
+  data,
+  onChange,
+}: {
+  data: BasicInfo;
+  onChange: (patch: Partial<BasicInfo>) => void;
+}) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = (ev) => setImageUrl(ev.target?.result as string);
+      reader.onload = (ev) => onChange({ imageUrl: ev.target?.result as string });
       reader.readAsDataURL(file);
     }
   };
@@ -228,8 +257,8 @@ function BasicInformationSection() {
         </div>
         <div className="flex items-center gap-4">
           <div className="relative w-[72px] h-[72px] rounded-md border-2 border-dashed border-[#E2E8F0] bg-[#F7FAFA] flex items-center justify-center overflow-hidden flex-shrink-0">
-            {imageUrl ? (
-              <img src={imageUrl} alt="Event avatar" className="w-full h-full object-cover" />
+            {data.imageUrl ? (
+              <img src={data.imageUrl} alt="Event avatar" className="w-full h-full object-cover" />
             ) : (
               <div className="flex flex-col items-center gap-1">
                 <Users size={22} className="text-[#CBD5E0]" />
@@ -241,16 +270,16 @@ function BasicInformationSection() {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-[#103633] border border-[#103633] rounded-md hover:bg-[#EEF5F4] transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-[#103633] border border-[#103633] rounded-md hover:bg-[#EEF5F4] transition-colors cursor-pointer"
             >
               <Upload size={12} />
               Upload Image
             </button>
-            {imageUrl && (
+            {data.imageUrl && (
               <button
                 type="button"
-                onClick={() => setImageUrl(null)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-[#718096] border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA] transition-colors"
+                onClick={() => onChange({ imageUrl: null })}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-[#718096] border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA] transition-colors cursor-pointer"
               >
                 <X size={12} />
                 Remove
@@ -273,8 +302,8 @@ function BasicInformationSection() {
         <Input
           id="event-title"
           placeholder="e.g. Neon Nights Badminton Residency (FY2026)"
-          value={title}
-          onChange={setTitle}
+          value={data.title}
+          onChange={(v) => onChange({ title: v })}
         />
       </div>
 
@@ -284,20 +313,20 @@ function BasicInformationSection() {
         <Textarea
           id="event-description"
           placeholder="Describe the event purpose, activities, and target audience…"
-          value={description}
-          onChange={setDescription}
+          value={data.description}
+          onChange={(v) => onChange({ description: v })}
           rows={3}
         />
       </div>
 
       {/* Location */}
       <div className="mb-4">
-        <Label>Location / Venue Name</Label>
+        <Label required>Location / Venue Name</Label>
         <Input
           id="event-location"
           placeholder="e.g. After Dark Arena Badminton Court, Level 3…"
-          value={location}
-          onChange={setLocation}
+          value={data.location}
+          onChange={(v) => onChange({ location: v })}
           prefix={<MapPin size={13} />}
         />
       </div>
@@ -310,8 +339,8 @@ function BasicInformationSection() {
             id="event-participants"
             type="number"
             placeholder="0"
-            value={participants}
-            onChange={setParticipants}
+            value={data.participants}
+            onChange={(v) => onChange({ participants: v })}
             className="flex-1"
           />
           <span className="absolute right-3 text-[12px] text-[#718096]">attendees</span>
@@ -532,7 +561,13 @@ function computeOccurrences(
   return list;
 }
 
-function RecurrenceSection({ onOccurrencesChange }: { onOccurrencesChange?: (occs: Occurrence[] | undefined) => void } = {}) {
+function RecurrenceSection({
+  onOccurrencesChange,
+  onConfigChange,
+}: {
+  onOccurrencesChange?: (occs: Occurrence[] | undefined) => void;
+  onConfigChange?: (config: RecurrenceConfig) => void;
+} = {}) {
   // ── Navigation & View Mode state ──
   const [currentDate, setCurrentDate] = useState<Date>(new Date()); // today
   const [viewMode, setViewMode] = useState<'week' | 'day'>('week');
@@ -556,10 +591,10 @@ function RecurrenceSection({ onOccurrencesChange }: { onOccurrencesChange?: (occ
   // ── Recurrence config state ──
   const [frequency, setFrequency] = useState<FreqType>('WEEKLY');
   const [interval, setIntervalVal] = useState(1);
-  const [byWeekday, setByWeekday] = useState<Set<number>>(new Set([4])); // Fri default
+  const [byWeekday, setByWeekday] = useState<Set<number>>(new Set());
   const [byMonthDay, setByMonthDay] = useState('');
   const [seriesStart, setSeriesStart] = useState(() => formatDateStr(new Date()));
-  const [seriesEnd, setSeriesEnd] = useState('2026-12-31');
+  const [seriesEnd, setSeriesEnd] = useState('');
 
   const gridRef = useRef<HTMLDivElement>(null);
 
@@ -735,6 +770,18 @@ function RecurrenceSection({ onOccurrencesChange }: { onOccurrencesChange?: (occ
     setIsRuleActive(false);
     setShowRecurrenceModal(false);
     onOccurrencesChange?.(undefined);
+    onConfigChange?.({
+      frequency,
+      interval,
+      byWeekday,
+      byMonthDay,
+      seriesStart,
+      seriesEnd,
+      sessionStartTime: null,
+      sessionEndTime: null,
+      durationMinutes: null,
+      isRuleActive: false,
+    });
   };
 
   const handleApplyRule = () => {
@@ -746,6 +793,14 @@ function RecurrenceSection({ onOccurrencesChange }: { onOccurrencesChange?: (occ
         finalStart = dragStr;
         setSeriesStart(dragStr);
       }
+    }
+    if (!finalStart) {
+      toast.error('Please select a Start Date for the recurrence series.');
+      return;
+    }
+    if (!seriesEnd) {
+      toast.error('Please select an End Date for the recurrence series.');
+      return;
     }
     setIsRuleActive(true);
     setShowRecurrenceModal(false);
@@ -760,7 +815,19 @@ function RecurrenceSection({ onOccurrencesChange }: { onOccurrencesChange?: (occ
       dragDateObj,
     );
     onOccurrencesChange?.(generated.length > 0 ? generated : undefined);
-    toast.success(`Đã lưu và áp dụng lịch lặp lại (${generated.length} buổi sự kiện)!`);
+    onConfigChange?.({
+      frequency,
+      interval,
+      byWeekday,
+      byMonthDay,
+      seriesStart: finalStart,
+      seriesEnd,
+      sessionStartTime: sessionStartTime || '08:00',
+      sessionEndTime: sessionEndTime || '10:00',
+      durationMinutes: durationMinutes || 120,
+      isRuleActive: true,
+    });
+    toast.success(`Recurrence rule saved and applied (${generated.length} sessions)!`);
   };
 
   // ── Evaluate whether a calendar date should show an active event instance ──
@@ -918,7 +985,7 @@ function RecurrenceSection({ onOccurrencesChange }: { onOccurrencesChange?: (occ
               <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#103633] text-white text-[10px]">
                 <Check size={12} strokeWidth={3} />
               </span>
-              <span className="font-bold">Lịch lặp lại đã áp dụng:</span>
+              <span className="font-bold">Active recurrence rule:</span>
               <span className="text-[#181c1e] font-medium">{summaryParts.join(' · ')}</span>
             </div>
             <button
@@ -927,7 +994,7 @@ function RecurrenceSection({ onOccurrencesChange }: { onOccurrencesChange?: (occ
               className="text-[11px] font-bold text-[#103633] hover:underline flex items-center gap-1 cursor-pointer"
             >
               <Clock size={12} />
-              Chỉnh sửa quy tắc
+              Edit rule
             </button>
           </div>
         )}
@@ -1167,7 +1234,7 @@ function RecurrenceSection({ onOccurrencesChange }: { onOccurrencesChange?: (occ
                               e.stopPropagation();
                               setShowRecurrenceModal(true);
                             }}
-                            title="Bấm để xem / chỉnh sửa quy tắc lặp lại"
+                            title="Click to view / edit recurrence rule"
                             className="absolute left-1 right-1 rounded-md bg-[#103633] text-white px-2.5 py-1.5 shadow-md z-20 flex flex-col justify-start overflow-hidden cursor-pointer hover:bg-[#164844] transition-all hover:scale-[1.01]"
                           >
                             <div className="flex items-center justify-between gap-1">
@@ -1180,7 +1247,7 @@ function RecurrenceSection({ onOccurrencesChange }: { onOccurrencesChange?: (occ
                             </div>
                             {durationMinutes && (
                               <div className="text-[10px] text-white/80 font-medium truncate mt-0.5">
-                                {formatDuration(durationMinutes)} {frequency !== 'ONCE' ? '· Lịch lặp lại' : '· Buổi sự kiện'}
+                                {formatDuration(durationMinutes)} {frequency !== 'ONCE' ? '· Recurring series' : '· Event session'}
                               </div>
                             )}
                           </div>
@@ -1396,34 +1463,13 @@ function RecurrenceSection({ onOccurrencesChange }: { onOccurrencesChange?: (occ
 
 // ─── Section 3: Agenda Items ──────────────────────────────────────────────────
 
-function AgendaSection() {
-  const [items, setItems] = useState<AgendaItem[]>([
-    {
-      id: '1',
-      timeStart: '21:00',
-      timeEnd: '21:30',
-      activity: 'Warm-up & Court Assignment',
-      description:
-        'Check-in, shuttlecock distribution, dynamic stretching, and division into 4 designated court brackets.',
-    },
-    {
-      id: '2',
-      timeStart: '21:30',
-      timeEnd: '23:50',
-      activity: 'Singles / Doubles Round-robin',
-      description:
-        'Official club ranking games (21-point rally format). Rolling rotations every 20 minutes across all 4 booked courts.',
-    },
-    {
-      id: '3',
-      timeStart: '23:50',
-      timeEnd: '00:30',
-      activity: 'Cool-down & Gear Collection',
-      description:
-        'Score tally recording on tournament board, ball collection, hydration checkout, venue hand-back.',
-    },
-  ]);
-
+function AgendaSection({
+  items,
+  onChange,
+}: {
+  items: AgendaItem[];
+  onChange: (items: AgendaItem[]) => void;
+}) {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const addItem = () => {
@@ -1434,17 +1480,17 @@ function AgendaSection() {
       activity: '',
       description: '',
     };
-    setItems((prev) => [...prev, newItem]);
+    onChange([...items, newItem]);
     setEditingId(newItem.id);
   };
 
   const removeItem = (id: string) => {
-    setItems((prev) => prev.filter((i) => i.id !== id));
+    onChange(items.filter((i) => i.id !== id));
   };
 
   const updateItem = (id: string, field: keyof AgendaItem, value: string) => {
-    setItems((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, [field]: value } : i)),
+    onChange(
+      items.map((i) => (i.id === id ? { ...i, [field]: value } : i)),
     );
   };
 
@@ -1571,54 +1617,62 @@ function AgendaSection() {
 
 const COLORS = ['#103633', '#416561', '#0070BB', '#d69e2e', '#e53e3e', '#6B46C1'];
 
-function ContributorsSection() {
-  const [contributors, setContributors] = useState<Contributor[]>([
-    {
-      id: '1',
-      initials: 'NA',
-      name: 'Nguyen Minh Anh',
-      role: 'CONTRIBUTOR – LOGISTICS',
-      color: '#103633',
-    },
-    {
-      id: '2',
-      initials: 'LB',
-      name: 'Le Quoc Bao',
-      role: 'CONTRIBUTOR – TECHNICAL & REFEREE',
-      color: '#416561',
-    },
-  ]);
-
+function ContributorsSection({
+  contributors,
+  onChange,
+  clubMembers = [],
+}: {
+  contributors: Contributor[];
+  onChange: (contributors: Contributor[]) => void;
+  clubMembers?: any[];
+}) {
   const [showAdd, setShowAdd] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState('');
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState('');
 
   const addContributor = () => {
-    if (!newName.trim()) return;
-    const initials = newName
+    let finalName = newName.trim();
+    let finalUserId: string | undefined = undefined;
+
+    if (selectedUserId) {
+      const found = clubMembers.find((m) => m.id === selectedUserId);
+      if (found) {
+        finalName = found.name;
+        finalUserId = found.id;
+      }
+    }
+
+    if (!finalName) return;
+
+    const initials = finalName
       .split(' ')
       .slice(-2)
-      .map((w) => w[0])
+      .map((w: string) => w[0])
       .join('')
       .toUpperCase();
     const color = COLORS[contributors.length % COLORS.length];
-    setContributors((prev) => [
-      ...prev,
+
+    onChange([
+      ...contributors,
       {
-        id: Date.now().toString(),
+        id: finalUserId || Date.now().toString(),
+        userId: finalUserId,
         initials,
-        name: newName,
-        role: newRole || 'CONTRIBUTOR',
+        name: finalName,
+        role: newRole.trim() || 'CONTRIBUTOR',
         color,
       },
     ]);
+
     setNewName('');
+    setSelectedUserId('');
     setNewRole('');
     setShowAdd(false);
   };
 
   const removeContributor = (id: string) => {
-    setContributors((prev) => prev.filter((c) => c.id !== id));
+    onChange(contributors.filter((c) => c.id !== id));
   };
 
   return (
@@ -1665,7 +1719,25 @@ function ContributorsSection() {
         ))}
 
         {showAdd ? (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-[#103633] bg-[#EEF5F4]">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-[#103633] bg-[#EEF5F4] flex-wrap">
+            {clubMembers.length > 0 && (
+              <select
+                value={selectedUserId}
+                onChange={(e) => {
+                  setSelectedUserId(e.target.value);
+                  const m = clubMembers.find((mem) => mem.id === e.target.value);
+                  if (m) setNewName(m.name);
+                }}
+                className="text-[12px] bg-white border border-[#CBD5E0] rounded px-2 py-1 outline-none"
+              >
+                <option value="">-- Select club member --</option>
+                {clubMembers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.roleName || m.email})
+                  </option>
+                ))}
+              </select>
+            )}
             <input
               autoFocus
               placeholder="Full name…"
@@ -1688,7 +1760,11 @@ function ContributorsSection() {
             </button>
             <button
               type="button"
-              onClick={() => setShowAdd(false)}
+              onClick={() => {
+                setShowAdd(false);
+                setSelectedUserId('');
+                setNewName('');
+              }}
               className="text-[#718096] hover:text-red-400"
             >
               <X size={13} />
@@ -1711,24 +1787,13 @@ function ContributorsSection() {
 
 // ─── Section 5: Event Vendors ─────────────────────────────────────────────────
 
-function VendorsSection() {
-  const [vendors, setVendors] = useState<Vendor[]>([
-    {
-      id: '1',
-      name: 'After Dark Arena Sports Complex',
-      phone: '+84 28 3775 8899',
-      email: 'booking@afterdarkarena.vn',
-      address: 'Level 3, Sport Center, District 7, HCMC',
-    },
-    {
-      id: '2',
-      name: 'Yonex Pro Shop Vietnam',
-      phone: '+84 90 3123 789',
-      email: 'sales@yonexvietnam.com',
-      address: '124 Nguyen Thi Minh Khai, D1, HCMC',
-    },
-  ]);
-
+function VendorsSection({
+  vendors,
+  onChange,
+}: {
+  vendors: Vendor[];
+  onChange: (vendors: Vendor[]) => void;
+}) {
   const [quickVendor, setQuickVendor] = useState({
     name: '',
     phone: '',
@@ -1738,15 +1803,15 @@ function VendorsSection() {
 
   const addVendor = () => {
     if (!quickVendor.name.trim()) return;
-    setVendors((prev) => [
-      ...prev,
+    onChange([
+      ...vendors,
       { id: Date.now().toString(), ...quickVendor },
     ]);
     setQuickVendor({ name: '', phone: '', email: '', address: '' });
   };
 
   const removeVendor = (id: string) => {
-    setVendors((prev) => prev.filter((v) => v.id !== id));
+    onChange(vendors.filter((v) => v.id !== id));
   };
 
   return (
@@ -1853,8 +1918,52 @@ function VendorsSection() {
 
 export default function CreateEventPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const paramVersionId = searchParams.get('versionId');
+  const paramFiscalYearId = searchParams.get('fiscalYearId');
+
+  const { user } = useAuthStore();
+  const { data: budgetPlans } = useGetBudgetPlans(user?.clubId ? { clubId: user.clubId } : undefined);
+  const { data: clubMembers } = useGetClubMembers(user?.clubId || undefined);
+  const createEventMutation = useCreateEvent();
+
+  // Resolved versionId
+  const activePlan = budgetPlans && budgetPlans.length > 0 ? budgetPlans[0] : null;
+  const versionId = paramVersionId || activePlan?.draftVersionId || activePlan?.latestSubmittedVersionId;
+
   const [pageStep, setPageStep] = useState<'SETUP' | 'BREAKDOWN'>('SETUP');
   const [occurrences, setOccurrences] = useState<Occurrence[] | undefined>(undefined);
+  const [createdEvent, setCreatedEvent] = useState<any>(null);
+
+  // Form states
+  const [basicInfo, setBasicInfo] = useState<BasicInfo>({
+    imageUrl: null,
+    title: '',
+    description: '',
+    location: '',
+    participants: '',
+  });
+
+  const [recurrenceConfig, setRecurrenceConfig] = useState<RecurrenceConfig>({
+    frequency: 'WEEKLY',
+    interval: 1,
+    byWeekday: new Set(),
+    byMonthDay: '',
+    seriesStart: '',
+    seriesEnd: '',
+    sessionStartTime: null,
+    sessionEndTime: null,
+    durationMinutes: null,
+    isRuleActive: false,
+  });
+
+  const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
+
+  const [contributors, setContributors] = useState<Contributor[]>([]);
+
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+
+  const breakdownSaveRef = useRef<() => Promise<void>>(null);
 
   // Override <main> so this page can manage its own scroll
   useEffect(() => {
@@ -1878,6 +1987,107 @@ export default function CreateEventPage() {
     };
   }, []);
 
+  // Action: Step 1 -> Step 2
+  const handleContinueToBreakdown = async () => {
+    // 1. Validation
+    if (!basicInfo.title.trim()) {
+      toast.error('Please enter the event title!');
+      return;
+    }
+    if (!basicInfo.location.trim()) {
+      toast.error('Please enter the location / venue!');
+      return;
+    }
+    const participants = Number(basicInfo.participants);
+    if (!participants || participants <= 0) {
+      toast.error('Expected participants must be greater than 0!');
+      return;
+    }
+    if (!recurrenceConfig.isRuleActive) {
+      toast.error('Please setup and apply the recurrence rule!');
+      return;
+    }
+    if (!recurrenceConfig.seriesStart || !recurrenceConfig.seriesEnd) {
+      toast.error('Please select both Start Date and End Date for the recurrence series.');
+      return;
+    }
+
+    // 2. Resolve versionId
+    if (!versionId) {
+      toast.error('Available budget plan version not found to create event.');
+      return;
+    }
+
+    // 3. Build payload
+    const payload = {
+      title: basicInfo.title.trim(),
+      description: basicInfo.description.trim() || null,
+      avatarUrl: null, // Image upload is optional/not mandatory
+      location: basicInfo.location.trim(),
+      expectedParticipants: participants,
+      sortOrder: 0,
+      recurrenceRule: {
+        frequency: recurrenceConfig.frequency,
+        interval: recurrenceConfig.interval,
+        byWeekday:
+          recurrenceConfig.frequency === 'WEEKLY'
+            ? Array.from(recurrenceConfig.byWeekday).map((w) => w + 1) // 0..6 (Mon..Sun) -> 1..7
+            : null,
+        byMonthDay:
+          recurrenceConfig.frequency === 'MONTHLY' && recurrenceConfig.byMonthDay
+            ? [Number(recurrenceConfig.byMonthDay)]
+            : null,
+        seriesStartDate: recurrenceConfig.seriesStart,
+        seriesEndDate: recurrenceConfig.seriesEnd,
+        sessionStartTime: recurrenceConfig.sessionStartTime || '08:00',
+        sessionDurationMinutes: recurrenceConfig.durationMinutes || 120,
+        timezone: 'Asia/Ho_Chi_Minh',
+      },
+      agendaItems: agendaItems.map((a, idx) => ({
+        startTime: a.timeStart || '08:00',
+        endTime: a.timeEnd || '09:00',
+        activity: a.activity || 'Activity',
+        sortOrder: idx,
+      })),
+      vendors: vendors.map((v, idx) => ({
+        name: v.name,
+        phone: v.phone || null,
+        email: v.email || null,
+        address: v.address || null,
+        sortOrder: idx,
+      })),
+      contributors: contributors
+        .filter((c) => c.userId && /^[0-9a-fA-F-]{36}$/.test(c.userId))
+        .map((c) => ({
+          userId: c.userId!,
+          role: c.role || 'CONTRIBUTOR',
+          responsibility: null,
+        })),
+    };
+
+    try {
+      const res = await createEventMutation.mutateAsync({
+        versionId,
+        body: payload,
+      });
+      setCreatedEvent(res);
+      toast.success('Event information saved! Proceeding to budget breakdown.');
+      setPageStep('BREAKDOWN');
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Failed to create event.';
+      toast.error(Array.isArray(msg) ? msg.join(', ') : msg);
+    }
+  };
+
+  // Action: Step 2 finish & save
+  const handleFinishAndSave = async () => {
+    if (breakdownSaveRef.current) {
+      await breakdownSaveRef.current();
+    } else {
+      navigate('/planning');
+    }
+  };
+
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-[#F6FAFA]">
       {/* Page header — persistent across both Event Info and Budget Breakdown steps */}
@@ -1896,27 +2106,36 @@ export default function CreateEventPage() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="px-4 py-2 text-[13px] font-medium text-[#718096] border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA] transition-colors"
+              className="px-4 py-2 text-[13px] font-medium text-[#718096] border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA] transition-colors cursor-pointer"
             >
               Cancel
             </button>
             {pageStep === 'SETUP' ? (
               <button
                 type="button"
-                onClick={() => setPageStep('BREAKDOWN')}
-                className="flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all"
+                id="continue-to-breakdown-btn"
+                onClick={handleContinueToBreakdown}
+                disabled={createEventMutation.isPending}
+                className={cn(
+                  "flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all cursor-pointer",
+                  createEventMutation.isPending && "opacity-60 cursor-not-allowed"
+                )}
               >
-                Continue to Budget Breadkdown
+                {createEventMutation.isPending ? (
+                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : null}
+                Continue to Budget Breakdown
                 <ArrowRight size={14} />
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => navigate('/planning')}
-                className="flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all"
+                id="finish-save-event-btn"
+                onClick={handleFinishAndSave}
+                className="flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all cursor-pointer"
               >
                 <Check size={14} strokeWidth={2.5} />
-                Hoàn tất &amp; Lưu sự kiện
+                Finish &amp; Save Event
               </button>
             )}
           </div>
@@ -1949,7 +2168,13 @@ export default function CreateEventPage() {
 
           <button
             type="button"
-            onClick={() => setPageStep('BREAKDOWN')}
+            onClick={() => {
+              if (createdEvent || basicInfo.title.trim()) {
+                setPageStep('BREAKDOWN');
+              } else {
+                toast.error('Please complete event setup first.');
+              }
+            }}
             className={cn(
               'group flex items-center gap-2.5 pb-2.5 px-1 text-[13px] font-bold border-b-2 transition-all cursor-pointer',
               pageStep === 'BREAKDOWN'
@@ -1976,18 +2201,39 @@ export default function CreateEventPage() {
       {pageStep === 'SETUP' ? (
         <div className="flex-1 overflow-y-auto px-6 py-6 bg-[#F6FAFA]">
           <div className="flex flex-col gap-6">
-            <BasicInformationSection />
-            <RecurrenceSection onOccurrencesChange={setOccurrences} />
-            <AgendaSection />
-            <ContributorsSection />
-            <VendorsSection />
+            <BasicInformationSection
+              data={basicInfo}
+              onChange={(patch) => setBasicInfo((prev) => ({ ...prev, ...patch }))}
+            />
+            <RecurrenceSection
+              onOccurrencesChange={setOccurrences}
+              onConfigChange={setRecurrenceConfig}
+            />
+            <AgendaSection
+              items={agendaItems}
+              onChange={setAgendaItems}
+            />
+            <ContributorsSection
+              contributors={contributors}
+              onChange={setContributors}
+              clubMembers={clubMembers}
+            />
+            <VendorsSection
+              vendors={vendors}
+              onChange={setVendors}
+            />
           </div>
         </div>
       ) : (
         <BudgetBreakdownView
-          eventName="Neon Nights Residency (Weekly Badminton)"
+          eventId={createdEvent?.id}
+          eventName={createdEvent?.title || basicInfo.title || 'New Event'}
           onBackToSetup={() => setPageStep('SETUP')}
           onConfirm={() => navigate('/planning')}
+          onRegisterSave={(saveFn) => {
+            breakdownSaveRef.current = saveFn;
+          }}
+          availableVendors={vendors.map((v) => v.name)}
           hideHeaderBreadcrumb
           occurrences={occurrences}
         />

@@ -4,8 +4,8 @@ import { useSearchParams } from 'react-router';
 export const TARGETED_FISCAL_YEAR_PARAM = 'targetFiscalYear';
 
 /**
- * Năm được nhắm tới, lưu trên URL (?targetedFiscalYear=2025) để reload vẫn giữ đúng năm.
- * null = chưa chọn → dùng năm mới nhất.
+ * Targeted year stored in URL (?targetFiscalYear=2025) to preserve selection on reload.
+ * null = not selected -> defaults to latest year.
  */
 export function useTargetedFiscalYear() {
   const [searchParams, setSearchParams] = useSearchParams();

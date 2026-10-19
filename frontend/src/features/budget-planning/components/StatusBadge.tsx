@@ -23,7 +23,7 @@ const STATUS_CONFIG: Record<
     className: 'bg-[#EBF8FF] text-[#2B6CB0] border border-[#90CDF4]',
   },
   READY: {
-    label: 'CHUẨN BỊ',
+    label: 'READY',
     className: 'bg-[#FFF9E6] text-[#744210] border border-[#F6D860]',
   },
   SUBMITTED: {

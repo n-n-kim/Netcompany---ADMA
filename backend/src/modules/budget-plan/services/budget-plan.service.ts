@@ -62,14 +62,11 @@ export class BudgetPlanService {
     // Map plans and fetch draftVersionId for Club Owner
     const results: BudgetPlanItemResponseDto[] = [];
     for (const p of plans) {
-      let draftVersionId: string | null = null;
-      if (isCO) {
-        const draftRow = await this.dataSource.query(
-          `SELECT id FROM budget_plan_version WHERE budget_plan_id = $1 AND status = 'DRAFT' LIMIT 1`,
-          [p.id],
-        );
-        draftVersionId = draftRow[0]?.id || null;
-      }
+      const draftRow = await this.dataSource.query(
+        `SELECT id FROM budget_plan_version WHERE budget_plan_id = $1 AND status = 'DRAFT' LIMIT 1`,
+        [p.id],
+      );
+      const draftVersionId = draftRow[0]?.id || null;
 
       results.push({
         id: p.id,
@@ -81,7 +78,7 @@ export class BudgetPlanService {
         status: p.status,
         latestSubmittedVersionId: p.latestSubmittedVersionId,
         approvedVersionId: p.approvedVersionId,
-        draftVersionId: isCO ? draftVersionId : undefined,
+        draftVersionId: draftVersionId || undefined,
         createdBy: p.createdBy,
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,

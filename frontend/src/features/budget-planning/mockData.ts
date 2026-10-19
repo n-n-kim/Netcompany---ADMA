@@ -9,15 +9,15 @@ import type {
 
 const VENUE_1 = {
   id: 'v1',
-  name: 'Sân Đêm After Dark Arena',
-  address: 'Địa điểm: Tầng 3, Trung tâm Thể thao Quận 7',
+  name: 'After Dark Arena',
+  address: 'Venue: 3rd Floor, District 7 Sports Center',
   imageUrl: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=400&h=220&fit=crop&auto=format',
 };
 
 const VENUE_2 = {
   id: 'v2',
-  name: 'Sân After Dark Arena / NTĐ Cầu Giấy',
-  address: 'Địa điểm: Sân After Dark Arena / NTĐ Cầu Giấy, 35 Trần Quý Kiên, Cầu Giấy, Hà Nội',
+  name: 'After Dark Arena / Cau Giay Gymnasium',
+  address: 'Venue: After Dark Arena / Cau Giay Gymnasium, 35 Tran Quy Kien, Cau Giay, Hanoi',
   imageUrl: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=400&h=220&fit=crop&auto=format',
 };
 
@@ -35,7 +35,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
     {
       id: 'evt-001',
       name: 'Neon Nights Residency',
-      category: 'Sinh hoạt CLB Hàng tuần',
+      category: 'Weekly Club Activities',
       frequency: 'WEEKLY',
       frequencyLabel: 'Weekly (Friday)',
       dateStart: 'Jan 05',
@@ -45,7 +45,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
       summary: {
         type: 'FIXED',
         status: 'ACTIVE',
-        frequency: 'Thứ 6 hàng tuần',
+        frequency: 'Every Friday',
         timeRange: '21:00 – 02:00',
         budgetPerSession: 1150000,
         annualBudget: 59800000,
@@ -56,7 +56,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
         {
           month: 'JANUARY 2026',
           sessionsCount: 4,
-          label: '4 Buổi cố định',
+          label: '4 Fixed Sessions',
           monthlyBudget: 4600000,
           sessions: [
             {
@@ -80,7 +80,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
         {
           month: 'FEBRUARY 2026',
           sessionsCount: 4,
-          label: '4 Buổi cố định',
+          label: '4 Fixed Sessions',
           monthlyBudget: 4600000,
           sessions: [
             {
@@ -106,7 +106,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
     {
       id: 'evt-002',
       name: 'Summer Solstice Festival',
-      category: 'Giải Hạ Mở Rộng',
+      category: 'Summer Open Tournament',
       frequency: 'ANNUAL',
       frequencyLabel: 'Annual',
       dateStart: 'Jun 21',
@@ -116,7 +116,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
       summary: {
         type: 'TOURNAMENT',
         status: 'READY',
-        duration: '3 Ngày thi đấu',
+        duration: '3 Match Days',
         budgetPerDay: 19566667,
         annualBudget: 58700000,
         categories: 4,
@@ -126,7 +126,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
         {
           month: 'JUNE 2026',
           sessionsCount: 3,
-          label: '3 Ngày thi đấu',
+          label: '3 Match Days',
           monthlyBudget: 58700000,
           sessions: [
             {
@@ -148,7 +148,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
     {
       id: 'evt-003',
       name: 'Winter Championship',
-      category: 'Giải Đấu Mùa Đông',
+      category: 'Winter Championship',
       frequency: 'ANNUAL',
       frequencyLabel: 'Annual',
       dateStart: 'Dec 10',
@@ -158,7 +158,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
       summary: {
         type: 'TOURNAMENT',
         status: 'PLANNED',
-        duration: '5 Ngày thi đấu',
+        duration: '5 Match Days',
         budgetPerDay: 15000000,
         annualBudget: 75000000,
         categories: 6,
@@ -186,7 +186,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
           {
             id: 'li-001', lineNo: 1,
             title: 'Venue Rental',
-            titleVi: 'Thuê toàn bộ lô hợp sân',
+            titleVi: 'Full venue complex rental',
             description: 'Full day booking including setup time',
             vendors: ['District Sports Complex'],
             dependOnParticipant: false,
@@ -195,7 +195,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
           {
             id: 'li-002', lineNo: 3,
             title: 'A/V Equipment',
-            titleVi: 'Hệ thống âm thanh & ánh sáng chuyên dụng',
+            titleVi: 'Pro audio & lighting system',
             description: 'Projectors, screens, PA system, lighting',
             vendors: ['SoundWave AV Pro'],
             dependOnParticipant: false,
@@ -204,7 +204,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
           {
             id: 'li-003', lineNo: 5,
             title: 'Photography',
-            titleVi: 'Ghi hình khoảnh khắc thể thao & hậu kỳ',
+            titleVi: 'Sports recording & post-production',
             description: '2 photographers, full event coverage',
             vendors: ['Ky Nguyen Studio'],
             dependOnParticipant: false,
@@ -230,7 +230,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
           {
             id: 'li-004', lineNo: 1,
             title: 'Social Media Campaign',
-            titleVi: 'Chiến dịch mạng xã hội',
+            titleVi: 'Social media campaign',
             description: 'Instagram, TikTok, Facebook ads — 4 week burst',
             vendors: ['DigitalEdge Agency'],
             dependOnParticipant: false,
@@ -239,7 +239,7 @@ export const MOCK_SETUP_PLAN: SetupPlan = {
           {
             id: 'li-005', lineNo: 2,
             title: 'Printed Banners & Backdrops',
-            titleVi: 'In ấn banner & phông nền sự kiện',
+            titleVi: 'Event banner & backdrop printing',
             description: 'Large format print, 6 banners, 2 step-and-repeat',
             vendors: ['PrintMaster HCM'],
             dependOnParticipant: false,

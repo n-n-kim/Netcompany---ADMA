@@ -31,7 +31,7 @@ function MonthGroupRow({ group }: { group: MonthGroup }) {
           · {group.label}
         </span>
         <span className="ml-auto text-[11px] text-text-muted font-medium">
-          Du toán tháng:{' '}
+          Monthly Budget:{' '}
           <span className="text-[#103633] font-bold">
             <VndAmount amount={group.monthlyBudget} size="sm" />
           </span>
@@ -104,7 +104,7 @@ function FixedActivityPanel({ event }: { event: BudgetEvent }) {
                 <rect x="6" y="6" width="3" height="3"/>
               </svg>
             </span>
-            Tổng quan sinh hoạt cố định
+            Regular Club Activity Overview
           </div>
           <StatusBadge status={summary.status} />
         </div>
@@ -112,24 +112,24 @@ function FixedActivityPanel({ event }: { event: BudgetEvent }) {
         <div className="grid grid-cols-3 gap-4">
           <div>
             <p className="text-[10px] text-text-muted font-medium uppercase tracking-wider mb-1">
-              Tần suất &amp; khung giờ
+              Frequency &amp; Time Slot
             </p>
             <p className="text-[13px] font-semibold text-text-primary">{summary.frequency}</p>
             <p className="text-[12px] text-text-muted">{summary.timeRange}</p>
           </div>
           <div>
             <p className="text-[10px] text-text-muted font-medium uppercase tracking-wider mb-1">
-              Định mức mỗi buổi
+              Budget per Session
             </p>
             <VndAmount amount={summary.budgetPerSession} size="lg" className="text-text-primary block" />
-            <p className="text-[12px] text-text-muted mt-0.5">{summary.sessionsPerYear} buổi / năm</p>
+            <p className="text-[12px] text-text-muted mt-0.5">{summary.sessionsPerYear} sessions / year</p>
           </div>
           <div>
             <p className="text-[10px] text-text-muted font-medium uppercase tracking-wider mb-1">
-              Dự trù toàn năm
+              Annual Budget Estimate
             </p>
             <VndAmount amount={summary.annualBudget} size="lg" className="text-[#103633] block" />
-            <p className="text-[12px] text-text-muted mt-0.5">{summary.sessionsPerYear} buổi / năm</p>
+            <p className="text-[12px] text-text-muted mt-0.5">{summary.sessionsPerYear} sessions / year</p>
           </div>
         </div>
       </div>
@@ -174,7 +174,7 @@ function TournamentPanel({ event }: { event: BudgetEvent }) {
         <div className="flex items-center gap-2 mb-3">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#103633] uppercase tracking-wider">
             <MapPin size={12} className="text-[#103633]" />
-            Tổng quan giải đấu
+            Tournament Overview
           </div>
           <StatusBadge status={summary.status} />
         </div>
@@ -182,24 +182,24 @@ function TournamentPanel({ event }: { event: BudgetEvent }) {
         <div className="grid grid-cols-3 gap-4">
           <div>
             <p className="text-[10px] text-text-muted font-medium uppercase tracking-wider mb-1">
-              Thời gian &amp; quy mô
+              Duration &amp; Scope
             </p>
             <p className="text-[13px] font-semibold text-text-primary">{summary.duration}</p>
-            <p className="text-[12px] text-text-muted">{summary.categories} hạng mục thi đấu</p>
+            <p className="text-[12px] text-text-muted">{summary.categories} competition categories</p>
           </div>
           <div>
             <p className="text-[10px] text-text-muted font-medium uppercase tracking-wider mb-1">
-              Định mức theo ngày
+              Daily Budget Rate
             </p>
             <VndAmount amount={summary.budgetPerDay} size="lg" className="text-text-primary block" />
-            <p className="text-[12px] text-text-muted mt-0.5">Chi phí sân &amp; vận hành / ngày</p>
+            <p className="text-[12px] text-text-muted mt-0.5">Venue &amp; operations fee / day</p>
           </div>
           <div>
             <p className="text-[10px] text-text-muted font-medium uppercase tracking-wider mb-1">
-              Tổng du toán giải
+              Total Tournament Budget
             </p>
             <VndAmount amount={summary.annualBudget} size="lg" className="text-[#103633] block" />
-            <p className="text-[12px] text-text-muted mt-0.5">{summary.categories} hạng mục chi phí</p>
+            <p className="text-[12px] text-text-muted mt-0.5">{summary.categories} cost items</p>
           </div>
         </div>
       </div>

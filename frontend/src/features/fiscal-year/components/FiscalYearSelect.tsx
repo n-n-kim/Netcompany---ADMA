@@ -6,7 +6,7 @@ import { useTargetedFiscalYear } from '@/features/fiscal-year/hooks/useTargetedF
 
 const label = (y: { year: number; status: string }) => `Fiscal Year ${y.year} - ${y.status}`;
 
-/** Select năm tài chính, lazy load khi cuộn tới cuối danh sách. */
+/** Select fiscal year, lazy loads on scroll to bottom of list. */
 export function FiscalYearSelect() {
   const [open, setOpen] = useState(false);
   const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } =
@@ -17,7 +17,7 @@ export function FiscalYearSelect() {
   const list = data?.fiscalYearList ?? [];
   const current = list.find((y) => y.year === targeted) ?? list[0];
 
-  // Năm trên URL nằm ở trang sau → tải tiếp cho tới khi thấy
+  // URL year is on next page -> keep loading until found
   useEffect(() => {
     if (targeted && !list.some((y) => y.year === targeted) && hasNextPage && !isFetchingNextPage) {
       fetchNextPage();
