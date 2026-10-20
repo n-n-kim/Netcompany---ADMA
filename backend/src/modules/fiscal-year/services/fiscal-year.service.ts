@@ -44,6 +44,7 @@ export class FiscalYearService {
     }
 
     const now = new Date();
+    now.setHours(0, 0, 0, 0);
 
     if (now >= fiscalYear.startedDate) {
       throw new BadRequestException('Cannot edit because the fiscal year has already started');
