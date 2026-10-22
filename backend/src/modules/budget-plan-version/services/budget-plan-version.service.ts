@@ -84,7 +84,7 @@ export class BudgetPlanVersionService {
   }
 
   // ─── 1. Get Versions of Plan ───────────────────────────────────────────────
-  async getVersions(planId: string, user: JwtPayload): Promise<VersionItemResponseDto[]> {
+  async getVersions(planId: string, user: JwtPayload): Promise<BudgetPlanVersion[]> {
     const plan = await this.planRepository.findOne({ where: { id: planId } as any });
     if (!plan) throw new NotFoundException('Budget plan not found');
 
@@ -108,20 +108,7 @@ export class BudgetPlanVersionService {
     qb.orderBy('v.version_no', 'DESC', 'NULLS FIRST').addOrderBy('v.created_at', 'DESC');
 
     const versions = await qb.getMany();
-    return versions.map((v) => ({
-      id: v.id,
-      budgetPlanId: v.budgetPlanId,
-      versionNo: v.versionNo,
-      status: v.status,
-      parentVersionId: v.parentVersionId,
-      submissionReason: v.submissionReason,
-      changeSummary: v.changeSummary,
-      submittedBy: v.submittedBy,
-      submitterName: v.submitter?.name,
-      submittedAt: v.submittedAt,
-      createdAt: v.createdAt,
-      updatedAt: v.updatedAt,
-    }));
+    return versions;
   }
 
   // ─── 2. Get Version Detail ─────────────────────────────────────────────────

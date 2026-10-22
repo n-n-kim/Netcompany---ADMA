@@ -25,20 +25,11 @@ export class BudgetPlanVersion extends BaseEntity {
 
   @ManyToOne(() => BudgetPlanVersion, { nullable: true })
   @JoinColumn({ name: 'parent_version_id' })
-  parentVersion: BudgetPlanVersion | null;
-
-  @Column({ type: 'varchar', length: 30, name: 'submission_reason', nullable: true })
-  submissionReason: SubmissionReason | null;
-
-  @Column({ type: 'text', name: 'change_summary', nullable: true })
-  changeSummary: string | null;
-
-  @Column({ type: 'uuid', name: 'submitted_by', nullable: true })
-  submittedBy: string | null;
+  parentVersion: BudgetPlanVersion | null; // chỉ xuất hiện nếu là yêu cầu resubmit
 
   @ManyToOne(() => User, { nullable: true })
   @JoinColumn({ name: 'submitted_by' })
-  submitter: User | null;
+  submittedBy: User | null;
 
   @Column({ type: 'timestamptz', name: 'submitted_at', nullable: true })
   submittedAt: Date | null;

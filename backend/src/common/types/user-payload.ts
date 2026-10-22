@@ -1,6 +1,6 @@
-import { UserRole } from "../enums/user-role";
+import { RoleName } from "../enums/role-name.enum";
 
 export type UserPayload = {
     userId: string,
-    role: UserRole,
+    role: RoleName,
 }

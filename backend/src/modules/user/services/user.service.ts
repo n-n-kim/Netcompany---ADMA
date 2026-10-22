@@ -1,12 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ILike } from 'typeorm';
 import { UserRepository } from '../repositories/user.repository';
 import { UserListQueryDto } from '../dtos/queries/user-list-query.dto';
 import { UserItemResponseDto } from '../dtos/responses/user-item-response.dto';
+import { PaginationResult } from 'src/common/repository/base.repository';
 import { User } from '../entities/user.entity';
 
 @Injectable()
 export class UserService {
-  constructor(private readonly userRepository: UserRepository) {}
+  constructor(private readonly userRepository: UserRepository) { }
 
   private mapToItemResponse(entity: User): UserItemResponseDto {
     const response = new UserItemResponseDto();
@@ -15,24 +17,27 @@ export class UserService {
     response.updatedAt = entity.updatedAt;
     response.name = entity.name;
     response.email = entity.email;
-    response.role = entity.role;
     response.roleName = entity.roleName;
     response.clubId = entity.clubId;
     return response;
   }
 
-  async getUserList(query: UserListQueryDto) {
-    const limit = query.limit ?? 10;
-    const users = await this.userRepository.getListWithLazyLoad(query);
+  async getUserList(query: UserListQueryDto): Promise<PaginationResult<UserItemResponseDto>> {
+    const { page, limit, search } = query;
+
+    const result = await this.userRepository.findWithPagination({
+      page,
+      limit,
+      where: search ? { name: ILike(`%${search}%`) } : undefined,
+      order: { createdAt: 'DESC' } as any,
+    });
 
     return {
-      userList: users.map((item) => this.mapToItemResponse(item)),
-      lazyPagination: {
-        hasNext: users.length === limit,
-        lastItem: users.length !== 0 ? users[users.length - 1].id : null,
-      },
+      data: result.data.map((user) => this.mapToItemResponse(user)),
+      pagination: result.pagination,
     };
   }
+
 
   async getUserById(id: string): Promise<UserItemResponseDto> {
     const user = await this.userRepository.findOne({ where: { id } as any });

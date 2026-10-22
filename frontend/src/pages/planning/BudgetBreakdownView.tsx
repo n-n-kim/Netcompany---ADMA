@@ -32,7 +32,6 @@ import {
 
 export interface Occurrence {
   id: string;
-  /** Display label e.g. "Mon, Jan 5, 2026" */
   date: string;
 }
 

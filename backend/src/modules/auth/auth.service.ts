@@ -7,12 +7,12 @@ import { UserRepository } from '../user/repositories/user.repository';
 import { UserItemResponseDto } from '../user/dtos/responses/user-item-response.dto';
 import { User } from '../user/entities/user.entity';
 import { LoginDto } from './dtos/requests/login.dto';
+import { RoleName } from 'src/common/enums/role-name.enum';
 
 export interface JwtPayload {
   sub: string;    // user id
   email: string;
-  role: string;
-  roleName: string;
+  roleName: RoleName;
 }
 
 @Injectable()
@@ -32,7 +32,6 @@ export class AuthService {
     dto.updatedAt = user.updatedAt;
     dto.name = user.name;
     dto.email = user.email;
-    dto.role = user.role;
     dto.roleName = user.roleName;
     dto.clubId = user.clubId;
     return dto;
@@ -55,7 +54,6 @@ export class AuthService {
     const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
-      role: user.role,
       roleName: user.roleName,
     };
 
