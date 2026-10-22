@@ -24,4 +24,3 @@ export class User extends BaseEntity {
   @JoinColumn({ name: 'club_id' })
   club: Club;
 }
-
