@@ -6,7 +6,7 @@ import { Public } from 'src/common/decorators/public.decorator';
 
 @Controller('clubs')
 export class ClubController {
-  constructor(private readonly clubService: ClubService) {}
+  constructor(private readonly clubService: ClubService) { }
 
   @Get('/')
   @Public()
@@ -15,10 +15,10 @@ export class ClubController {
     return {
       message: 'Get club list successfully',
       data: {
-        clubList: data.clubList,
+        clubList: data.data,
       },
       metadata: {
-        lazyLoadPagination: data.lazyPagination,
+        pagination: data.pagination,
       },
     };
   }
@@ -31,17 +31,6 @@ export class ClubController {
       message: 'Get club detail successfully',
       data: {
         club: data,
-      },
-    };
-  }
-
-  @Get('/:id/members')
-  async getClubMembers(@Param('id') id: string): Promise<CoreResponse> {
-    const data = await this.clubService.getClubMembers(id);
-    return {
-      message: 'Get club members successfully',
-      data: {
-        members: data,
       },
     };
   }

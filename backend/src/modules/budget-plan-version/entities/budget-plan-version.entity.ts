@@ -1,7 +1,6 @@
 import { BaseEntity } from 'src/common/entities/base.entity';
 import { Column, Entity, ManyToOne, JoinColumn } from 'typeorm';
 import { BudgetPlanVersionStatus } from '../enums/budget-plan-version-status.enum';
-import { SubmissionReason } from '../enums/submission-reason.enum';
 import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
 import { User } from '../../user/entities/user.entity';
 
@@ -14,8 +13,9 @@ export class BudgetPlanVersion extends BaseEntity {
   @JoinColumn({ name: 'budget_plan_id' })
   budgetPlan: BudgetPlan;
 
-  @Column({ type: 'int', name: 'version_no', nullable: true })
-  versionNo: number | null;
+  // bắt đầu từ version 1
+  @Column({ type: 'int', name: 'version_no' })
+  versionNo: number;
 
   @Column({ type: 'varchar', length: 20, default: BudgetPlanVersionStatus.DRAFT })
   status: BudgetPlanVersionStatus;
@@ -25,11 +25,15 @@ export class BudgetPlanVersion extends BaseEntity {
 
   @ManyToOne(() => BudgetPlanVersion, { nullable: true })
   @JoinColumn({ name: 'parent_version_id' })
-  parentVersion: BudgetPlanVersion | null; // chỉ xuất hiện nếu là yêu cầu resubmit
+  parentVersion: BudgetPlanVersion | null;
 
   @ManyToOne(() => User, { nullable: true })
   @JoinColumn({ name: 'submitted_by' })
   submittedBy: User | null;
+
+  @ManyToOne(() => User, { nullable: true })
+  @JoinColumn({ name: 'submitted_by' })
+  submitter?: User | null;
 
   @Column({ type: 'timestamptz', name: 'submitted_at', nullable: true })
   submittedAt: Date | null;

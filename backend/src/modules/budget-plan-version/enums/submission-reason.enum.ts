@@ -1,6 +1,0 @@
-export enum SubmissionReason {
-  INITIAL = 'INITIAL',
-  RESPONSE_TO_REQUEST = 'RESPONSE_TO_REQUEST',
-  SELF_INITIATED = 'SELF_INITIATED',
-}
-

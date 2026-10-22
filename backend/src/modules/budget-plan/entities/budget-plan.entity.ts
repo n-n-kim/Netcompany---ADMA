@@ -21,12 +21,6 @@ export class BudgetPlan extends BaseEntity {
   @JoinColumn({ name: 'fiscal_year_id' })
   fiscalYear: FiscalYear;
 
-  @Column({ type: 'uuid', name: 'owner_id', nullable: true })
-  ownerId: string | null;
-
-  @ManyToOne(() => User, { nullable: true })
-  @JoinColumn({ name: 'owner_id' })
-  owner: User | null;
 
   @Column({ type: 'varchar', length: 20, default: BudgetPlanStatus.DRAFT })
   status: BudgetPlanStatus;
@@ -34,14 +28,5 @@ export class BudgetPlan extends BaseEntity {
   @Column({ type: 'uuid', name: 'latest_submitted_version_id', nullable: true })
   latestSubmittedVersionId: string | null;
 
-  @Column({ type: 'uuid', name: 'approved_version_id', nullable: true })
-  approvedVersionId: string | null;
-
-  @Column({ type: 'uuid', name: 'created_by' })
-  createdBy: string;
-
-  @ManyToOne(() => User)
-  @JoinColumn({ name: 'created_by' })
-  creator: User;
 }
 

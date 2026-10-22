@@ -8,6 +8,8 @@ import { BudgetPlanVersionController } from './budget-plan-version.controller';
 import { BudgetPlanModule } from '../budget-plan/budget-plan.module';
 import { UserModule } from '../user/user.module';
 import { FiscalYearModule } from '../fiscal-year/fiscal-year.module';
+import { BudgetPlanRepository } from '../budget-plan/repositories/budget-plan.repository';
+import { FiscalYearRepository } from '../fiscal-year/repositories/fiscal-year.repository';
 
 @Module({
   imports: [
@@ -21,12 +23,28 @@ import { FiscalYearModule } from '../fiscal-year/fiscal-year.module';
     {
       provide: BudgetPlanVersionRepository,
       useFactory: (dataSource: DataSource) =>
-        new BudgetPlanVersionRepository(BudgetPlanVersion, dataSource.createEntityManager()),
+        new BudgetPlanVersionRepository(
+          BudgetPlanVersion,
+          dataSource.createEntityManager(),
+        ),
       inject: [DataSource],
     },
-    BudgetPlanVersionService,
+    {
+      provide: BudgetPlanVersionService,
+      useFactory: (
+        versionRepo: BudgetPlanVersionRepository,
+        planRepo: BudgetPlanRepository,
+        fiscalYearRepo: FiscalYearRepository,
+        dataSource: DataSource,
+      ) => new BudgetPlanVersionService(versionRepo, planRepo, fiscalYearRepo, dataSource),
+      inject: [
+        BudgetPlanVersionRepository,
+        BudgetPlanRepository,
+        FiscalYearRepository,
+        DataSource,
+      ],
+    },
   ],
   exports: [BudgetPlanVersionRepository, BudgetPlanVersionService],
 })
 export class BudgetPlanVersionModule {}
-

@@ -49,6 +49,7 @@ export class AuthService {
       userId: user.id,
       email: user.email,
       roleName: user.roleName,
+      clubId: user.clubId,
     };
 
     const accessToken = await this.jwtService.signAsync(payload);
