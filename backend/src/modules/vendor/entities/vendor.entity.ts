@@ -1,17 +1,13 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
   Unique,
 } from 'typeorm';
+import { BaseEntity } from '../../../common/entities/base.entity';
 
 @Entity('vendor')
 @Unique(['id', 'eventId'])
-export class Vendor {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+export class Vendor extends BaseEntity {
 
   @Column({ type: 'uuid', name: 'event_id' })
   eventId: string;
@@ -31,10 +27,5 @@ export class Vendor {
   @Column({ type: 'int', default: 0, name: 'sort_order' })
   sortOrder: number;
 
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }
 

@@ -1,18 +1,14 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
   Unique,
 } from 'typeorm';
 import { RecurrenceExceptionType } from '../enums/recurrence-exception-type.enum';
+import { BaseEntity } from '../../../common/entities/base.entity';
 
 @Entity('recurrence_exception')
 @Unique(['eventId', 'originalDate'])
-export class RecurrenceException {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+export class RecurrenceException extends BaseEntity {
 
   @Column({ type: 'uuid', name: 'event_id' })
   eventId: string;
@@ -36,10 +32,5 @@ export class RecurrenceException {
   @Column({ type: 'int', nullable: true, name: 'override_duration_minutes' })
   overrideDurationMinutes: number | null;
 
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }
 

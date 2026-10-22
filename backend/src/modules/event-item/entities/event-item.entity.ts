@@ -1,22 +1,18 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
   ManyToOne,
   JoinColumn,
   Unique,
 } from 'typeorm';
 import { ItemBreakdown } from '../../item-breakdown/entities/item-breakdown.entity';
 import { Vendor } from '../../vendor/entities/vendor.entity';
+import { BaseEntity } from '../../../common/entities/base.entity';
 
 @Entity('event_item')
 @Unique(['eventId', 'lineageId'])
 @Unique(['id', 'eventId'])
-export class EventItem {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+export class EventItem extends BaseEntity {
 
   @Column({ type: 'uuid', name: 'event_id' })
   eventId: string;
@@ -73,10 +69,5 @@ export class EventItem {
   @Column({ type: 'int', default: 0, name: 'sort_order' })
   sortOrder: number;
 
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }
 

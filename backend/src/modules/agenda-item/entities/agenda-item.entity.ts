@@ -1,16 +1,11 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
 } from 'typeorm';
+import { BaseEntity } from '../../../common/entities/base.entity';
 
 @Entity('agenda_item')
-export class AgendaItem {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
+export class AgendaItem extends BaseEntity {
   @Column({ type: 'uuid', name: 'event_id' })
   eventId: string;
 
@@ -25,11 +20,4 @@ export class AgendaItem {
 
   @Column({ type: 'varchar', length: 255 })
   activity: string;
-
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }
-

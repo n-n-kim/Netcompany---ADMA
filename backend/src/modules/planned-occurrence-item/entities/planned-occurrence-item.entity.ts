@@ -1,17 +1,13 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
   Unique,
 } from 'typeorm';
+import { BaseEntity } from '../../../common/entities/base.entity';
 
 @Entity('planned_occurrence_item')
 @Unique(['eventItemId', 'originalDate'])
-export class PlannedOccurrenceItem {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+export class PlannedOccurrenceItem extends BaseEntity {
 
   @Column({ type: 'uuid', name: 'event_id' })
   eventId: string;
@@ -25,10 +21,5 @@ export class PlannedOccurrenceItem {
   @Column({ type: 'boolean', name: 'is_included' })
   isIncluded: boolean;
 
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }
 

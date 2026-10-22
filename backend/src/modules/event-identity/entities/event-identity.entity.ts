@@ -1,10 +1,9 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
+import { BaseEntity } from '../../../common/entities/base.entity';
 
 @Entity('event_identity')
-export class EventIdentity {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+export class EventIdentity extends BaseEntity {
 
   @Column({ type: 'uuid', name: 'budget_plan_id' })
   budgetPlanId: string;
@@ -13,7 +12,5 @@ export class EventIdentity {
   @JoinColumn({ name: 'budget_plan_id' })
   budgetPlan: BudgetPlan;
 
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
 }
 

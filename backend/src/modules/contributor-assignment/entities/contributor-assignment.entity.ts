@@ -1,20 +1,16 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
   ManyToOne,
   JoinColumn,
   Unique,
 } from 'typeorm';
 import { User } from '../../user/entities/user.entity';
+import { BaseEntity } from '../../../common/entities/base.entity';
 
 @Entity('contributor_assignment')
 @Unique(['eventId', 'userId'])
-export class ContributorAssignment {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+export class ContributorAssignment extends BaseEntity {
 
   @Column({ type: 'uuid', name: 'event_id' })
   eventId: string;
@@ -32,10 +28,5 @@ export class ContributorAssignment {
   @Column({ type: 'text', nullable: true })
   responsibility: string | null;
 
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }
 

@@ -1,18 +1,14 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
   OneToOne,
   JoinColumn,
 } from 'typeorm';
 import { RecurrenceFrequency } from '../enums/recurrence-frequency.enum';
+import { BaseEntity } from '../../../common/entities/base.entity';
 
 @Entity('recurrence_rule')
-export class RecurrenceRule {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+export class RecurrenceRule extends BaseEntity {
 
   @Column({ type: 'uuid', name: 'event_id', unique: true })
   eventId: string;
@@ -63,10 +59,5 @@ export class RecurrenceRule {
   @Column({ type: 'timestamptz', nullable: true, name: 'last_occurrence_at' })
   lastOccurrenceAt: Date | null;
 
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }
 

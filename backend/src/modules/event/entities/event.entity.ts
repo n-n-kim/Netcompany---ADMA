@@ -1,15 +1,13 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
   ManyToOne,
   OneToOne,
   OneToMany,
   JoinColumn,
   Unique,
 } from 'typeorm';
+import { BaseEntity } from '../../../common/entities/base.entity';
 import { BudgetPlanVersion } from '../../budget-plan-version/entities/budget-plan-version.entity';
 import { EventIdentity } from '../../event-identity/entities/event-identity.entity';
 import { RecurrenceRule } from '../../recurrence-rule/entities/recurrence-rule.entity';
@@ -19,9 +17,7 @@ import { ContributorAssignment } from '../../contributor-assignment/entities/con
 
 @Entity('event')
 @Unique(['budgetPlanVersionId', 'eventIdentityId'])
-export class Event {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+export class Event extends BaseEntity {
 
   @Column({ type: 'uuid', name: 'budget_plan_version_id' })
   budgetPlanVersionId: string;
@@ -67,10 +63,5 @@ export class Event {
   @OneToMany(() => ContributorAssignment, (contrib) => (contrib as any).event)
   contributors: ContributorAssignment[];
 
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }
 

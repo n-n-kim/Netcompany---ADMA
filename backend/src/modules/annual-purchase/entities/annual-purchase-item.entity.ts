@@ -1,21 +1,16 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
   ManyToOne,
   JoinColumn,
   Unique,
 } from 'typeorm';
 import { BudgetPlanVersion } from '../../budget-plan-version/entities/budget-plan-version.entity';
+import { BaseEntity } from '../../../common/entities/base.entity';
 
 @Entity('annual_purchase_item')
 @Unique(['budgetPlanVersionId', 'lineageId'])
-export class AnnualPurchaseItem {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
+export class AnnualPurchaseItem extends BaseEntity {
   @Column({ type: 'uuid', name: 'budget_plan_version_id' })
   budgetPlanVersionId: string;
 
@@ -57,11 +52,4 @@ export class AnnualPurchaseItem {
 
   @Column({ type: 'int', default: 0, name: 'sort_order' })
   sortOrder: number;
-
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }
-
