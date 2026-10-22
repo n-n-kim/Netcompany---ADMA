@@ -17,3 +17,4 @@ export class VendorService {
     return this.vendorRepository.findOne({ where: { id } as any });
   }
 }
+

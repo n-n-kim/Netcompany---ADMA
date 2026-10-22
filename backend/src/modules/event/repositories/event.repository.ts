@@ -4,3 +4,4 @@ import { Event } from '../entities/event.entity';
 
 @Injectable()
 export class EventRepository extends BaseRepository<Event> {}
+

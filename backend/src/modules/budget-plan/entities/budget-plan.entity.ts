@@ -44,3 +44,4 @@ export class BudgetPlan extends BaseEntity {
   @JoinColumn({ name: 'created_by' })
   creator: User;
 }
+

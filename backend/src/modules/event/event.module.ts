@@ -33,3 +33,4 @@ import { ContributorAssignmentModule } from '../contributor-assignment/contribut
   exports: [EventRepository, EventService],
 })
 export class EventModule {}
+

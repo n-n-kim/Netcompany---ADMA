@@ -21,3 +21,4 @@ import { ContributorAssignmentController } from './contributor-assignment.contro
   exports: [ContributorAssignmentRepository, ContributorAssignmentService],
 })
 export class ContributorAssignmentModule {}
+

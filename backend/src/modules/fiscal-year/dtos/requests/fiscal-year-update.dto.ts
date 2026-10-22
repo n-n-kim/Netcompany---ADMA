@@ -18,3 +18,4 @@ export const fiscalYearUpdateSchema = z.object({
 });
 
 export class FiscalYearUpdateDto extends createZodDto(fiscalYearUpdateSchema) {}
+

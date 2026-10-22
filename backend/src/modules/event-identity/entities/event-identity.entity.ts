@@ -16,3 +16,4 @@ export class EventIdentity {
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt: Date;
 }
+

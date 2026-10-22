@@ -7,3 +7,4 @@ export const fiscalYearListQuerySchema = z.object({
 });
 
 export class FiscalYearListQueryDto extends createZodDto(fiscalYearListQuerySchema) { }
+

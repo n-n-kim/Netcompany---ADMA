@@ -7,13 +7,7 @@ import { UserRepository } from '../user/repositories/user.repository';
 import { UserItemResponseDto } from '../user/dtos/responses/user-item-response.dto';
 import { User } from '../user/entities/user.entity';
 import { LoginDto } from './dtos/requests/login.dto';
-import { RoleName } from 'src/common/enums/role-name.enum';
-
-export interface JwtPayload {
-  sub: string;    // user id
-  email: string;
-  roleName: RoleName;
-}
+import { UserPayload } from 'src/common/types/user-payload';
 
 @Injectable()
 export class AuthService {
@@ -21,7 +15,7 @@ export class AuthService {
     private readonly userRepository: UserRepository,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService<EnvConfig, true>,
-  ) {}
+  ) { }
 
   // ─── Private helpers ────────────────────────────────────────────────────────
 
@@ -43,16 +37,16 @@ export class AuthService {
     const user = await this.userRepository.findOne({ where: { email: dto.email } as any });
 
     if (!user) {
-      throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
+      throw new UnauthorizedException('Email or password is not correct');
     }
 
     const isPasswordValid = await compare(dto.password, user.password);
     if (!isPasswordValid) {
-      throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
+      throw new UnauthorizedException('Email or password is not correct');
     }
 
-    const payload: JwtPayload = {
-      sub: user.id,
+    const payload: UserPayload = {
+      userId: user.id,
       email: user.email,
       roleName: user.roleName,
     };
@@ -75,3 +69,4 @@ export class AuthService {
     return this.mapToProfile(user);
   }
 }
+

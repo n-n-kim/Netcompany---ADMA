@@ -4,3 +4,4 @@ export enum RecurrenceFrequency {
   WEEKLY = 'WEEKLY',
   MONTHLY = 'MONTHLY',
 }
+

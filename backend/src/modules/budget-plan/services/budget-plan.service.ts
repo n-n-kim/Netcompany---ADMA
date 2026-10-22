@@ -5,7 +5,7 @@ import { BudgetPlanItemResponseDto, BudgetPlanDetailResponseDto } from '../dtos/
 import { UserRepository } from '../../user/repositories/user.repository';
 import { FiscalYearRepository } from '../../fiscal-year/repositories/fiscal-year.repository';
 import { RoleName } from 'src/common/enums/role-name.enum';
-import { JwtPayload } from '../../auth/auth.service';
+import { UserPayload } from 'src/common/types/user-payload';
 import { DataSource } from 'typeorm';
 import { BudgetPlanVersion } from 'src/modules/budget-plan-version/entities/budget-plan-version.entity';
 import { BudgetPlan } from '../entities/budget-plan.entity';
@@ -21,7 +21,7 @@ export class BudgetPlanService {
 
   async getBudgetPlans(
     query: BudgetPlanListQueryDto,
-    user: JwtPayload,
+    user: UserPayload,
   ): Promise<any[]> {
 
     const qb = this.budgetPlanRepository.findWithPagination({
@@ -78,7 +78,7 @@ export class BudgetPlanService {
     return results;
   }
 
-  async getBudgetPlanById(planId: string, user: JwtPayload): Promise<BudgetPlan> {
+  async getBudgetPlanById(planId: string, user: UserPayload): Promise<BudgetPlan> {
 
     const plan = await this.budgetPlanRepository.findOneBy({
       id: planId
@@ -91,3 +91,5 @@ export class BudgetPlanService {
     return plan
   }
 }
+
+

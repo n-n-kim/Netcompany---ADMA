@@ -7,3 +7,4 @@ export interface ErrorResponse {
   path: string;
   method: string;
 }
+

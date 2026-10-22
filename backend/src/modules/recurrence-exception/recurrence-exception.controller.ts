@@ -45,3 +45,4 @@ export class RecurrenceExceptionController {
     await this.exceptionService.deleteException(eventId, originalDate, user);
   }
 }
+

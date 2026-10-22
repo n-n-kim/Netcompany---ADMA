@@ -21,3 +21,4 @@ import { AnnualPurchaseItemController } from './annual-purchase-item.controller'
   exports: [AnnualPurchaseItemRepository, AnnualPurchaseItemService],
 })
 export class AnnualPurchaseItemModule {}
+

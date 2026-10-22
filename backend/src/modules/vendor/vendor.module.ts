@@ -21,3 +21,4 @@ import { VendorController } from './vendor.controller';
   exports: [VendorRepository, VendorService],
 })
 export class VendorModule {}
+

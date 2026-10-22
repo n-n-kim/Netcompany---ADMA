@@ -21,3 +21,4 @@ import { PlannedOccurrenceItemController } from './planned-occurrence-item.contr
   exports: [PlannedOccurrenceItemRepository, PlannedOccurrenceItemService],
 })
 export class PlannedOccurrenceItemModule {}
+

@@ -11,7 +11,7 @@ import {
   PatchAnnualPurchaseDto,
 } from '../dtos/requests/annual-purchase-requests.dto';
 import { RoleName } from 'src/common/enums/role-name.enum';
-import { JwtPayload } from '../../auth/auth.service';
+import { UserPayload } from 'src/common/types/user-payload';
 
 @Injectable()
 export class AnnualPurchaseItemService {
@@ -20,7 +20,7 @@ export class AnnualPurchaseItemService {
     private readonly dataSource: DataSource,
   ) {}
 
-  private isClubOwner(user: JwtPayload): boolean {
+  private isClubOwner(user: UserPayload): boolean {
     return user.roleName === RoleName.CLUB_OWNER;
   }
 
@@ -29,7 +29,7 @@ export class AnnualPurchaseItemService {
     return rows[0]?.club_id || null;
   }
 
-  private async assertDraftVersion(versionId: string, user: JwtPayload): Promise<any> {
+  private async assertDraftVersion(versionId: string, user: UserPayload): Promise<any> {
     const rows = await this.dataSource.query(
       `
       SELECT v.*, bp.club_id, fy.submission_deadline_date
@@ -43,7 +43,7 @@ export class AnnualPurchaseItemService {
     if (rows.length === 0) throw new NotFoundException('Version not found');
     const version = rows[0];
 
-    const userClubId = await this.getUserClubId(user.sub);
+    const userClubId = await this.getUserClubId(user.userId);
     if (!this.isClubOwner(user) || version.club_id !== userClubId) {
       throw new ForbiddenException('Only the Club Owner of this club can modify annual purchases');
     }
@@ -56,7 +56,7 @@ export class AnnualPurchaseItemService {
     return version;
   }
 
-  async getAnnualPurchasesByVersion(versionId: string, user: JwtPayload): Promise<any> {
+  async getAnnualPurchasesByVersion(versionId: string, user: UserPayload): Promise<any> {
     const versionRows = await this.dataSource.query(
       `
       SELECT v.*, bp.club_id
@@ -69,7 +69,7 @@ export class AnnualPurchaseItemService {
     if (versionRows.length === 0) throw new NotFoundException('Version not found');
     const version = versionRows[0];
 
-    const userClubId = await this.getUserClubId(user.sub);
+    const userClubId = await this.getUserClubId(user.userId);
     const isCO = this.isClubOwner(user);
 
     if (isCO && version.club_id !== userClubId) throw new NotFoundException('Version not found');
@@ -115,7 +115,7 @@ export class AnnualPurchaseItemService {
   async createAnnualPurchase(
     versionId: string,
     dto: CreateAnnualPurchaseDto,
-    user: JwtPayload,
+    user: UserPayload,
   ): Promise<any> {
     await this.assertDraftVersion(versionId, user);
 
@@ -157,7 +157,7 @@ export class AnnualPurchaseItemService {
   async patchAnnualPurchase(
     itemId: string,
     dto: PatchAnnualPurchaseDto,
-    user: JwtPayload,
+    user: UserPayload,
   ): Promise<any> {
     const itemRows = await this.dataSource.query(
       `SELECT budget_plan_version_id FROM annual_purchase_item WHERE id = $1`,
@@ -223,7 +223,7 @@ export class AnnualPurchaseItemService {
     };
   }
 
-  async deleteAnnualPurchase(itemId: string, user: JwtPayload): Promise<void> {
+  async deleteAnnualPurchase(itemId: string, user: UserPayload): Promise<void> {
     const itemRows = await this.dataSource.query(
       `SELECT budget_plan_version_id FROM annual_purchase_item WHERE id = $1`,
       [itemId],
@@ -234,3 +234,5 @@ export class AnnualPurchaseItemService {
     await this.repo.delete(itemId);
   }
 }
+
+

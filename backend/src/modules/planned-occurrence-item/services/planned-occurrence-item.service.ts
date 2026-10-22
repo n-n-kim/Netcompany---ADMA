@@ -11,7 +11,7 @@ import { PutItemSelectionsDto } from '../dtos/requests/put-item-selections.dto';
 import { generateSessions } from 'src/common/utils/session-generator';
 
 import { RoleName } from 'src/common/enums/role-name.enum';
-import { JwtPayload } from '../../auth/auth.service';
+import { UserPayload } from 'src/common/types/user-payload';
 
 @Injectable()
 export class PlannedOccurrenceItemService {
@@ -20,7 +20,7 @@ export class PlannedOccurrenceItemService {
     private readonly dataSource: DataSource,
   ) {}
 
-  private isClubOwner(user: JwtPayload): boolean {
+  private isClubOwner(user: UserPayload): boolean {
     return user.roleName === RoleName.CLUB_OWNER;
   }
 
@@ -29,7 +29,7 @@ export class PlannedOccurrenceItemService {
     return rows[0]?.club_id || null;
   }
 
-  private async assertDraftEvent(eventId: string, user: JwtPayload): Promise<any> {
+  private async assertDraftEvent(eventId: string, user: UserPayload): Promise<any> {
     const rows = await this.dataSource.query(
       `
       SELECT e.*, bp.club_id, bpv.status as version_status, fy.submission_deadline_date
@@ -44,7 +44,7 @@ export class PlannedOccurrenceItemService {
     if (rows.length === 0) throw new NotFoundException('Event not found');
     const ev = rows[0];
 
-    const userClubId = await this.getUserClubId(user.sub);
+    const userClubId = await this.getUserClubId(user.userId);
     if (!this.isClubOwner(user) || ev.club_id !== userClubId) {
       throw new ForbiddenException('Only the Club Owner of this club can modify item selections');
     }
@@ -61,7 +61,7 @@ export class PlannedOccurrenceItemService {
     eventId: string,
     originalDate: string,
     dto: PutItemSelectionsDto,
-    user: JwtPayload,
+    user: UserPayload,
   ): Promise<any> {
     const ev = await this.assertDraftEvent(eventId, user);
 
@@ -171,3 +171,5 @@ export class PlannedOccurrenceItemService {
     };
   }
 }
+
+

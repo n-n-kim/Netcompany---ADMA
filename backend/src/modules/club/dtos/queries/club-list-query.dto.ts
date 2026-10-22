@@ -10,3 +10,4 @@ export const clubListQuerySchema = z.object({
 });
 
 export class ClubListQueryDto extends createZodDto(clubListQuerySchema) {}
+

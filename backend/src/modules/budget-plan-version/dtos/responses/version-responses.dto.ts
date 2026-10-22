@@ -84,3 +84,4 @@ export class VersionValidationResponseDto {
   valid: boolean;
   errors: string[];
 }
+

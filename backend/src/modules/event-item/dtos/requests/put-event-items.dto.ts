@@ -19,3 +19,4 @@ export const PutEventItemsSchema = z.object({
 });
 
 export class PutEventItemsDto extends createZodDto(PutEventItemsSchema) {}
+

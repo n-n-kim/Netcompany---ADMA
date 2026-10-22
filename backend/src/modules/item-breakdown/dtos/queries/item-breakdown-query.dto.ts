@@ -7,3 +7,4 @@ export const itemBreakdownQuerySchema = z.object({
 });
 
 export class ItemBreakdownQueryDto extends createZodDto(itemBreakdownQuerySchema) {}
+

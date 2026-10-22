@@ -4,3 +4,4 @@ import { ContributorAssignment } from '../entities/contributor-assignment.entity
 
 @Injectable()
 export class ContributorAssignmentRepository extends BaseRepository<ContributorAssignment> {}
+

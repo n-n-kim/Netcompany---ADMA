@@ -43,3 +43,4 @@ export class FiscalYear extends BaseEntity {
   })
   endedDate: Date
 }
+

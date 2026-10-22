@@ -8,3 +8,4 @@ export const userListQuerySchema = z.object({
 });
 
 export class UserListQueryDto extends createZodDto(userListQuerySchema) {}
+

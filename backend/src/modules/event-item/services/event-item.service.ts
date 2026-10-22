@@ -12,7 +12,7 @@ import { generateSessions } from 'src/common/utils/session-generator';
 
 import { BudgetCalculator, EventData } from 'src/common/utils/budget-calculator';
 import { RoleName } from 'src/common/enums/role-name.enum';
-import { JwtPayload } from '../../auth/auth.service';
+import { UserPayload } from 'src/common/types/user-payload';
 
 @Injectable()
 export class EventItemService {
@@ -21,7 +21,7 @@ export class EventItemService {
     private readonly dataSource: DataSource,
   ) {}
 
-  private isClubOwner(user: JwtPayload): boolean {
+  private isClubOwner(user: UserPayload): boolean {
     return user.roleName === RoleName.CLUB_OWNER;
   }
 
@@ -30,7 +30,7 @@ export class EventItemService {
     return rows[0]?.club_id || null;
   }
 
-  private async assertDraftEvent(eventId: string, user: JwtPayload): Promise<any> {
+  private async assertDraftEvent(eventId: string, user: UserPayload): Promise<any> {
     const rows = await this.dataSource.query(
       `
       SELECT e.*, bp.club_id, bpv.status as version_status, fy.submission_deadline_date
@@ -45,7 +45,7 @@ export class EventItemService {
     if (rows.length === 0) throw new NotFoundException('Event not found');
     const ev = rows[0];
 
-    const userClubId = await this.getUserClubId(user.sub);
+    const userClubId = await this.getUserClubId(user.userId);
     if (!this.isClubOwner(user) || ev.club_id !== userClubId) {
       throw new ForbiddenException('Only the Club Owner of this club can modify budget items');
     }
@@ -59,7 +59,7 @@ export class EventItemService {
   }
 
   // ─── 1. Get Event Items Grouped by Breakdown ───────────────────────────────
-  async getEventItems(eventId: string, user: JwtPayload): Promise<any> {
+  async getEventItems(eventId: string, user: UserPayload): Promise<any> {
     const eventRows = await this.dataSource.query(
       `
       SELECT e.*, bpv.status as version_status, bp.club_id,
@@ -77,7 +77,7 @@ export class EventItemService {
     if (eventRows.length === 0) throw new NotFoundException('Event not found');
     const ev = eventRows[0];
 
-    const userClubId = await this.getUserClubId(user.sub);
+    const userClubId = await this.getUserClubId(user.userId);
     const isCO = this.isClubOwner(user);
 
     if (isCO && ev.club_id !== userClubId) throw new NotFoundException('Event not found');
@@ -197,7 +197,7 @@ export class EventItemService {
   }
 
   // ─── 2. Update Event Items (PUT) ───────────────────────────────────────────
-  async updateEventItems(eventId: string, dto: PutEventItemsDto, user: JwtPayload): Promise<any> {
+  async updateEventItems(eventId: string, dto: PutEventItemsDto, user: UserPayload): Promise<any> {
     const ev = await this.assertDraftEvent(eventId, user);
 
     // 1. Validate breakdowns
@@ -291,7 +291,7 @@ export class EventItemService {
   }
 
   // ─── 3. Get Budget Summary (SUMMARY mode) ──────────────────────────────────
-  async getEventBudgetSummary(eventId: string, user: JwtPayload): Promise<any> {
+  async getEventBudgetSummary(eventId: string, user: UserPayload): Promise<any> {
     const data = await this.getEventItems(eventId, user);
     let totalItems = 0;
     const breakdowns: any[] = [];
@@ -316,3 +316,5 @@ export class EventItemService {
     };
   }
 }
+
+

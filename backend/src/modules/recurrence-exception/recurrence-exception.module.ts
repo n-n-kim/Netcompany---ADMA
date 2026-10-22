@@ -25,3 +25,4 @@ import { RecurrenceRuleModule } from '../recurrence-rule/recurrence-rule.module'
   exports: [RecurrenceExceptionRepository, RecurrenceExceptionService],
 })
 export class RecurrenceExceptionModule {}
+

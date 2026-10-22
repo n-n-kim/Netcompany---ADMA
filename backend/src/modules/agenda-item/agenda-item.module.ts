@@ -21,3 +21,4 @@ import { AgendaItemController } from './agenda-item.controller';
   exports: [AgendaItemRepository, AgendaItemService],
 })
 export class AgendaItemModule {}
+

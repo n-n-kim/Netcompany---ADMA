@@ -10,3 +10,4 @@ export class UserItemResponseDto extends ItemResponse {
 
   clubId: string | null;
 }
+

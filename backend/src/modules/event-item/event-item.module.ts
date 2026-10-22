@@ -21,3 +21,4 @@ import { EventItemController } from './event-item.controller';
   exports: [EventItemRepository, EventItemService],
 })
 export class EventItemModule {}
+

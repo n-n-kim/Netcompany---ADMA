@@ -4,3 +4,4 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class BudgetPlanVersionRepository extends BaseRepository<BudgetPlanVersion> {}
+

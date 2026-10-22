@@ -4,3 +4,4 @@ import { Vendor } from '../entities/vendor.entity';
 
 @Injectable()
 export class VendorRepository extends BaseRepository<Vendor> {}
+

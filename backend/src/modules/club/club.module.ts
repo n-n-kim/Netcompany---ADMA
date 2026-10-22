@@ -20,3 +20,4 @@ import { Club } from './entities/club.entity';
   exports: [ClubRepository, ClubService],
 })
 export class ClubModule { }
+

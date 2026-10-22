@@ -55,3 +55,4 @@ export const CreateEventSchema = z.object({
 });
 
 export class CreateEventDto extends createZodDto(CreateEventSchema) {}
+

@@ -11,3 +11,4 @@ export const PatchEventSchema = z.object({
 });
 
 export class PatchEventDto extends createZodDto(PatchEventSchema) {}
+

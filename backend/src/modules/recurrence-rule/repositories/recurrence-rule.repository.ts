@@ -4,3 +4,4 @@ import { RecurrenceRule } from '../entities/recurrence-rule.entity';
 
 @Injectable()
 export class RecurrenceRuleRepository extends BaseRepository<RecurrenceRule> {}
+

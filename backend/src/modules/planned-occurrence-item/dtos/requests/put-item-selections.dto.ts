@@ -11,3 +11,4 @@ export const PutItemSelectionsSchema = z.object({
 });
 
 export class PutItemSelectionsDto extends createZodDto(PutItemSelectionsSchema) {}
+

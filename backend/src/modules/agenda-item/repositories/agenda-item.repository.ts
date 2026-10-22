@@ -4,3 +4,4 @@ import { AgendaItem } from '../entities/agenda-item.entity';
 
 @Injectable()
 export class AgendaItemRepository extends BaseRepository<AgendaItem> {}
+

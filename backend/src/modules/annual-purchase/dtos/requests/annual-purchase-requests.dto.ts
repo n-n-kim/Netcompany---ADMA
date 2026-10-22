@@ -20,3 +20,4 @@ export const PatchAnnualPurchaseSchema = z.object({
 });
 
 export class PatchAnnualPurchaseDto extends createZodDto(PatchAnnualPurchaseSchema) {}
+

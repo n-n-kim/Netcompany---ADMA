@@ -5,3 +5,4 @@ export enum BudgetPlanStatus {
   APPROVED = 'APPROVED',
   REJECTED = 'REJECTED',
 }
+

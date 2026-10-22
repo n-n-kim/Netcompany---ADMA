@@ -8,3 +8,4 @@ export const PreviewRecurrenceSchema = z.object({
 });
 
 export class PreviewRecurrenceDto extends createZodDto(PreviewRecurrenceSchema) {}
+

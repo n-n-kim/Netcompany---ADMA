@@ -4,3 +4,4 @@ import { AnnualPurchaseItem } from '../entities/annual-purchase-item.entity';
 
 @Injectable()
 export class AnnualPurchaseItemRepository extends BaseRepository<AnnualPurchaseItem> {}
+

@@ -9,3 +9,4 @@ export interface CookieParam {
 }
 
 export const Cookies = (...cookies: CookieParam[]) => SetMetadata(COOKIES_PARAMS, cookies);
+

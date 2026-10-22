@@ -27,3 +27,4 @@ export class BudgetPlanDetailResponseDto extends BudgetPlanItemResponseDto {
     isSubmissionOpen: boolean;
   };
 }
+

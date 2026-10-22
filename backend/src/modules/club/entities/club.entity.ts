@@ -14,3 +14,4 @@ export class Club extends BaseEntity {
   @OneToMany(() => User, (user) => user.club)
   members: User[];
 }
+

@@ -9,3 +9,4 @@ export const budgetPlanListQuerySchema = z.object({
 });
 
 export class BudgetPlanListQueryDto extends createZodDto(budgetPlanListQuerySchema) {}
+

@@ -12,7 +12,7 @@ import { PutExceptionDto } from '../dtos/requests/put-exception.dto';
 import { generateSessions } from 'src/common/utils/session-generator';
 
 import { RoleName } from 'src/common/enums/role-name.enum';
-import { JwtPayload } from '../../auth/auth.service';
+import { UserPayload } from 'src/common/types/user-payload';
 
 @Injectable()
 export class RecurrenceExceptionService {
@@ -22,7 +22,7 @@ export class RecurrenceExceptionService {
     private readonly dataSource: DataSource,
   ) {}
 
-  private async assertDraftEvent(eventId: string, user: JwtPayload): Promise<any> {
+  private async assertDraftEvent(eventId: string, user: UserPayload): Promise<any> {
     const rows = await this.dataSource.query(
       `
       SELECT e.id, bp.club_id, bpv.status as version_status, fy.submission_deadline_date
@@ -37,7 +37,7 @@ export class RecurrenceExceptionService {
     if (rows.length === 0) throw new NotFoundException('Event not found');
     const ev = rows[0];
 
-    const userRows = await this.dataSource.query(`SELECT club_id FROM "user" WHERE id = $1`, [user.sub]);
+    const userRows = await this.dataSource.query(`SELECT club_id FROM "user" WHERE id = $1`, [user.userId]);
     const userClubId = userRows[0]?.club_id;
 
     if (user.roleName !== RoleName.CLUB_OWNER || ev.club_id !== userClubId) {
@@ -56,7 +56,7 @@ export class RecurrenceExceptionService {
     eventId: string,
     originalDate: string,
     dto: PutExceptionDto,
-    user: JwtPayload,
+    user: UserPayload,
   ): Promise<any> {
     await this.assertDraftEvent(eventId, user);
 
@@ -126,7 +126,7 @@ export class RecurrenceExceptionService {
     };
   }
 
-  async deleteException(eventId: string, originalDate: string, user: JwtPayload): Promise<void> {
+  async deleteException(eventId: string, originalDate: string, user: UserPayload): Promise<void> {
     await this.assertDraftEvent(eventId, user);
 
     await this.exceptionRepository.delete({
@@ -138,3 +138,5 @@ export class RecurrenceExceptionService {
     await this.recurrenceRuleService.recomputeDerivedFields(eventId);
   }
 }
+
+

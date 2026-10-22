@@ -14,7 +14,7 @@ import { PreviewRecurrenceDto } from '../dtos/requests/preview-recurrence.dto';
 import { generateSessions } from 'src/common/utils/session-generator';
 import { BudgetCalculator, EventData } from 'src/common/utils/budget-calculator';
 import { RoleName } from 'src/common/enums/role-name.enum';
-import { JwtPayload } from '../../auth/auth.service';
+import { UserPayload } from 'src/common/types/user-payload';
 
 @Injectable()
 export class EventService {
@@ -24,7 +24,7 @@ export class EventService {
     private readonly dataSource: DataSource,
   ) {}
 
-  private isClubOwner(user: JwtPayload): boolean {
+  private isClubOwner(user: UserPayload): boolean {
     return user.roleName === RoleName.CLUB_OWNER;
   }
 
@@ -65,7 +65,7 @@ export class EventService {
     }
   }
 
-  private async assertDraftVersion(versionId: string, user: JwtPayload): Promise<any> {
+  private async assertDraftVersion(versionId: string, user: UserPayload): Promise<any> {
     const rows = await this.dataSource.query(
       `
       SELECT v.*, bp.club_id, fy.started_date, fy.ended_date, fy.submission_deadline_date
@@ -79,7 +79,7 @@ export class EventService {
     if (rows.length === 0) throw new NotFoundException('Version not found');
     const version = rows[0];
 
-    const userClubId = await this.getUserClubId(user.sub);
+    const userClubId = await this.getUserClubId(user.userId);
     if (!this.isClubOwner(user) || version.club_id !== userClubId) {
       throw new ForbiddenException('Only the Club Owner of this club can modify events');
     }
@@ -93,7 +93,7 @@ export class EventService {
   }
 
   // ─── 1. Get Events of Version ──────────────────────────────────────────────
-  async getEventsByVersion(versionId: string, user: JwtPayload): Promise<any[]> {
+  async getEventsByVersion(versionId: string, user: UserPayload): Promise<any[]> {
     const versionRows = await this.dataSource.query(
       `
       SELECT v.*, bp.club_id
@@ -106,7 +106,7 @@ export class EventService {
     if (versionRows.length === 0) throw new NotFoundException('Version not found');
     const version = versionRows[0];
 
-    const userClubId = await this.getUserClubId(user.sub);
+    const userClubId = await this.getUserClubId(user.userId);
     const isCO = this.isClubOwner(user);
 
     if (isCO && version.club_id !== userClubId) {
@@ -216,7 +216,7 @@ export class EventService {
   }
 
   // ─── 2. Get Event Detail ───────────────────────────────────────────────────
-  async getEventDetail(eventId: string, user: JwtPayload): Promise<any> {
+  async getEventDetail(eventId: string, user: UserPayload): Promise<any> {
     const eventRows = await this.dataSource.query(
       `
       SELECT e.*, bpv.status as version_status, bp.club_id
@@ -230,7 +230,7 @@ export class EventService {
     if (eventRows.length === 0) throw new NotFoundException('Event not found');
     const ev = eventRows[0];
 
-    const userClubId = await this.getUserClubId(user.sub);
+    const userClubId = await this.getUserClubId(user.userId);
     const isCO = this.isClubOwner(user);
 
     if (isCO && ev.club_id !== userClubId) {
@@ -320,7 +320,7 @@ export class EventService {
   }
 
   // ─── 3. Create Event ───────────────────────────────────────────────────────
-  async createEvent(versionId: string, dto: CreateEventDto, user: JwtPayload): Promise<any> {
+  async createEvent(versionId: string, dto: CreateEventDto, user: UserPayload): Promise<any> {
     const version = await this.assertDraftVersion(versionId, user);
 
     // Validate date bounds with fiscal year
@@ -434,7 +434,7 @@ export class EventService {
   }
 
   // ─── 4. Update Event (PUT) ─────────────────────────────────────────────────
-  async updateEvent(eventId: string, dto: CreateEventDto, user: JwtPayload): Promise<any> {
+  async updateEvent(eventId: string, dto: CreateEventDto, user: UserPayload): Promise<any> {
     const existing = await this.dataSource.query(
       `SELECT budget_plan_version_id FROM event WHERE id = $1`,
       [eventId],
@@ -600,7 +600,7 @@ export class EventService {
   }
 
   // ─── 5. Patch Event ────────────────────────────────────────────────────────
-  async patchEvent(eventId: string, dto: PatchEventDto, user: JwtPayload): Promise<any> {
+  async patchEvent(eventId: string, dto: PatchEventDto, user: UserPayload): Promise<any> {
     const existing = await this.dataSource.query(
       `SELECT budget_plan_version_id FROM event WHERE id = $1`,
       [eventId],
@@ -661,7 +661,7 @@ export class EventService {
   }
 
   // ─── 6. Delete Event ───────────────────────────────────────────────────────
-  async deleteEvent(eventId: string, user: JwtPayload): Promise<void> {
+  async deleteEvent(eventId: string, user: UserPayload): Promise<void> {
     const existing = await this.dataSource.query(
       `SELECT budget_plan_version_id, event_identity_id FROM event WHERE id = $1`,
       [eventId],
@@ -738,7 +738,7 @@ export class EventService {
     eventId: string,
     fromDate: string | undefined,
     toDate: string | undefined,
-    user: JwtPayload,
+    user: UserPayload,
   ): Promise<any[]> {
     const eventRows = await this.dataSource.query(
       `
@@ -757,7 +757,7 @@ export class EventService {
     if (eventRows.length === 0) throw new NotFoundException('Event not found');
     const ev = eventRows[0];
 
-    const userClubId = await this.getUserClubId(user.sub);
+    const userClubId = await this.getUserClubId(user.userId);
     const isCO = this.isClubOwner(user);
 
     if (isCO && ev.club_id !== userClubId) throw new NotFoundException('Event not found');
@@ -857,7 +857,7 @@ export class EventService {
   }
 
   // ─── 9. Get Event Session Detail ───────────────────────────────────────────
-  async getEventSessionDetail(eventId: string, originalDate: string, user: JwtPayload): Promise<any> {
+  async getEventSessionDetail(eventId: string, originalDate: string, user: UserPayload): Promise<any> {
     const sessions = await this.getEventSessions(eventId, originalDate, originalDate, user);
     if (sessions.length === 0) {
       throw new NotFoundException(`Session for date ${originalDate} not found`);
@@ -913,3 +913,5 @@ export class EventService {
     };
   }
 }
+
+

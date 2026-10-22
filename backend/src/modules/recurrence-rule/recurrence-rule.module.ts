@@ -21,3 +21,4 @@ import { RecurrenceRuleController } from './recurrence-rule.controller';
   exports: [RecurrenceRuleRepository, RecurrenceRuleService],
 })
 export class RecurrenceRuleModule {}
+

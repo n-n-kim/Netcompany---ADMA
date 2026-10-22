@@ -18,3 +18,4 @@ export class FiscalYearItemResponseDto extends ItemResponse {
 
   endedDate: Date;
 }
+

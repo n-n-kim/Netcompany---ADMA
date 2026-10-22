@@ -29,3 +29,4 @@ export const PutExceptionSchema = z
   });
 
 export class PutExceptionDto extends createZodDto(PutExceptionSchema) {}
+

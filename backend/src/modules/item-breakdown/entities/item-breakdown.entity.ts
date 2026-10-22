@@ -19,3 +19,4 @@ export class ItemBreakdown extends BaseEntity {
   @Column({ type: 'boolean', name: 'is_active', default: true })
   isActive: boolean;
 }
+

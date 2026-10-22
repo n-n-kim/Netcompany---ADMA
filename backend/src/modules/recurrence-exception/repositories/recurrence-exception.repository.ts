@@ -4,3 +4,4 @@ import { RecurrenceException } from '../entities/recurrence-exception.entity';
 
 @Injectable()
 export class RecurrenceExceptionRepository extends BaseRepository<RecurrenceException> {}
+

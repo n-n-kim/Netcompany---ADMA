@@ -15,3 +15,4 @@ export class EventIdentityService {
     return this.eventIdentityRepository.findOne({ where: { id } as any });
   }
 }
+

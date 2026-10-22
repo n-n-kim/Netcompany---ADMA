@@ -21,3 +21,4 @@ import { EventIdentityController } from './event-identity.controller';
   exports: [EventIdentityRepository, EventIdentityService],
 })
 export class EventIdentityModule {}
+

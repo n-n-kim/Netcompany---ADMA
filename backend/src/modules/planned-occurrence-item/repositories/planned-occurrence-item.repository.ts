@@ -4,3 +4,4 @@ import { PlannedOccurrenceItem } from '../entities/planned-occurrence-item.entit
 
 @Injectable()
 export class PlannedOccurrenceItemRepository extends BaseRepository<PlannedOccurrenceItem> {}
+

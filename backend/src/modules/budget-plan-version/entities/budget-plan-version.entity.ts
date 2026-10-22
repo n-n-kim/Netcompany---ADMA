@@ -34,3 +34,4 @@ export class BudgetPlanVersion extends BaseEntity {
   @Column({ type: 'timestamptz', name: 'submitted_at', nullable: true })
   submittedAt: Date | null;
 }
+

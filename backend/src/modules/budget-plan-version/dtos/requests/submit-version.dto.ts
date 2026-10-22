@@ -8,3 +8,4 @@ export const submitVersionSchema = z.object({
 });
 
 export class SubmitVersionDto extends createZodDto(submitVersionSchema) {}
+

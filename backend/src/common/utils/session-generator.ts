@@ -175,3 +175,4 @@ export function generateSessions(
   sessions.sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
   return sessions;
 }
+
