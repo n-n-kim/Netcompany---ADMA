@@ -17,17 +17,56 @@ export function EventSpendingSummary() {
   const query = useEventSpendingSummary(visible);
   const items = query.data ?? [];
   const showClub = role === 'CHAIRMAN';
+  const totals = items.reduce(
+    (summary, item) => ({
+      budget: summary.budget + Number(item.budgetAmount),
+      spent: summary.spent + Number(item.spentAmount),
+      spentItems: summary.spentItems + (Number(item.spentAmount) > 0 ? 1 : 0),
+    }),
+    { budget: 0, spent: 0, spentItems: 0 },
+  );
+  const spentPercent = totals.budget > 0
+    ? Math.min(100, Math.round((totals.spent / totals.budget) * 100))
+    : 0;
 
   if (!visible) return null;
 
   return (
     <Card className="gap-0 rounded-lg py-0">
       <CardHeader className="border-b px-5 py-3">
-        <div>
-          <CardTitle className="text-base">Event Spending Summary</CardTitle>
-          <p className="mt-1 text-xs text-text-muted">
-            Approved spending against each event budget item.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-base">Event Spending Summary</CardTitle>
+            <p className="mt-1 text-xs text-text-muted">
+              Planned event items and their approved spending progress.
+            </p>
+          </div>
+          {!query.isLoading && !query.isError && items.length > 0 && (
+            <div className="flex flex-wrap items-center gap-5 text-xs">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">Items spent</p>
+                <p className="mt-0.5 font-semibold">
+                  <span className="text-base">{totals.spentItems}</span>
+                  <span className="text-text-muted"> / {items.length} planned items</span>
+                </p>
+              </div>
+              <div className="min-w-52">
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">Amount spent</p>
+                    <p className="mt-0.5 font-semibold">
+                      <span className="font-mono text-sm">{formatVnd(totals.spent)}</span>
+                      <span className="font-mono text-text-muted"> / {formatVnd(totals.budget)} VND</span>
+                    </p>
+                  </div>
+                  <span className="font-semibold text-pine-700">{spentPercent}%</span>
+                </div>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full rounded-full bg-pine-700" style={{ width: `${spentPercent}%` }} />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </CardHeader>
       <CardContent className="p-0">
