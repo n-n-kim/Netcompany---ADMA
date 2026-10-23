@@ -44,3 +44,9 @@ Unplanned Spending = approved Actual Spending where budget_plan_item_id is null
 Unplanned Spending is already included in Actual Spending and is never added a
 second time. Draft, Pending Review and Rejected invoices do not contribute to
 Actual Spending.
+
+### Event spending summary
+
+`GET /api/expense-invoices/event-spending-summary`
+
+Available to Chairman and Club Owner. Returns the latest approved event budget items with approved budget, approved invoice spending, remaining budget, and a compact spending status.

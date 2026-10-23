@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { ExpenseSummaryCards, InvoiceTable } from '@/features/expenses/components';
+import { EventSpendingSummary, ExpenseSummaryCards, InvoiceTable } from '@/features/expenses/components';
 import { useExpenses, useExpenseSummary, type ExpenseStatus } from '@/features/expenses';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { Plus, RefreshCw, Search } from 'lucide-react';
@@ -94,6 +94,8 @@ export default function ExpenseOverviewPage() {
       ) : (
         <ExpenseSummaryCards summary={summary.data} />
       )}
+
+      {role === 'CLUB_OWNER' && <EventSpendingSummary />}
 
       <Card className="gap-0 rounded-lg py-0">
         <CardHeader className="border-b px-5 py-4">

@@ -8,6 +8,7 @@ export const expenseKeys = {
   detail: (id: string) => ['expenses', 'detail', id] as const,
   summary: ['expenses', 'summary'] as const,
   reference: ['expenses', 'reference'] as const,
+  eventSpending: ['expenses', 'event-spending'] as const,
   unplanned: (status?: ExpenseStatus) => ['expenses', 'unplanned', status] as const,
   clubs: ['expenses', 'clubs'] as const,
   club: (id: string) => ['expenses', 'clubs', id] as const,
@@ -32,6 +33,14 @@ export function useExpenseSummary() {
 
 export function useExpenseReferenceData() {
   return useQuery({ queryKey: expenseKeys.reference, queryFn: api.getExpenseReferenceData });
+}
+
+export function useEventSpendingSummary(enabled = true) {
+  return useQuery({
+    queryKey: expenseKeys.eventSpending,
+    queryFn: api.getEventSpendingSummary,
+    enabled,
+  });
 }
 
 export function useClubExpenseSummaries() {

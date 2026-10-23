@@ -194,6 +194,66 @@ export class ExpensesService {
     }));
   }
 
+  async getEventSpendingSummary(actorId: string) {
+    const actor = await this.getActor(actorId);
+    if (![RoleName.CHAIRMAN, RoleName.CLUB_OWNER].includes(actor.roleName)) {
+      throw new ForbiddenException('Event spending summary is only available to Chairman and Club Owner');
+    }
+    if (actor.roleName === RoleName.CLUB_OWNER && !actor.clubId) {
+      throw new ForbiddenException('User is not assigned to a club');
+    }
+
+    const parameters: unknown[] = [];
+    const clubFilter = actor.roleName === RoleName.CLUB_OWNER
+      ? (parameters.push(actor.clubId), `AND candidate.club_id = $${parameters.length}`)
+      : '';
+
+    return this.dataSource.query(
+      `
+        WITH latest_plan AS (
+          SELECT DISTINCT ON (candidate.club_id)
+            candidate.id, candidate.club_id
+          FROM budget_plan candidate
+          WHERE candidate.status = 'APPROVED' ${clubFilter}
+          ORDER BY candidate.club_id, candidate.reviewed_at DESC NULLS LAST, candidate.updated_at DESC
+        ), actual_item AS (
+          SELECT expense_item.budget_plan_item_id,
+            COALESCE(SUM(expense_item.actual_amount), 0) AS spent_amount
+          FROM expense_invoice_item expense_item
+          JOIN expense_invoice invoice ON invoice.id = expense_item.expense_invoice_id
+          JOIN latest_plan ON latest_plan.id = invoice.budget_plan_id
+          WHERE invoice.status = 'APPROVED'
+            AND expense_item.budget_plan_item_id IS NOT NULL
+          GROUP BY expense_item.budget_plan_item_id
+        )
+        SELECT
+          item.id AS "budgetPlanItemId",
+          club.id AS "clubId",
+          club.name AS "clubName",
+          plan_group.name AS "eventName",
+          item.name AS "itemName",
+          item.unit,
+          item.line_total::text AS "budgetAmount",
+          COALESCE(actual_item.spent_amount, 0)::text AS "spentAmount",
+          GREATEST(item.line_total - COALESCE(actual_item.spent_amount, 0), 0)::text AS "remainingAmount",
+          CASE
+            WHEN COALESCE(actual_item.spent_amount, 0) = 0 THEN 'NOT_SPENT'
+            WHEN actual_item.spent_amount < item.line_total THEN 'AVAILABLE'
+            WHEN actual_item.spent_amount = item.line_total THEN 'FULLY_SPENT'
+            ELSE 'OVER_BUDGET'
+          END AS status
+        FROM latest_plan
+        JOIN club ON club.id = latest_plan.club_id
+        JOIN budget_plan_group plan_group
+          ON plan_group.budget_plan_id = latest_plan.id AND plan_group.type = 'EVENT'
+        JOIN budget_plan_item item ON item.group_id = plan_group.id
+        LEFT JOIN actual_item ON actual_item.budget_plan_item_id = item.id
+        ORDER BY club.name, plan_group.sort_order, item.sort_order
+      `,
+      parameters,
+    );
+  }
+
   async getClubSummaries(actorId: string, fiscalYearId?: string) {
     const actor = await this.getActor(actorId);
     const parameters: unknown[] = [];

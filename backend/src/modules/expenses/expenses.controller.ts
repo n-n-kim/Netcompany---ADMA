@@ -61,6 +61,12 @@ export class ExpensesController {
     return { message: 'Get expense reference data successfully', data: { budgetPlans } };
   }
 
+  @Get('event-spending-summary')
+  async eventSpendingSummary(@Req() request: Request): Promise<CoreResponse> {
+    const items = await this.expensesService.getEventSpendingSummary(this.actorId(request));
+    return { message: 'Get event spending summary successfully', data: { items } };
+  }
+
   @Get('club-summaries')
   async clubSummaries(
     @Req() request: Request,

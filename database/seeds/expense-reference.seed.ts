@@ -54,13 +54,25 @@ export async function seedExpenseReferenceData(dataSource: DataSource): Promise<
         `
           INSERT INTO "budget_plan_group" (
             "budget_plan_id", "name", "type", "description", "sort_order", "subtotal"
-          ) VALUES ($1, 'Club equipment', 'CLUB_USAGE', 'Approved equipment purchases', 0, 11000000)
+          ) VALUES ($1, 'Badminton Tournament', 'EVENT', 'Approved tournament equipment', 0, 11000000)
           RETURNING id
         `,
         [planId],
       )) as Array<{ id: string }>;
       groupId = inserted[0].id;
     }
+
+    await manager.query(
+      `
+        UPDATE "budget_plan_group"
+        SET "name" = 'Badminton Tournament',
+            "type" = 'EVENT',
+            "description" = 'Approved tournament equipment',
+            "updated_at" = NOW()
+        WHERE "id" = $1
+      `,
+      [groupId],
+    );
 
     const itemCount = (await manager.query(
       `SELECT COUNT(*)::int AS count FROM "budget_plan_item" WHERE "group_id" = $1`,

@@ -10,6 +10,7 @@ import type {
   ClubExpenseSummary,
   ClubExpenseDetail,
   ExpenseReportData,
+  EventSpendingItem,
 } from '../types';
 
 const BASE = '/expense-invoices';
@@ -34,6 +35,13 @@ export async function getExpenseReferenceData() {
     `${BASE}/reference-data`,
   );
   return data.data.budgetPlans;
+}
+
+export async function getEventSpendingSummary() {
+  const { data } = await http.get<ApiResponse<{ items: EventSpendingItem[] }>>(
+    `${BASE}/event-spending-summary`,
+  );
+  return data.data.items;
 }
 
 export async function getClubExpenseSummaries() {
