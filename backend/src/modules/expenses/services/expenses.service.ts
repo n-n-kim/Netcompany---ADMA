@@ -225,76 +225,30 @@ export class ExpensesService {
           WHERE invoice.status = 'APPROVED'
             AND expense_item.budget_plan_item_id IS NOT NULL
           GROUP BY expense_item.budget_plan_item_id
-        ), planned_rows AS (
-          SELECT
-            item.id,
-            item.id AS budget_plan_item_id,
-            club.id AS club_id,
-            club.name AS club_name,
-            plan_group.name AS event_name,
-            item.name AS item_name,
-            item.unit,
-            item.line_total::text AS budget_amount,
-            COALESCE(actual_item.spent_amount, 0)::text AS spent_amount,
-            GREATEST(item.line_total - COALESCE(actual_item.spent_amount, 0), 0)::text AS remaining_amount,
-            CASE
-              WHEN COALESCE(actual_item.spent_amount, 0) = 0 THEN 'NOT_SPENT'
-              WHEN actual_item.spent_amount < item.line_total THEN 'AVAILABLE'
-              WHEN actual_item.spent_amount = item.line_total THEN 'FULLY_SPENT'
-              ELSE 'OVER_BUDGET'
-            END AS status,
-            NULL::varchar AS invoice_number,
-            plan_group.sort_order AS event_order,
-            item.sort_order AS item_order
-          FROM latest_plan
-          JOIN club ON club.id = latest_plan.club_id
-          JOIN budget_plan_group plan_group
-            ON plan_group.budget_plan_id = latest_plan.id AND plan_group.type = 'EVENT'
-          JOIN budget_plan_item item ON item.group_id = plan_group.id
-          LEFT JOIN actual_item ON actual_item.budget_plan_item_id = item.id
-        ), unplanned_rows AS (
-          SELECT
-            expense_item.id,
-            NULL::uuid AS budget_plan_item_id,
-            club.id AS club_id,
-            club.name AS club_name,
-            'Not assigned to event'::varchar AS event_name,
-            expense_item.description AS item_name,
-            expense_item.unit,
-            NULL::text AS budget_amount,
-            expense_item.actual_amount::text AS spent_amount,
-            NULL::text AS remaining_amount,
-            'UNPLANNED'::varchar AS status,
-            invoice.invoice_number,
-            2147483647 AS event_order,
-            expense_item.sort_order AS item_order
-          FROM latest_plan
-          JOIN club ON club.id = latest_plan.club_id
-          JOIN expense_invoice invoice
-            ON invoice.budget_plan_id = latest_plan.id AND invoice.status = 'APPROVED'
-          JOIN expense_invoice_item expense_item
-            ON expense_item.expense_invoice_id = invoice.id
-            AND expense_item.budget_plan_item_id IS NULL
         )
         SELECT
-          summary.id,
-          summary.budget_plan_item_id AS "budgetPlanItemId",
-          summary.club_id AS "clubId",
-          summary.club_name AS "clubName",
-          summary.event_name AS "eventName",
-          summary.item_name AS "itemName",
-          summary.unit,
-          summary.budget_amount AS "budgetAmount",
-          summary.spent_amount AS "spentAmount",
-          summary.remaining_amount AS "remainingAmount",
-          summary.status,
-          summary.invoice_number AS "invoiceNumber"
-        FROM (
-          SELECT * FROM planned_rows
-          UNION ALL
-          SELECT * FROM unplanned_rows
-        ) summary
-        ORDER BY summary.club_name, summary.event_order, summary.item_order, summary.item_name
+          item.id AS "budgetPlanItemId",
+          club.id AS "clubId",
+          club.name AS "clubName",
+          plan_group.name AS "eventName",
+          item.name AS "itemName",
+          item.unit,
+          item.line_total::text AS "budgetAmount",
+          COALESCE(actual_item.spent_amount, 0)::text AS "spentAmount",
+          GREATEST(item.line_total - COALESCE(actual_item.spent_amount, 0), 0)::text AS "remainingAmount",
+          CASE
+            WHEN COALESCE(actual_item.spent_amount, 0) = 0 THEN 'NOT_SPENT'
+            WHEN actual_item.spent_amount < item.line_total THEN 'AVAILABLE'
+            WHEN actual_item.spent_amount = item.line_total THEN 'FULLY_SPENT'
+            ELSE 'OVER_BUDGET'
+          END AS status
+        FROM latest_plan
+        JOIN club ON club.id = latest_plan.club_id
+        JOIN budget_plan_group plan_group
+          ON plan_group.budget_plan_id = latest_plan.id AND plan_group.type = 'EVENT'
+        JOIN budget_plan_item item ON item.group_id = plan_group.id
+        LEFT JOIN actual_item ON actual_item.budget_plan_item_id = item.id
+        ORDER BY club.name, plan_group.sort_order, item.sort_order
       `,
       parameters,
     );
