@@ -12,7 +12,6 @@ import { BudgetPlanVersion } from '../../budget-plan-version/entities/budget-pla
 import { EventIdentity } from '../../event-identity/entities/event-identity.entity';
 import { RecurrenceRule } from '../../recurrence-rule/entities/recurrence-rule.entity';
 import { AgendaItem } from '../../agenda-item/entities/agenda-item.entity';
-import { Vendor } from '../../vendor/entities/vendor.entity';
 import { ContributorAssignment } from '../../contributor-assignment/entities/contributor-assignment.entity';
 
 @Entity('event')
@@ -56,9 +55,6 @@ export class Event extends BaseEntity {
 
   @OneToMany(() => AgendaItem, (agenda) => (agenda as any).event)
   agendaItems: AgendaItem[];
-
-  @OneToMany(() => Vendor, (vendor) => (vendor as any).event)
-  vendors: Vendor[];
 
   @OneToMany(() => ContributorAssignment, (contrib) => (contrib as any).event)
   contributors: ContributorAssignment[];

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Bell, ChevronDown, LogOut, User, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useLogout } from '@/features/auth';
 import { FiscalYearSelect } from '@/features/fiscal-year/components/FiscalYearSelect';
 
 /* ── Helpers ─────────────────────────────────────────── */

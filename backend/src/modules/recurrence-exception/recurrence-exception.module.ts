@@ -5,12 +5,22 @@ import { RecurrenceException } from './entities/recurrence-exception.entity';
 import { RecurrenceExceptionRepository } from './repositories/recurrence-exception.repository';
 import { RecurrenceExceptionService } from './services/recurrence-exception.service';
 import { RecurrenceExceptionController } from './recurrence-exception.controller';
-import { RecurrenceRuleModule } from '../recurrence-rule/recurrence-rule.module';
+import { RecurrenceRule } from '../recurrence-rule/entities/recurrence-rule.entity';
+import { Event } from '../event/entities/event.entity';
+import { BudgetPlanVersion } from '../budget-plan-version/entities/budget-plan-version.entity';
+import { BudgetPlan } from '../budget-plan/entities/budget-plan.entity';
+import { FiscalYear } from '../fiscal-year/entities/fiscal-year.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([RecurrenceException]),
-    RecurrenceRuleModule,
+    TypeOrmModule.forFeature([
+      RecurrenceException,
+      RecurrenceRule,
+      Event,
+      BudgetPlanVersion,
+      BudgetPlan,
+      FiscalYear,
+    ]),
   ],
   controllers: [RecurrenceExceptionController],
   providers: [
@@ -25,4 +35,3 @@ import { RecurrenceRuleModule } from '../recurrence-rule/recurrence-rule.module'
   exports: [RecurrenceExceptionRepository, RecurrenceExceptionService],
 })
 export class RecurrenceExceptionModule {}
-

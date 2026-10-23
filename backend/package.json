@@ -11,7 +11,8 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "seed": "ts-node -r tsconfig-paths/register src/seed.ts"
+    "seed": "ts-node -r tsconfig-paths/register src/seed.ts",
+    "test": "node --test -r ts-node/register -r tsconfig-paths/register src/modules/event/recurrence/generate-sessions.spec.ts src/common/utils/budget-calculator.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.6",

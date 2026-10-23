@@ -27,7 +27,7 @@ export class BudgetPlanVersionController {
     const data = await this.versionService.findAll(query, currentUser);
     return {
       message: 'Get budget plan version list successfully',
-      data: { budgetPlanVersions: data },
+      data: { budgetPlanVersions: data.data, pagination: data.pagination },
     };
   }
 

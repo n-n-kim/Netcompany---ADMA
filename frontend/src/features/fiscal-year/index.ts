@@ -10,3 +10,5 @@ export {
   useSaveDraftFiscalYear,
   fiscalYearKeys,
 } from './hooks/useFiscalYear';
+
+export { useTargetedFiscalYear } from './hooks/useTargetedFiscalYear';

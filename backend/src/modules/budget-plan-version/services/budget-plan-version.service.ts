@@ -20,6 +20,9 @@ import { RoleName } from 'src/common/enums/role-name.enum';
 import { User } from '../../user/entities/user.entity';
 import { PaginationResult } from 'src/common/repository/base.repository';
 import { isInClub } from 'src/common/utils/role';
+import { cloneEvents, validateEventsContent } from '../../event/event-version-content';
+import { cloneVendors } from '../../vendor/vendor-version-content';
+import { cloneEventItems, validateEventItemsContent } from '../../event-item/event-item-version-content';
 
 @Injectable()
 export class BudgetPlanVersionService {
@@ -268,7 +271,11 @@ export class BudgetPlanVersionService {
     // 4. Kiểm tra nội dung
     const contentErrors = await this.validateVersionContent(id);
     if (contentErrors.length > 0) {
-      throw new UnprocessableEntityException(contentErrors.map((e) => e.message));
+      // `errors` giữ nguyên code + id liên quan để FE dẫn tới đúng chỗ (filter đưa vào `messages`).
+      throw new UnprocessableEntityException({
+        message: contentErrors[0].message,
+        errors: contentErrors,
+      });
     }
 
     return this.dataSource.transaction(async (manager) => {
@@ -316,19 +323,25 @@ export class BudgetPlanVersionService {
     targetVersionId: string,
     manager: EntityManager,
   ): Promise<void> {
-    // TODO: thêm khi có bảng nội dung (xem quy tắc bên dưới)
-    // Thứ tự copy: event → recurrence_rule, recurrence_exception, agenda_item,
-    //   contributor_assignment, vendor (map vendor) → event_item (đổi vendor_id, map item)
-    //   → planned_occurrence_item (đổi event_item_id); annual_purchase_item.
-    // Dùng manager.getRepository(Entity) — không inject service module khác.
-    // Bỏ id, createdAt, updatedAt; giữ event_identity_id, lineage_id.
+    // Task 2: event → recurrence_rule, recurrence_exception, agenda_item, contributor_assignment, vendor.
+    // eventIdMap / vendorIdMap dành cho task 3 khi copy event_item (đổi vendor_id, event_id)
+    // và planned_occurrence_item (đổi event_item_id).
+    // Vendors first: they belong to the version, and items (event / annual) point at them.
+    const vendorIdMap = await cloneVendors(sourceVersionId, targetVersionId, manager);
+    const { eventIdMap } = await cloneEvents(sourceVersionId, targetVersionId, manager);
+    // Task 3: event_item (đổi event_id, vendor_id) → planned_occurrence_item (đổi event_item_id).
+    await cloneEventItems(eventIdMap, vendorIdMap, manager);
+    // TODO (task 4): annual_purchase_item.
   }
 
   /** Kiểm tra nội dung trước khi nộp. Trả danh sách lỗi, rỗng là hợp lệ. */
   private async validateVersionContent(
     versionId: string,
   ): Promise<{ code: string; message: string }[]> {
-    // TODO: thêm khi có bảng nội dung
-    return [];
+    const errors: { code: string; message: string }[] = [];
+    errors.push(...(await validateEventsContent(versionId, this.dataSource.manager)));
+    errors.push(...(await validateEventItemsContent(versionId, this.dataSource.manager)));
+    // TODO (task 4): plan rỗng (không có event và không có annual item).
+    return errors;
   }
 }

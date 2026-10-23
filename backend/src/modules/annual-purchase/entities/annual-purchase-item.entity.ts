@@ -21,6 +21,9 @@ export class AnnualPurchaseItem extends BaseEntity {
   @Column({ type: 'uuid', name: 'lineage_id', default: () => 'gen_random_uuid()' })
   lineageId: string;
 
+  @Column({ type: 'uuid', name: 'vendor_id', nullable: true })
+  vendorId: string | null;
+
   @Column({ type: 'varchar', length: 255 })
   name: string;
 

@@ -23,12 +23,15 @@ export class UserService {
   }
 
   async getUserList(query: UserListQueryDto): Promise<PaginationResult<UserItemResponseDto>> {
-    const { page, limit, search } = query;
+    const { page, limit, search, clubId } = query;
 
     const result = await this.userRepository.findWithPagination({
       page,
       limit,
-      where: search ? { name: ILike(`%${search}%`) } : undefined,
+      where: {
+        ...(search ? { name: ILike(`%${search}%`) } : {}),
+        ...(clubId ? { clubId } : {}),
+      },
       order: { createdAt: 'DESC' } as any,
     });
 

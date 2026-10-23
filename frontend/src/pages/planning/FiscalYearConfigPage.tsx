@@ -4,11 +4,11 @@ import { useTargetedFiscalYear } from '@/features/fiscal-year/hooks/useTargetedF
 
 export default function FiscalYearConfigPage() {
   const { data, isLoading, isError, hasNextPage } = useInfiniteFiscalYearList();
-  const { targetedFiscalYear: targeted } = useTargetedFiscalYear();
+  const { fiscalYearId: targeted } = useTargetedFiscalYear();
 
   const years = data?.fiscalYearList ?? [];
-  // Year in URL determines which form displays; defaults to latest year
-  const found = years.find((y) => y.year === targeted);
+  // The fiscal year in the URL determines which form displays; defaults to the latest year
+  const found = years.find((y) => y.id === targeted);
   // Year to find may be on next page -> await header select pagination
   const waitingForTarget = !!targeted && !found && hasNextPage;
   const selected = waitingForTarget ? undefined : (found ?? years[0]);

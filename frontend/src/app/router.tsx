@@ -25,7 +25,7 @@ export const router = createBrowserRouter([
 
       // Protected pages — authentication required
       {
-        // element: <ProtectedRoute />,
+        element: <ProtectedRoute />,
         children: [
           {
             element: <AppLayout />,
@@ -40,7 +40,15 @@ export const router = createBrowserRouter([
                 lazy: page(() => import('@/pages/planning/BudgetPlanningPage')),
               },
               {
+                path: '/planning/feedback',
+                lazy: page(() => import('@/pages/planning/FeedbackAdjustmentPage')),
+              },
+              {
                 path: '/planning/events/create',
+                lazy: page(() => import('@/pages/planning/CreateEventPage')),
+              },
+              {
+                path: '/planning/events/:eventId/edit',
                 lazy: page(() => import('@/pages/planning/CreateEventPage')),
               },
             ],

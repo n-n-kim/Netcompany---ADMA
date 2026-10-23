@@ -1,9 +1,20 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { useSession } from '../hooks/useSession';
 
 export function ProtectedRoute() {
-  const user = useAuthStore((s) => s.user);
+  const { user, isChecking } = useSession();
   const location = useLocation();
-  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
+
+  // No session (never signed in, signed out, or the server answered 401): go to the login page.
+  if (!user) return <Navigate to="/auth/login" replace state={{ from: location }} />;
+
+  if (isChecking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-surface-canvas">
+        <span className="size-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return <Outlet />;
 }

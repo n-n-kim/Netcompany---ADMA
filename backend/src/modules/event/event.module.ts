@@ -4,23 +4,31 @@ import { DataSource } from 'typeorm';
 import { Event } from './entities/event.entity';
 import { EventRepository } from './repositories/event.repository';
 import { EventService } from './services/event.service';
+import { RecurrencePreviewService } from './services/recurrence-preview.service';
 import { EventController } from './event.controller';
-import { RecurrenceRuleModule } from '../recurrence-rule/recurrence-rule.module';
-import { EventIdentityModule } from '../event-identity/event-identity.module';
-import { AgendaItemModule } from '../agenda-item/agenda-item.module';
-import { VendorModule } from '../vendor/vendor.module';
-import { ContributorAssignmentModule } from '../contributor-assignment/contributor-assignment.module';
+import { RecurrencePreviewController } from './recurrence-preview.controller';
+import { BudgetPlanVersion } from '../budget-plan-version/entities/budget-plan-version.entity';
+import { BudgetPlan } from '../budget-plan/entities/budget-plan.entity';
+import { FiscalYear } from '../fiscal-year/entities/fiscal-year.entity';
+import { EventItem } from '../event-item/entities/event-item.entity';
+import { RecurrenceRule } from '../recurrence-rule/entities/recurrence-rule.entity';
+import { RecurrenceException } from '../recurrence-exception/entities/recurrence-exception.entity';
 
+// Các entity khác chỉ dùng để kiểm tra quyền / tính toán nội bộ nên đăng ký bằng
+// forFeature thay vì import module của chúng (tránh phụ thuộc vòng giữa các module event).
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Event]),
-    RecurrenceRuleModule,
-    EventIdentityModule,
-    AgendaItemModule,
-    VendorModule,
-    ContributorAssignmentModule,
+    TypeOrmModule.forFeature([
+      Event,
+      EventItem,
+      BudgetPlanVersion,
+      BudgetPlan,
+      FiscalYear,
+      RecurrenceRule,
+      RecurrenceException,
+    ]),
   ],
-  controllers: [EventController],
+  controllers: [EventController, RecurrencePreviewController],
   providers: [
     {
       provide: EventRepository,
@@ -29,8 +37,8 @@ import { ContributorAssignmentModule } from '../contributor-assignment/contribut
       inject: [DataSource],
     },
     EventService,
+    RecurrencePreviewService,
   ],
   exports: [EventRepository, EventService],
 })
 export class EventModule {}
-

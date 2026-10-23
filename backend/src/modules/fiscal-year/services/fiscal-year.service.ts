@@ -5,11 +5,15 @@ import { FiscalYearUpdateDto } from "../dtos/requests/fiscal-year-update.dto";
 import { FiscalYearItemResponseDto } from "../dtos/responses/fiscal-year-item-response.dto";
 import { FiscalYear } from "../entities/fiscal-year.entity";
 import { FiscalYearStatus } from "../enums/fiscal-year-status.enum";
+import { BudgetPlanProvisioningService } from "../../budget-plan/services/budget-plan-provisioning.service";
 
 @Injectable()
 export class FiscalYearService {
   constructor(
-    private readonly fiscalYearRepository: FiscalYearRepository
+    private readonly fiscalYearRepository: FiscalYearRepository,
+    // BudgetPlanModule and FiscalYearModule import each other, hence forwardRef.
+    @Inject(forwardRef(() => BudgetPlanProvisioningService))
+    private readonly provisioningService: BudgetPlanProvisioningService,
   ) { }
 
 
@@ -129,10 +133,13 @@ export class FiscalYearService {
       throw new BadRequestException('submissionDeadlineDate cannot be after the fiscal year startedDate');
     }
 
-    const updated = await this.fiscalYearRepository.updateById(id, {
-      status: FiscalYearStatus.PUBLISHED,
-    } as any);
-    return updated!;
+    // Publishing opens the year for planning: every active club gets its budget plan + draft version,
+    // in the same transaction as the status change.
+    await this.fiscalYearRepository.manager.transaction(async (manager) => {
+      await manager.getRepository(FiscalYear).update({ id }, { status: FiscalYearStatus.PUBLISHED });
+      await this.provisioningService.provision({ fiscalYearIds: [id] }, manager);
+    });
+    return (await this.fiscalYearRepository.findOneBy({ id }))!;
   }
 }
 

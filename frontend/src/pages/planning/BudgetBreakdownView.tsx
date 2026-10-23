@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -24,11 +24,17 @@ import {
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import {
+  useCreateItemBreakdown,
   useGetItemBreakdowns,
   useGetEventItems,
-  useUpdateEventItems,
-  useUpdateItemSelections,
+  useGetPlannedOccurrenceItems,
+  useGetVendors,
+  useSaveEventBudget,
 } from '@/features/budget-planning';
+import { getApiErrorMessage } from '@/utils/api-error';
+
+/** Occurrence ids look like `occ-YYYY-MM-DD`; the server identifies a session by that date. */
+const occurrenceDate = (occurrenceId: string) => occurrenceId.replace(/^occ-/, '');
 
 export interface Occurrence {
   id: string;
@@ -42,6 +48,8 @@ export interface BudgetLineItem {
   titleVi?: string;
   description: string;
   vendor?: string;
+  /** The vendor picked from the plan's vendor list. */
+  vendorId?: string;
   dependOnParticipant: boolean;
   quantity: number;
   unitPrice: number;
@@ -65,7 +73,12 @@ export interface BudgetBreakdownViewProps {
   eventName?: string;
   onBackToSetup: () => void;
   onConfirm: () => void;
-  availableVendors?: string[];
+  /** The plan version: its vendor list is what an item's vendor is picked from. */
+  versionId?: string;
+  /** The plan was submitted: everything is shown but nothing can be changed. */
+  readOnly?: boolean;
+  /** Used by items that depend on the number of participants. */
+  expectedParticipants?: number;
   hideHeaderBreadcrumb?: boolean;
   /** When false (e.g. Annual Purchases), hide the 'Depend on Participant' column and inputs */
   showParticipantDepend?: boolean;
@@ -83,7 +96,9 @@ export function BudgetBreakdownView({
   eventName = '',
   onBackToSetup,
   onConfirm,
-  availableVendors = [],
+  versionId,
+  expectedParticipants,
+  readOnly = false,
   hideHeaderBreadcrumb = false,
   showParticipantDepend = true,
   occurrences,
@@ -91,9 +106,18 @@ export function BudgetBreakdownView({
 }: BudgetBreakdownViewProps) {
   // ── Queries & Mutations ──
   const { data: standardBreakdowns } = useGetItemBreakdowns('EVENT');
-  const { data: existingEventData } = useGetEventItems(eventId);
-  const updateEventItemsMutation = useUpdateEventItems();
-  const updateItemSelectionsMutation = useUpdateItemSelections();
+  const { data: serverItems } = useGetEventItems(eventId);
+  const { data: serverExclusions } = useGetPlannedOccurrenceItems(eventId);
+  const { data: serverVendors } = useGetVendors(versionId);
+  const saveBudget = useSaveEventBudget();
+  const createBreakdown = useCreateItemBreakdown();
+
+  // The hydration effect below must not re-run (and drop unsaved edits) when only the category list changes.
+  const standardBreakdownsRef = useRef(standardBreakdowns);
+  standardBreakdownsRef.current = standardBreakdowns;
+  const breakdownsLoaded = Boolean(standardBreakdowns);
+
+  const planVendors = serverVendors ?? [];
 
   // ── View Mode: Detail vs Summary ──
   const [viewMode, setViewMode] = useState<'DETAIL' | 'SUMMARY'>('DETAIL');
@@ -110,15 +134,13 @@ export function BudgetBreakdownView({
     title: '',
     titleVi: '',
     description: '',
-    vendor: availableVendors[0] || '',
-    customVendor: '',
+    vendorId: '',
     dependOnParticipant: false,
     quantity: 1,
     unitPrice: 0,
   });
 
   const [menuOpenBreakdownId, setMenuOpenBreakdownId] = useState<string | null>(null);
-  const [renamingBreakdown, setRenamingBreakdown] = useState<{ id: string; name: string } | null>(null);
   const [deletingBreakdown, setDeletingBreakdown] = useState<{ id: string; name: string; count: number } | null>(null);
 
   // ── Calculations ──
@@ -132,71 +154,101 @@ export function BudgetBreakdownView({
     0
   );
 
-  // ── Sync with existing items from backend if loaded ──
+  // ── Build the screen from what the server has (items grouped by breakdown + per-session exclusions) ──
   useEffect(() => {
-    if (existingEventData?.breakdowns && existingEventData.breakdowns.length > 0) {
-      setBreakdowns(
-        existingEventData.breakdowns.map((bg) => ({
-          id: bg.breakdownId,
-          name: bg.breakdownName.toUpperCase(),
-          isOpen: true,
-          lineItems: bg.items.map((it, idx) => ({
+    const standard = standardBreakdownsRef.current;
+    if (!serverItems?.length || !standard) return;
+
+    const vendorNameById = new Map((serverVendors ?? []).map((v) => [v.id, v.name]));
+    const excludedByItem = new Map<string, Set<string>>();
+    for (const row of serverExclusions ?? []) {
+      if (row.isIncluded) continue;
+      const set = excludedByItem.get(row.eventItemId) ?? new Set<string>();
+      set.add(row.originalDate);
+      excludedByItem.set(row.eventItemId, set);
+    }
+
+    const groups = new Map<string, BudgetBreakdownGroup>();
+    for (const breakdown of standard) {
+      const items = serverItems.filter((it) => it.breakdownId === breakdown.id);
+      if (!items.length) continue;
+      groups.set(breakdown.id, {
+        id: breakdown.id,
+        name: breakdown.name.toUpperCase(),
+        isOpen: true,
+        lineItems: items.map((it, idx) => {
+          const excluded = excludedByItem.get(it.id);
+          return {
             id: it.id,
             lineNo: idx + 1,
             title: it.title,
             description: it.description || '',
-            vendor: it.vendorName || undefined,
+            vendor: it.vendorId ? vendorNameById.get(it.vendorId) : undefined,
+            vendorId: it.vendorId ?? undefined,
             dependOnParticipant: it.dependsOnParticipant,
-            quantity: it.quantity,
-            unitPrice: it.unitPrice,
-            total: it.quantity * it.unitPrice,
-          })),
-        }))
-      );
+            quantity: Number(it.quantity),
+            unitPrice: Number(it.unitPrice),
+            total: Number(it.quantity) * Number(it.unitPrice),
+            // undefined = bought in every session
+            selectedOccurrenceIds: excluded?.size
+              ? (occurrences ?? []).filter((o) => !excluded.has(occurrenceDate(o.id))).map((o) => o.id)
+              : undefined,
+          };
+        }),
+      });
     }
-  }, [existingEventData]);
+    setBreakdowns([...groups.values()]);
+  }, [serverItems, serverExclusions, serverVendors, breakdownsLoaded, occurrences]);
+
+  // Items tied to the participant count follow it when the event info changes.
+  useEffect(() => {
+    if (!expectedParticipants) return;
+    setBreakdowns((prev) =>
+      prev.map((group) => ({
+        ...group,
+        lineItems: group.lineItems.map((item) =>
+          item.dependOnParticipant && item.quantity !== expectedParticipants
+            ? { ...item, quantity: expectedParticipants, total: expectedParticipants * item.unitPrice }
+            : item,
+        ),
+      })),
+    );
+  }, [expectedParticipants]);
 
   // ── Save Handler for Event Budget Breakdown ──
   const handleSaveEventBreakdown = useCallback(async () => {
-    if (!eventId) {
+    if (!eventId || readOnly) {
       onConfirm();
       return;
     }
 
+    const sessions = occurrences ?? [];
+    const items = breakdowns.flatMap((group, gIdx) =>
+      group.lineItems.map((item, iIdx) => ({
+        id: item.id,
+        breakdownId: group.id,
+        vendorId: item.vendorId ?? null,
+        title: item.title,
+        description: item.description || null,
+        dependsOnParticipant: Boolean(item.dependOnParticipant),
+        quantity: Number(item.quantity) || 1,
+        unitPrice: Number(item.unitPrice) || 0,
+        sortOrder: gIdx * 100 + iIdx,
+        // The server stores the sessions an item is left OUT of.
+        excludedDates: item.selectedOccurrenceIds
+          ? sessions.filter((o) => !item.selectedOccurrenceIds!.includes(o.id)).map((o) => occurrenceDate(o.id))
+          : [],
+      })),
+    );
+
     try {
-      const itemsPayload = breakdowns.flatMap((group, gIdx) => {
-        const matched = standardBreakdowns?.find(
-          (b) => b.name.toLowerCase() === group.name.toLowerCase()
-        );
-        const breakdownId =
-          matched?.id ||
-          (standardBreakdowns && standardBreakdowns.length > 0
-            ? standardBreakdowns[gIdx % standardBreakdowns.length].id
-            : group.id);
-
-        return group.lineItems.map((item, iIdx) => ({
-          breakdownId,
-          title: item.title,
-          description: item.description || null,
-          dependsOnParticipant: Boolean(item.dependOnParticipant),
-          quantity: Number(item.quantity) || 1,
-          unitPrice: Number(item.unitPrice) || 0,
-          sortOrder: gIdx * 100 + iIdx,
-        }));
-      });
-
-      await updateEventItemsMutation.mutateAsync({
-        eventId,
-        body: { items: itemsPayload },
-      });
-
+      await saveBudget.mutateAsync({ eventId, items });
       toast.success('Event budget items saved successfully!');
       onConfirm();
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || 'Failed to save event budget items.';
-      toast.error(Array.isArray(msg) ? msg.join(', ') : msg);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to save event budget items.'));
     }
-  }, [eventId, breakdowns, standardBreakdowns, updateEventItemsMutation, onConfirm]);
+  }, [eventId, readOnly, breakdowns, occurrences, saveBudget, onConfirm]);
 
   useEffect(() => {
     onRegisterSave?.(handleSaveEventBreakdown);
@@ -230,35 +282,30 @@ export function BudgetBreakdownView({
   };
 
   // ── Breakdown CRUD ──
-  const handleCreateBreakdown = () => {
-    const trimmed = newBreakdownName.trim();
-    if (!trimmed) return;
-    const newGroup: BudgetBreakdownGroup = {
-      id: `breakdown-${Date.now()}`,
-      name: trimmed.toUpperCase(),
-      isOpen: true,
-      lineItems: [],
-    };
-    setBreakdowns((prev) => [...prev, newGroup]);
-    setNewBreakdownName('');
-    setShowAddBreakdownModal(false);
-  };
+  // A category is created by name. Names are shared (one list for every club), so a name that already
+  // exists is reused instead of creating a duplicate.
+  const handleCreateBreakdown = async () => {
+    if (readOnly) return;
+    const name = newBreakdownName.trim();
+    if (!name) return;
 
-  const handleOpenRenameBreakdown = (group: BudgetBreakdownGroup) => {
-    setRenamingBreakdown({ id: group.id, name: group.name });
-    setMenuOpenBreakdownId(null);
-  };
+    const existing = (standardBreakdowns ?? []).find((b) => b.name.trim().toLowerCase() === name.toLowerCase());
+    if (existing && breakdowns.some((g) => g.id === existing.id)) {
+      toast.error('This breakdown is already on the page.');
+      return;
+    }
 
-  const handleSaveRenameBreakdown = () => {
-    if (!renamingBreakdown || !renamingBreakdown.name.trim()) return;
-    setBreakdowns((prev) =>
-      prev.map((b) =>
-        b.id === renamingBreakdown.id
-          ? { ...b, name: renamingBreakdown.name.trim().toUpperCase() }
-          : b
-      )
-    );
-    setRenamingBreakdown(null);
+    try {
+      const chosen = existing ?? (await createBreakdown.mutateAsync(name));
+      setBreakdowns((prev) => [
+        ...prev,
+        { id: chosen.id, name: chosen.name.toUpperCase(), isOpen: true, lineItems: [] },
+      ]);
+      setNewBreakdownName('');
+      setShowAddBreakdownModal(false);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not create the breakdown.'));
+    }
   };
 
   const handleOpenDeleteBreakdown = (group: BudgetBreakdownGroup) => {
@@ -267,6 +314,7 @@ export function BudgetBreakdownView({
   };
 
   const handleConfirmDeleteBreakdown = () => {
+    if (readOnly) return;
     if (!deletingBreakdown) return;
     setBreakdowns((prev) => prev.filter((b) => b.id !== deletingBreakdown.id));
     setDeletingBreakdown(null);
@@ -274,6 +322,7 @@ export function BudgetBreakdownView({
 
   // ── Line Item CRUD (Inline Simulated Row) ──
   const handleOpenAddLineItem = (breakdownId: string) => {
+    if (readOnly) return;
     // Automatically ensure the breakdown is open so the inline input is visible
     setBreakdowns((prev) =>
       prev.map((b) => (b.id === breakdownId ? { ...b, isOpen: true } : b))
@@ -283,8 +332,7 @@ export function BudgetBreakdownView({
       title: '',
       titleVi: '',
       description: '',
-      vendor: availableVendors[0] || '',
-      customVendor: '',
+      vendorId: '',
       dependOnParticipant: false,
       quantity: 1,
       unitPrice: 1000000,
@@ -292,15 +340,13 @@ export function BudgetBreakdownView({
   };
 
   const handleSaveLineItem = () => {
+    if (readOnly) return;
     if (!activeBreakdownIdForLineItem || !newLineItem.title.trim()) return;
 
-    const vendorToUse = newLineItem.customVendor.trim()
-      ? newLineItem.customVendor.trim()
-      : newLineItem.vendor === 'custom'
-        ? 'Custom Vendor'
-        : newLineItem.vendor;
+    const pickedVendor = planVendors.find((v) => v.id === newLineItem.vendorId);
 
-    const qty = Math.max(1, Number(newLineItem.quantity) || 1);
+    const typedQty = Math.max(1, Number(newLineItem.quantity) || 1);
+    const qty = newLineItem.dependOnParticipant && expectedParticipants ? expectedParticipants : typedQty;
     const price = Math.max(0, Number(newLineItem.unitPrice) || 0);
 
     const targetGroup = breakdowns.find((b) => b.id === activeBreakdownIdForLineItem);
@@ -312,7 +358,8 @@ export function BudgetBreakdownView({
       title: newLineItem.title.trim(),
       titleVi: newLineItem.titleVi.trim() || undefined,
       description: newLineItem.description.trim() || 'Additional expense line item',
-      vendor: vendorToUse || 'Direct Booking',
+      vendor: pickedVendor?.name,
+      vendorId: pickedVendor?.id,
       dependOnParticipant: newLineItem.dependOnParticipant,
       quantity: qty,
       unitPrice: price,
@@ -331,6 +378,7 @@ export function BudgetBreakdownView({
   };
 
   const handleDeleteLineItem = (breakdownId: string, itemId: string) => {
+    if (readOnly) return;
     setBreakdowns((prev) =>
       prev.map((b) =>
         b.id === breakdownId
@@ -341,16 +389,19 @@ export function BudgetBreakdownView({
   };
 
   const handleToggleParticipantDepend = (breakdownId: string, itemId: string) => {
+    if (readOnly) return;
     setBreakdowns((prev) =>
       prev.map((b) =>
         b.id === breakdownId
           ? {
             ...b,
-            lineItems: b.lineItems.map((i) =>
-              i.id === itemId
-                ? { ...i, dependOnParticipant: !i.dependOnParticipant }
-                : i
-            ),
+            lineItems: b.lineItems.map((i) => {
+              if (i.id !== itemId) return i;
+              const dependOnParticipant = !i.dependOnParticipant;
+              // Participant-based items are bought once per expected participant.
+              const quantity = dependOnParticipant && expectedParticipants ? expectedParticipants : i.quantity;
+              return { ...i, dependOnParticipant, quantity, total: quantity * i.unitPrice };
+            }),
           }
           : b
       )
@@ -470,6 +521,7 @@ export function BudgetBreakdownView({
               Budget Breakdown
             </h1>
             <div className="flex items-center gap-2">
+              {!readOnly && (
               <button
                 type="button"
                 onClick={() => setShowAddBreakdownModal(true)}
@@ -478,17 +530,18 @@ export function BudgetBreakdownView({
                 <FolderOpen size={14} />
                 + Add Breakdown
               </button>
+              )}
               <button
                 type="button"
                 id="save-breakdown-btn"
                 onClick={handleSaveEventBreakdown}
-                disabled={updateEventItemsMutation.isPending}
+                disabled={saveBudget.isPending}
                 className={cn(
                   "flex items-center gap-2 px-5 py-2 text-[12px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all uppercase tracking-wider cursor-pointer",
-                  updateEventItemsMutation.isPending && "opacity-60 cursor-not-allowed"
+                  saveBudget.isPending && "opacity-60 cursor-not-allowed"
                 )}
               >
-                {updateEventItemsMutation.isPending ? (
+                {saveBudget.isPending ? (
                   <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <Check size={14} strokeWidth={2.5} />
@@ -509,6 +562,7 @@ export function BudgetBreakdownView({
             </span>
           </div>
           <div className="flex items-center gap-2">
+            {!readOnly && (
             <button
               type="button"
               onClick={() => setShowAddBreakdownModal(true)}
@@ -517,23 +571,7 @@ export function BudgetBreakdownView({
               <FolderOpen size={13} />
               + Add Breakdown
             </button>
-            <button
-              type="button"
-              id="save-breakdown-sub-btn"
-              onClick={handleSaveEventBreakdown}
-              disabled={updateEventItemsMutation.isPending}
-              className={cn(
-                "flex items-center gap-2 px-4 py-1.5 text-[12px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all uppercase tracking-wider cursor-pointer",
-                updateEventItemsMutation.isPending && "opacity-60 cursor-not-allowed"
-              )}
-            >
-              {updateEventItemsMutation.isPending ? (
-                <span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <Check size={13} strokeWidth={2.5} />
-              )}
-              Finish &amp; Save
-            </button>
+            )}
           </div>
         </div>
       )}
@@ -644,7 +682,7 @@ export function BudgetBreakdownView({
                       </div>
 
                       {/* Three-dots menu */}
-                      <div className="relative">
+                      <div className={cn('relative', readOnly && 'hidden')}>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -671,14 +709,6 @@ export function BudgetBreakdownView({
                               onClick={(e) => e.stopPropagation()}
                               className="absolute right-0 top-7 w-48 bg-white rounded-md shadow-xl border border-[#EDF2F7] py-1 z-30 animate-in fade-in zoom-in-95 duration-100"
                             >
-                              <button
-                                type="button"
-                                onClick={() => handleOpenRenameBreakdown(breakdown)}
-                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#181c1e] hover:bg-[#F7FAFA] flex items-center gap-2.5 transition-colors"
-                              >
-                                <Pencil size={13} className="text-[#4A5568]" />
-                                Rename breakdown
-                              </button>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -783,8 +813,10 @@ export function BudgetBreakdownView({
                                   <button
                                     type="button"
                                     onClick={() => handleToggleParticipantDepend(breakdown.id, item.id)}
+                                    disabled={readOnly}
                                     className={cn(
                                       'w-4 h-4 rounded flex items-center justify-center transition-all',
+                                      readOnly && 'cursor-default',
                                       item.dependOnParticipant
                                         ? 'bg-[#0B6B38] text-white shadow-2xs'
                                         : 'border border-[#CBD5E0] bg-white hover:border-[#718096]'
@@ -808,6 +840,7 @@ export function BudgetBreakdownView({
                               {/* TOTAL */}
                               <div className="text-right font-bold text-[13px] text-[#181c1e] flex items-center justify-end gap-1.5">
                                 <span>{item.total.toLocaleString('vi-VN')}</span>
+                                {!readOnly && (
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteLineItem(breakdown.id, item.id)}
@@ -816,6 +849,7 @@ export function BudgetBreakdownView({
                                 >
                                   <Trash2 size={12} />
                                 </button>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -855,38 +889,29 @@ export function BudgetBreakdownView({
 
                           {/* DESCRIPTION */}
                           <div className="pr-1 pt-0.5">
-                            <textarea
-                              rows={2}
+                            <input
+                              type="text"
                               placeholder="Description / operational notes…"
                               value={newLineItem.description}
                               onChange={(e) => setNewLineItem((p) => ({ ...p, description: e.target.value }))}
-                              className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1.5 text-[11px] text-[#4A5568] focus:outline-none focus:border-[#103633] resize-none"
+                              className="w-full bg-white rounded border border-[#CBD5E0] px-2.5 py-1.5 text-[12px] text-[#4A5568] focus:outline-none focus:border-[#103633]"
                             />
                           </div>
 
-                          {/* VENDOR */}
+                          {/* VENDOR: picked from the plan's vendor list */}
                           <div className="flex flex-col gap-1">
                             <select
-                              value={newLineItem.vendor}
-                              onChange={(e) => setNewLineItem((p) => ({ ...p, vendor: e.target.value }))}
+                              value={newLineItem.vendorId}
+                              onChange={(e) => setNewLineItem((p) => ({ ...p, vendorId: e.target.value }))}
                               className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1.5 text-[11px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
                             >
-                              {availableVendors.map((v) => (
-                                <option key={v} value={v}>
-                                  {v}
+                              <option value="">{planVendors.length ? '— No vendor —' : 'No vendors in the plan yet'}</option>
+                              {planVendors.map((v) => (
+                                <option key={v.id} value={v.id}>
+                                  {v.name}
                                 </option>
                               ))}
-                              <option value="custom">+ Other Vendor…</option>
                             </select>
-                            {newLineItem.vendor === 'custom' && (
-                              <input
-                                type="text"
-                                placeholder="New vendor name…"
-                                value={newLineItem.customVendor}
-                                onChange={(e) => setNewLineItem((p) => ({ ...p, customVendor: e.target.value }))}
-                                className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1 text-[11px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
-                              />
-                            )}
                           </div>
 
                           {/* DEPEND ON PARTICIPANT (Interactive Checkbox) */}
@@ -900,7 +925,8 @@ export function BudgetBreakdownView({
                                     return {
                                       ...p,
                                       dependOnParticipant: nextDepend,
-                                      quantity: nextDepend ? 300 : p.quantity || 1,
+                                      // The real number of participants set in the event info
+                                      quantity: nextDepend && expectedParticipants ? expectedParticipants : p.quantity || 1,
                                     };
                                   });
                                 }}
@@ -971,7 +997,11 @@ export function BudgetBreakdownView({
                           {/* TOTAL & ACTIONS (Save & Cancel) */}
                           <div className="flex flex-col items-end pt-1 gap-1.5">
                             <div className="font-extrabold text-[12px] text-[#103633] text-right">
-                              {((Number(newLineItem.quantity) || 1) * (Number(newLineItem.unitPrice) || 0)).toLocaleString('vi-VN')}
+                              {(
+                                (newLineItem.dependOnParticipant && expectedParticipants
+                                  ? expectedParticipants
+                                  : Number(newLineItem.quantity) || 1) * (Number(newLineItem.unitPrice) || 0)
+                              ).toLocaleString('vi-VN')}
                             </div>
                             <div className="flex items-center gap-1">
                               <button
@@ -1002,7 +1032,7 @@ export function BudgetBreakdownView({
                       )}
 
                       {/* Add line item button at bottom of each breakdown table */}
-                      <div className="px-4 py-2.5 bg-white border-t border-[#EDF2F7]">
+                      <div className={cn('px-4 py-2.5 bg-white border-t border-[#EDF2F7]', readOnly && 'hidden')}>
                         <button
                           type="button"
                           onClick={() => handleOpenAddLineItem(breakdown.id)}
@@ -1100,7 +1130,12 @@ export function BudgetBreakdownView({
           <button
             type="button"
             onClick={onConfirm}
-            className="flex items-center gap-2 px-6 py-2.5 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-sm hover:shadow transition-all"
+            disabled={readOnly}
+            title={readOnly ? 'This plan has been submitted and can no longer be edited' : undefined}
+            className={cn(
+              'flex items-center gap-2 px-6 py-2.5 text-[13px] font-bold text-white rounded-md shadow-sm transition-all',
+              readOnly ? 'bg-[#A0AEC0] cursor-not-allowed' : 'bg-[#103633] hover:bg-[#164844] hover:shadow',
+            )}
           >
             <Check size={15} />
             Confirm &amp; Return to Event Schedule
@@ -1128,11 +1163,12 @@ export function BudgetBreakdownView({
             <div className="p-6 flex flex-col gap-4">
               <div>
                 <label className="block text-[12px] font-semibold text-[#4A5568] mb-1.5">
-                  Breakdown Name <span className="text-red-500">*</span>
+                  Breakdown name <span className="text-red-500">*</span>
                 </label>
                 <input
                   autoFocus
                   type="text"
+                  maxLength={100}
                   placeholder="e.g. MARKETING & PROMOTION, TRANSPORTATION, SECURITY…"
                   value={newBreakdownName}
                   onChange={(e) => setNewBreakdownName(e.target.value)}
@@ -1142,7 +1178,7 @@ export function BudgetBreakdownView({
                   className="w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-[13px] text-[#181c1e] focus:outline-none focus:ring-2 focus:ring-[#103633]/20 focus:border-[#103633]"
                 />
                 <p className="text-[11px] text-[#718096] mt-1.5">
-                  Create breakdown categories first, then add individual line items within each category.
+                  Create the category first, then add individual line items within it.
                 </p>
               </div>
             </div>
@@ -1158,7 +1194,7 @@ export function BudgetBreakdownView({
               <button
                 type="button"
                 onClick={handleCreateBreakdown}
-                disabled={!newBreakdownName.trim()}
+                disabled={!newBreakdownName.trim() || createBreakdown.isPending}
                 className={cn(
                   'px-5 py-2 text-[12px] font-bold text-white rounded-md shadow-xs transition-colors',
                   newBreakdownName.trim()
@@ -1166,75 +1202,7 @@ export function BudgetBreakdownView({
                     : 'bg-[#A0AEC0] cursor-not-allowed'
                 )}
               >
-                Create Breakdown
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Modal: Rename Breakdown ── */}
-      {renamingBreakdown && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-md bg-white rounded-xl shadow-2xl border border-[#EDF2F7] overflow-hidden animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-[#EDF2F7] flex items-center justify-between bg-[#FAFCFC]">
-              <div className="flex items-center gap-2">
-                <Pencil size={16} className="text-[#103633]" />
-                <h3 className="text-[15px] font-bold text-[#181c1e]">
-                  Rename Breakdown
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRenamingBreakdown(null)}
-                className="p-1 text-[#718096] hover:text-[#181c1e] rounded"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="p-6 flex flex-col gap-3">
-              <label className="text-[12px] font-semibold text-[#4A5568]">
-                Breakdown Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                autoFocus
-                type="text"
-                value={renamingBreakdown.name}
-                onChange={(e) =>
-                  setRenamingBreakdown({ ...renamingBreakdown, name: e.target.value })
-                }
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSaveRenameBreakdown();
-                  if (e.key === 'Escape') setRenamingBreakdown(null);
-                }}
-                className="w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-[13px] text-[#181c1e] focus:outline-none focus:border-[#103633] focus:ring-1 focus:ring-[#103633]"
-              />
-              <p className="text-[11px] text-[#718096]">
-                This category will be renamed across the budget breakdown view.
-              </p>
-            </div>
-
-            <div className="px-6 py-3.5 border-t border-[#EDF2F7] bg-[#FAFCFC] flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRenamingBreakdown(null)}
-                className="px-4 py-2 text-[12px] font-medium text-[#718096] border border-[#E2E8F0] rounded-md hover:bg-white"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveRenameBreakdown}
-                disabled={!renamingBreakdown.name.trim()}
-                className={cn(
-                  'px-5 py-2 text-[12px] font-bold text-white rounded-md shadow-xs transition-colors',
-                  renamingBreakdown.name.trim()
-                    ? 'bg-[#103633] hover:bg-[#164844]'
-                    : 'bg-[#A0AEC0] cursor-not-allowed'
-                )}
-              >
-                Save Changes
+                {createBreakdown.isPending ? 'Creating…' : 'Create Breakdown'}
               </button>
             </div>
           </div>

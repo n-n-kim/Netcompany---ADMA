@@ -1,7 +1,15 @@
 // ─── Status enums ─────────────────────────────────────────────────────────────
 
-export type PlanStatus = 'DRAFT' | 'ACTIVE' | 'PLANNED' | 'READY' | 'SUBMITTED' | 'APPROVED';
-export type EventFrequency = 'WEEKLY' | 'MONTHLY' | 'ANNUAL' | 'CUSTOM';
+export type PlanStatus =
+  | 'DRAFT'
+  | 'ACTIVE'
+  | 'PLANNED'
+  | 'READY'
+  | 'SUBMITTED'
+  | 'CHANGES_REQUESTED'
+  | 'APPROVED'
+  | 'REJECTED';
+export type EventFrequency = 'ONCE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'ANNUAL' | 'CUSTOM';
 
 // ─── Venue ────────────────────────────────────────────────────────────────────
 
@@ -22,6 +30,8 @@ export interface EventSession {
   budget: number;
   items: number;
   status: PlanStatus;
+  /** The session was skipped (it costs nothing). */
+  skipped?: boolean;
 }
 
 // ─── Monthly Group ────────────────────────────────────────────────────────────
@@ -45,6 +55,8 @@ export interface FixedActivitySummary {
   annualBudget: number;
   sessionsPerYear: number;
   venue?: Venue;
+  /** Expected number of participants of the event. */
+  participants?: number;
 }
 
 export interface TournamentSummary {
@@ -86,6 +98,9 @@ export interface AnnualPurchaseItem {
   unitPrice: number;
   /** Total = quantity × unitPrice */
   totalPrice: number;
+  description?: string;
+  /** The vendor picked from the plan's vendor list. */
+  vendorId?: string;
   /** Number of sub-items / budget lines linked */
   items?: number;
   status: PlanStatus;
@@ -132,4 +147,8 @@ export interface SetupPlan {
   events: BudgetEvent[];
   annualPurchases: AnnualPurchaseItem[];
   submittedTo?: string;
+  /** Plans can only be submitted once the Chairman has published their fiscal year. */
+  fiscalYearStatus?: 'DRAFT' | 'PUBLISHED';
+  /** At least one version of the plan has been submitted (so there may be feedback to read). */
+  hasSubmittedVersion?: boolean;
 }

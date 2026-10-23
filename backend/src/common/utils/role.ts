@@ -8,3 +8,11 @@ export function isApprover(currentUser: UserPayload): boolean {
 export function isInClub(currentUser: UserPayload): boolean {
     return currentUser.roleName === RoleName.CLUB_OWNER || currentUser.roleName === RoleName.CONTRIBUTOR;
 }
+
+export function isClubOwner(currentUser: UserPayload): boolean {
+    return currentUser.roleName === RoleName.CLUB_OWNER;
+}
+
+export function isChairmanOrFc(currentUser: UserPayload): boolean {
+    return currentUser.roleName === RoleName.CHAIRMAN || currentUser.roleName === RoleName.FINANCIAL_CONTROLLER;
+}

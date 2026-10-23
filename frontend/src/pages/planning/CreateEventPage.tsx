@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import {
   Upload,
   X,
@@ -26,10 +26,22 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/useAuthStore';
 import {
-  useGetBudgetPlans,
+  useActiveBudgetPlan,
+  useGetAgendaItems,
+  useGetBudgetPlan,
   useGetClubMembers,
-  useCreateEvent,
+  useGetContributorAssignments,
+  useGetEvent,
+  useGetRecurrenceRules,
+  useGetVersionDetail,
+  usePreviewRecurrence,
+  useSaveEventSetup,
+  buildRuleInput,
+  type ClubMember,
+  type EventDto,
 } from '@/features/budget-planning';
+import { getApiErrorMessage } from '@/utils/api-error';
+import { useTargetedFiscalYear } from '@/features/fiscal-year';
 import { BudgetBreakdownView, type Occurrence } from './BudgetBreakdownView';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -48,15 +60,8 @@ export interface Contributor {
   initials: string;
   name: string;
   role: string;
+  responsibility: string;
   color: string;
-}
-
-export interface Vendor {
-  id: string;
-  name: string;
-  phone: string;
-  email: string;
-  address: string;
 }
 
 export interface BasicInfo {
@@ -561,24 +566,57 @@ function computeOccurrences(
   return list;
 }
 
+/** A rule already saved on the server, to show and edit instead of starting empty. */
+export interface InitialRule {
+  frequency: FreqType;
+  interval: number;
+  /** 0 = Monday … 6 = Sunday */
+  byWeekday: number[];
+  byMonthDay: string;
+  seriesStart: string;
+  seriesEnd: string;
+  /** HH:mm[:ss] */
+  startTime: string;
+  durationMinutes: number;
+}
+
+function minutesOfDay(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
 function RecurrenceSection({
   onOccurrencesChange,
   onConfigChange,
+  previewRule,
+  initialRule,
 }: {
+  initialRule?: InitialRule;
   onOccurrencesChange?: (occs: Occurrence[] | undefined) => void;
   onConfigChange?: (config: RecurrenceConfig) => void;
+  /** Asks the server to generate the sessions; rejects when the schedule is invalid (e.g. outside the fiscal year). */
+  previewRule?: (config: RecurrenceConfig) => Promise<{ sessionCount: number; totalHours: number }>;
 } = {}) {
   // ── Navigation & View Mode state ──
-  const [currentDate, setCurrentDate] = useState<Date>(new Date()); // today
+  const initialStart = initialRule ? parseDateStr(initialRule.seriesStart) : null;
+  const initialLo = initialRule ? Math.floor(minutesOfDay(initialRule.startTime) / SLOT_MINUTES) : null;
+  const initialHi =
+    initialRule && initialLo !== null
+      ? initialLo + Math.max(1, Math.round(initialRule.durationMinutes / SLOT_MINUTES)) - 1
+      : null;
+
+  const [currentDate, setCurrentDate] = useState<Date>(() => initialStart ?? new Date()); // the rule's first day, else today
   const [viewMode, setViewMode] = useState<'week' | 'day'>('week');
-  const today = new Date();
-  const [miniDate, setMiniDate] = useState<Date>(new Date(today.getFullYear(), today.getMonth(), 1)); // current month
+  const [miniDate, setMiniDate] = useState<Date>(() => {
+    const d = initialStart ?? new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
 
   // ── Drag & Selection state ──
   const [dragDayIdx, setDragDayIdx] = useState<number | null>(null);
-  const [dragDateObj, setDragDateObj] = useState<Date | null>(null);
-  const [selLo, setSelLo] = useState<number | null>(null);
-  const [selHi, setSelHi] = useState<number | null>(null);
+  const [dragDateObj, setDragDateObj] = useState<Date | null>(initialStart);
+  const [selLo, setSelLo] = useState<number | null>(initialLo);
+  const [selHi, setSelHi] = useState<number | null>(initialHi);
   const [anchor, setAnchor] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [hoverDayIdx, setHoverDayIdx] = useState<number | null>(null);
@@ -586,22 +624,23 @@ function RecurrenceSection({
 
   // ── Modals & Activation state ──
   const [showRecurrenceModal, setShowRecurrenceModal] = useState(false);
-  const [isRuleActive, setIsRuleActive] = useState(false);
+  const [isRuleActive, setIsRuleActive] = useState(Boolean(initialRule));
 
   // ── Recurrence config state ──
-  const [frequency, setFrequency] = useState<FreqType>('WEEKLY');
-  const [interval, setIntervalVal] = useState(1);
-  const [byWeekday, setByWeekday] = useState<Set<number>>(new Set());
-  const [byMonthDay, setByMonthDay] = useState('');
-  const [seriesStart, setSeriesStart] = useState(() => formatDateStr(new Date()));
-  const [seriesEnd, setSeriesEnd] = useState('');
+  const [frequency, setFrequency] = useState<FreqType>(initialRule?.frequency ?? 'WEEKLY');
+  const [interval, setIntervalVal] = useState(initialRule?.interval ?? 1);
+  const [byWeekday, setByWeekday] = useState<Set<number>>(() => new Set(initialRule?.byWeekday ?? []));
+  const [byMonthDay, setByMonthDay] = useState(initialRule?.byMonthDay ?? '');
+  const [seriesStart, setSeriesStart] = useState(() => initialRule?.seriesStart ?? formatDateStr(new Date()));
+  const [seriesEnd, setSeriesEnd] = useState(initialRule?.seriesEnd ?? '');
 
   const gridRef = useRef<HTMLDivElement>(null);
 
   // Auto scroll to 8 AM on mount
   useEffect(() => {
     if (gridRef.current) {
-      gridRef.current.scrollTop = 8 * 48; // 8:00 AM
+      // Show the saved session (a little above it), else start at 8:00 AM
+      gridRef.current.scrollTop = initialLo !== null ? Math.max(0, initialLo - 2) * SLOT_H : 8 * 48;
     }
   }, []);
 
@@ -621,47 +660,35 @@ function RecurrenceSection({
     }];
 
   // ── Navigation Handlers ──
-  const handlePrev = () => {
-    setCurrentDate((prev) => {
-      const next = new Date(prev);
-      if (viewMode === 'week') {
-        next.setDate(next.getDate() - 7);
-      } else {
-        next.setDate(next.getDate() - 1);
-      }
-      return next;
-    });
+  // The big calendar and the mini month calendar always show the same moment.
+  const goTo = (date: Date) => {
+    setCurrentDate(date);
+    setMiniDate(new Date(date.getFullYear(), date.getMonth(), 1));
   };
 
-  const handleNext = () => {
-    setCurrentDate((prev) => {
-      const next = new Date(prev);
-      if (viewMode === 'week') {
-        next.setDate(next.getDate() + 7);
-      } else {
-        next.setDate(next.getDate() + 1);
-      }
-      return next;
-    });
+  const shiftBy = (days: number) => {
+    const next = new Date(currentDate);
+    next.setDate(next.getDate() + days);
+    goTo(next);
   };
 
-  const handleToday = () => {
-    const today = new Date();
-    setCurrentDate(today);
-    setMiniDate(new Date(today.getFullYear(), today.getMonth(), 1));
-  };
+  const handlePrev = () => shiftBy(viewMode === 'week' ? -7 : -1);
+  const handleNext = () => shiftBy(viewMode === 'week' ? 7 : 1);
+  const handleToday = () => goTo(new Date());
 
-  // Mini Calendar Navigation
-  const handleMiniPrev = () => {
-    setMiniDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+  // Mini calendar arrows move one month; the big calendar jumps to the same day of that month
+  // (clamped to the month's last day), so it shows the matching week / day.
+  const shiftMonths = (months: number) => {
+    const target = new Date(currentDate.getFullYear(), currentDate.getMonth() + months, 1);
+    const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+    target.setDate(Math.min(currentDate.getDate(), lastDay));
+    goTo(target);
   };
-
-  const handleMiniNext = () => {
-    setMiniDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
-  };
+  const handleMiniPrev = () => shiftMonths(-1);
+  const handleMiniNext = () => shiftMonths(1);
 
   const handleSelectMiniDay = (d: Date) => {
-    setCurrentDate(new Date(d));
+    goTo(new Date(d));
   };
 
   // ── Derived selection values ──
@@ -672,6 +699,25 @@ function RecurrenceSection({
   const sessionEndSlot = selHi !== null ? selHi + 1 : null;
   const sessionEndTime = sessionEndSlot !== null ? slotToTimeStr(sessionEndSlot % 48) : null;
   const crossesMidnight = sessionEndSlot !== null && sessionEndSlot >= 48;
+
+  // Opened on a saved rule: tell the page about it (it is already "applied"), once.
+  useEffect(() => {
+    if (!initialRule) return;
+    onConfigChange?.({
+      frequency,
+      interval,
+      byWeekday,
+      byMonthDay,
+      seriesStart,
+      seriesEnd,
+      sessionStartTime,
+      sessionEndTime,
+      durationMinutes,
+      isRuleActive: true,
+    });
+    const occs = computeOccurrences(seriesStart, seriesEnd, frequency, interval, byWeekday, byMonthDay, dragDateObj);
+    onOccurrencesChange?.(occs.length > 0 ? occs : undefined);
+  }, []);
 
   // ── Drag calculation helpers ──
   const getSlotFromY = (clientY: number): number => {
@@ -708,8 +754,11 @@ function RecurrenceSection({
       setIsDragging(false);
       if (selLo !== null && selHi !== null && dragDayIdx !== null && dragDateObj !== null) {
         const weekday = getWeekdayIdx(dragDateObj);
+        const start = formatDateStr(dragDateObj);
         setByWeekday(new Set([weekday]));
-        setSeriesStart(formatDateStr(dragDateObj));
+        setSeriesStart(start);
+        // End date starts equal to the start date (a single day); the user extends it for a series.
+        setSeriesEnd((prev) => (!prev || prev < start ? start : prev));
         setShowRecurrenceModal(true);
       }
     }
@@ -784,7 +833,7 @@ function RecurrenceSection({
     });
   };
 
-  const handleApplyRule = () => {
+  const handleApplyRule = async () => {
     let finalStart = seriesStart;
     if (dragDateObj) {
       const dragStr = formatDateStr(dragDateObj);
@@ -802,6 +851,31 @@ function RecurrenceSection({
       toast.error('Please select an End Date for the recurrence series.');
       return;
     }
+
+    const config: RecurrenceConfig = {
+      frequency,
+      interval,
+      byWeekday,
+      byMonthDay,
+      seriesStart: finalStart,
+      seriesEnd,
+      sessionStartTime: sessionStartTime || '08:00',
+      sessionEndTime: sessionEndTime || '10:00',
+      durationMinutes: durationMinutes || 120,
+      isRuleActive: true,
+    };
+
+    // The server generates the sessions and rejects schedules that fall outside the fiscal year.
+    let serverSessionCount: number | null = null;
+    if (previewRule) {
+      try {
+        serverSessionCount = (await previewRule(config)).sessionCount;
+      } catch (err) {
+        toast.error(getApiErrorMessage(err, 'The schedule is not valid.'));
+        return;
+      }
+    }
+
     setIsRuleActive(true);
     setShowRecurrenceModal(false);
 
@@ -815,19 +889,8 @@ function RecurrenceSection({
       dragDateObj,
     );
     onOccurrencesChange?.(generated.length > 0 ? generated : undefined);
-    onConfigChange?.({
-      frequency,
-      interval,
-      byWeekday,
-      byMonthDay,
-      seriesStart: finalStart,
-      seriesEnd,
-      sessionStartTime: sessionStartTime || '08:00',
-      sessionEndTime: sessionEndTime || '10:00',
-      durationMinutes: durationMinutes || 120,
-      isRuleActive: true,
-    });
-    toast.success(`Recurrence rule saved and applied (${generated.length} sessions)!`);
+    onConfigChange?.(config);
+    toast.success(`Recurrence rule saved and applied (${serverSessionCount ?? generated.length} sessions)!`);
   };
 
   // ── Evaluate whether a calendar date should show an active event instance ──
@@ -1045,6 +1108,8 @@ function RecurrenceSection({
                     item.dateObj.toDateString() === currentDate.toDateString();
                   const isTodayHighlight =
                     item.dateObj.toDateString() === new Date().toDateString();
+                  // A session of the applied rule falls on this day
+                  const hasOccurrence = isDateMatchingRule(item.dateObj, formatDateStr(item.dateObj));
 
                   return (
                     <button
@@ -1052,7 +1117,7 @@ function RecurrenceSection({
                       type="button"
                       onClick={() => handleSelectMiniDay(item.dateObj)}
                       className={cn(
-                        'w-6 h-6 mx-auto rounded-full text-[11px] flex items-center justify-center transition-all',
+                        'relative w-6 h-6 mx-auto rounded-full text-[11px] flex items-center justify-center transition-all',
                         isSelectedDay
                           ? 'bg-[#103633] text-white font-bold shadow-xs scale-105'
                           : isTodayHighlight
@@ -1063,6 +1128,14 @@ function RecurrenceSection({
                       )}
                     >
                       {item.day}
+                      {hasOccurrence && (
+                        <span
+                          className={cn(
+                            'absolute -bottom-0.5 left-1/2 -translate-x-1/2 size-1 rounded-full',
+                            isSelectedDay || isTodayHighlight ? 'bg-white' : 'bg-[#103633]',
+                          )}
+                        />
+                      )}
                     </button>
                   );
                 })}
@@ -1624,28 +1697,21 @@ function ContributorsSection({
 }: {
   contributors: Contributor[];
   onChange: (contributors: Contributor[]) => void;
-  clubMembers?: any[];
+  clubMembers?: ClubMember[];
 }) {
   const [showAdd, setShowAdd] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState('');
-  const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState('');
+  const [newResponsibility, setNewResponsibility] = useState('');
+
+  // Only people of the club can be assigned (the server rejects anyone else), and each one only once.
+  const assignable = clubMembers.filter((m) => !contributors.some((c) => c.userId === m.id));
 
   const addContributor = () => {
-    let finalName = newName.trim();
-    let finalUserId: string | undefined = undefined;
+    const member = clubMembers.find((m) => m.id === selectedUserId);
+    if (!member) return;
 
-    if (selectedUserId) {
-      const found = clubMembers.find((m) => m.id === selectedUserId);
-      if (found) {
-        finalName = found.name;
-        finalUserId = found.id;
-      }
-    }
-
-    if (!finalName) return;
-
-    const initials = finalName
+    const initials = member.name
       .split(' ')
       .slice(-2)
       .map((w: string) => w[0])
@@ -1656,18 +1722,19 @@ function ContributorsSection({
     onChange([
       ...contributors,
       {
-        id: finalUserId || Date.now().toString(),
-        userId: finalUserId,
+        id: member.id,
+        userId: member.id,
         initials,
-        name: finalName,
+        name: member.name,
         role: newRole.trim() || 'CONTRIBUTOR',
+        responsibility: newResponsibility.trim(),
         color,
       },
     ]);
 
-    setNewName('');
     setSelectedUserId('');
     setNewRole('');
+    setNewResponsibility('');
     setShowAdd(false);
   };
 
@@ -1707,6 +1774,11 @@ function ContributorsSection({
               <div className="text-[10px] font-semibold tracking-wider text-[#718096] uppercase">
                 {c.role}
               </div>
+              {c.responsibility && (
+                <div className="text-[11px] text-[#4A5568] truncate max-w-[220px]" title={c.responsibility}>
+                  {c.responsibility}
+                </div>
+              )}
             </div>
             <button
               type="button"
@@ -1720,41 +1792,42 @@ function ContributorsSection({
 
         {showAdd ? (
           <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-[#103633] bg-[#EEF5F4] flex-wrap">
-            {clubMembers.length > 0 && (
+            {assignable.length > 0 ? (
               <select
+                autoFocus
                 value={selectedUserId}
-                onChange={(e) => {
-                  setSelectedUserId(e.target.value);
-                  const m = clubMembers.find((mem) => mem.id === e.target.value);
-                  if (m) setNewName(m.name);
-                }}
+                onChange={(e) => setSelectedUserId(e.target.value)}
                 className="text-[12px] bg-white border border-[#CBD5E0] rounded px-2 py-1 outline-none"
               >
                 <option value="">-- Select club member --</option>
-                {clubMembers.map((m) => (
+                {assignable.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name} ({m.roleName || m.email})
+                    {m.name} ({m.email})
                   </option>
                 ))}
               </select>
+            ) : (
+              <span className="text-[12px] text-[#718096]">
+                {clubMembers.length === 0 ? 'No club members found.' : 'Every club member is already assigned.'}
+              </span>
             )}
-            <input
-              autoFocus
-              placeholder="Full name…"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className="w-32 text-[12px] bg-transparent border-b border-[#103633] outline-none pb-0.5"
-            />
             <input
               placeholder="Role…"
               value={newRole}
               onChange={(e) => setNewRole(e.target.value)}
               className="w-36 text-[12px] bg-transparent border-b border-[#103633] outline-none pb-0.5"
             />
+            <input
+              placeholder="Responsibility…"
+              value={newResponsibility}
+              onChange={(e) => setNewResponsibility(e.target.value)}
+              className="w-56 text-[12px] bg-transparent border-b border-[#103633] outline-none pb-0.5"
+            />
             <button
               type="button"
               onClick={addContributor}
-              className="text-[12px] font-semibold text-[#103633] hover:underline"
+              disabled={!selectedUserId}
+              className="text-[12px] font-semibold text-[#103633] hover:underline disabled:opacity-40 disabled:no-underline"
             >
               Add
             </button>
@@ -1763,7 +1836,8 @@ function ContributorsSection({
               onClick={() => {
                 setShowAdd(false);
                 setSelectedUserId('');
-                setNewName('');
+                setNewRole('');
+                setNewResponsibility('');
               }}
               className="text-[#718096] hover:text-red-400"
             >
@@ -1785,155 +1859,45 @@ function ContributorsSection({
   );
 }
 
-// ─── Section 5: Event Vendors ─────────────────────────────────────────────────
-
-function VendorsSection({
-  vendors,
-  onChange,
-}: {
-  vendors: Vendor[];
-  onChange: (vendors: Vendor[]) => void;
-}) {
-  const [quickVendor, setQuickVendor] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    address: '',
-  });
-
-  const addVendor = () => {
-    if (!quickVendor.name.trim()) return;
-    onChange([
-      ...vendors,
-      { id: Date.now().toString(), ...quickVendor },
-    ]);
-    setQuickVendor({ name: '', phone: '', email: '', address: '' });
-  };
-
-  const removeVendor = (id: string) => {
-    onChange(vendors.filter((v) => v.id !== id));
-  };
-
-  return (
-    <Section
-      number={5}
-      title="Event Vendors"
-      action={
-        <button
-          type="button"
-          onClick={addVendor}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#103633] rounded-md hover:bg-[#164844] transition-colors"
-        >
-          <Save size={13} />
-          + Add Vendor
-        </button>
-      }
-    >
-      {/* Table header */}
-      <div className="grid grid-cols-[28px_2fr_1.5fr_2fr_2fr_80px] gap-3 px-3 py-2 bg-[#F7FAFA] rounded-t-md border border-[#EDF2F7] border-b-0">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#718096]">#</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#718096]">Vendor Name</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#718096]">Contact Phone</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#718096]">Email Address</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#718096]">Physical Address</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#718096] text-right">Actions</span>
-      </div>
-
-      <div className="border border-[#EDF2F7] rounded-b-md divide-y divide-[#EDF2F7]">
-        {vendors.map((vendor, idx) => (
-          <div
-            key={vendor.id}
-            className="grid grid-cols-[28px_2fr_1.5fr_2fr_2fr_80px] gap-3 px-3 py-3 items-center hover:bg-[#F7FAFA] transition-colors"
-          >
-            <span className="text-[11px] font-mono text-[#718096]">
-              {String(idx + 1).padStart(2, '0')}
-            </span>
-            <span className="text-[13px] font-semibold text-[#181c1e]">{vendor.name}</span>
-            <span className="text-[13px] text-[#434847]">{vendor.phone || '—'}</span>
-            <span className="text-[13px] text-[#0070BB]">{vendor.email || '—'}</span>
-            <span className="text-[12px] text-[#718096]">{vendor.address || '—'}</span>
-            <div className="flex items-center gap-1.5 justify-end">
-              <button
-                type="button"
-                className="p-1.5 rounded text-[#718096] hover:text-[#103633] hover:bg-[#EEF5F4] transition-colors"
-              >
-                <Pencil size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => removeVendor(vendor.id)}
-                className="p-1.5 rounded text-[#718096] hover:text-red-500 hover:bg-red-50 transition-colors"
-              >
-                <Trash2 size={13} />
-              </button>
-            </div>
-          </div>
-        ))}
-
-        {/* Quick Add Vendor Row */}
-        <div className="px-3 py-3 bg-[#F7FAFA]">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#718096] mb-2">
-            Quick Add Vendor Record
-          </div>
-          <div className="grid grid-cols-[2fr_1.5fr_2fr_2fr_80px] gap-2">
-            <input
-              placeholder="Vendor Name *"
-              value={quickVendor.name}
-              onChange={(e) => setQuickVendor((p) => ({ ...p, name: e.target.value }))}
-              className="rounded border border-[#E2E8F0] px-2 py-1.5 text-[12px] bg-white focus:outline-none focus:border-[#103633] transition-colors"
-            />
-            <input
-              placeholder="Phone (Optional)"
-              value={quickVendor.phone}
-              onChange={(e) => setQuickVendor((p) => ({ ...p, phone: e.target.value }))}
-              className="rounded border border-[#E2E8F0] px-2 py-1.5 text-[12px] bg-white focus:outline-none focus:border-[#103633] transition-colors"
-            />
-            <input
-              placeholder="Email (Optional)"
-              value={quickVendor.email}
-              onChange={(e) => setQuickVendor((p) => ({ ...p, email: e.target.value }))}
-              className="rounded border border-[#E2E8F0] px-2 py-1.5 text-[12px] bg-white focus:outline-none focus:border-[#103633] transition-colors"
-            />
-            <input
-              placeholder="Address (Optional)"
-              value={quickVendor.address}
-              onChange={(e) => setQuickVendor((p) => ({ ...p, address: e.target.value }))}
-              className="rounded border border-[#E2E8F0] px-2 py-1.5 text-[12px] bg-white focus:outline-none focus:border-[#103633] transition-colors"
-            />
-            <button
-              type="button"
-              onClick={addVendor}
-              className="px-3 py-1.5 text-[12px] font-semibold text-white bg-[#103633] rounded hover:bg-[#164844] transition-colors"
-            >
-              Add
-            </button>
-          </div>
-        </div>
-      </div>
-    </Section>
-  );
-}
-
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function CreateEventPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const paramVersionId = searchParams.get('versionId');
-  const paramFiscalYearId = searchParams.get('fiscalYearId');
 
   const { user } = useAuthStore();
-  const { data: budgetPlans } = useGetBudgetPlans(user?.clubId ? { clubId: user.clubId } : undefined);
+  // The plan follows the fiscal year selected in the header (?fiscalYearId=).
+  const { fiscalYearId: targetedFiscalYearId } = useTargetedFiscalYear();
+  const { plan: activePlan, draftVersion, fiscalYear: selectedFiscalYear, noPlanForRequestedYear } = useActiveBudgetPlan(
+    user?.clubId,
+    { fiscalYearId: targetedFiscalYearId },
+  );
   const { data: clubMembers } = useGetClubMembers(user?.clubId || undefined);
-  const createEventMutation = useCreateEvent();
+  const saveEventSetup = useSaveEventSetup();
+  const previewRecurrence = usePreviewRecurrence();
 
-  // Resolved versionId
-  const activePlan = budgetPlans && budgetPlans.length > 0 ? budgetPlans[0] : null;
-  const versionId = paramVersionId || activePlan?.draftVersionId || activePlan?.latestSubmittedVersionId;
+  // Edit mode (/planning/events/:eventId/edit): everything starts from what the server has.
+  const { eventId: editEventId } = useParams<{ eventId: string }>();
+  const isEdit = Boolean(editEventId);
+  const editEvent = useGetEvent(editEventId);
+  const editRules = useGetRecurrenceRules(editEventId ? [editEventId] : []);
+  const editAgenda = useGetAgendaItems(editEventId ? [editEventId] : []);
+  const editContributors = useGetContributorAssignments(editEventId ? [editEventId] : []);
+  const editVersion = useGetVersionDetail(editEvent.data?.budgetPlanVersionId);
+  const editPlan = useGetBudgetPlan(editVersion.data?.budgetPlanId);
+
+  // Always the ids the server resolved: ids in the URL can be stale (e.g. after the database was reset).
+  // New events go to the DRAFT version; an existing event lives in its own version.
+  const versionId = isEdit ? editEvent.data?.budgetPlanVersionId : draftVersion?.id;
+  const fiscalYearId = isEdit ? editPlan.data?.fiscalYearId : activePlan?.fiscalYearId;
+  // A submitted version can no longer be changed
+  const isLocked = isEdit && editVersion.data !== undefined && editVersion.data.status !== 'DRAFT';
+
+  const [initialRule, setInitialRule] = useState<InitialRule | undefined>(undefined);
+  const [hydrated, setHydrated] = useState(!isEdit);
 
   const [pageStep, setPageStep] = useState<'SETUP' | 'BREAKDOWN'>('SETUP');
   const [occurrences, setOccurrences] = useState<Occurrence[] | undefined>(undefined);
-  const [createdEvent, setCreatedEvent] = useState<any>(null);
+  const [createdEvent, setCreatedEvent] = useState<EventDto | null>(null);
 
   // Form states
   const [basicInfo, setBasicInfo] = useState<BasicInfo>({
@@ -1961,9 +1925,75 @@ export default function CreateEventPage() {
 
   const [contributors, setContributors] = useState<Contributor[]>([]);
 
-  const [vendors, setVendors] = useState<Vendor[]>([]);
+  // Edit mode: fill the form once everything has loaded.
+  useEffect(() => {
+    if (!isEdit || hydrated) return;
+    const event = editEvent.data;
+    if (!event || !editRules.data || !editAgenda.data || !editContributors.data) return;
+    if (user?.clubId && !clubMembers) return; // names of the contributors
+
+    const rule = editRules.data[0];
+    setBasicInfo({
+      imageUrl: event.avatarUrl,
+      title: event.title,
+      description: event.description ?? '',
+      location: event.location,
+      participants: String(event.expectedParticipants),
+    });
+    if (rule) {
+      setInitialRule({
+        frequency: (rule.frequency === 'DAILY' ? 'WEEKLY' : rule.frequency) as FreqType,
+        interval: rule.interval,
+        byWeekday: (rule.byWeekday ?? []).map((d) => d - 1), // 1..7 -> 0..6
+        byMonthDay: rule.byMonthDay?.[0] != null ? String(rule.byMonthDay[0]) : '',
+        seriesStart: rule.seriesStartDate,
+        seriesEnd: rule.seriesEndDate,
+        startTime: rule.sessionStartTime,
+        durationMinutes: rule.sessionDurationMinutes,
+      });
+    }
+
+    const agenda: AgendaItem[] = editAgenda.data.map((a) => ({
+      id: a.id,
+      timeStart: a.startTime.slice(0, 5),
+      timeEnd: a.endTime.slice(0, 5),
+      activity: a.activity,
+      description: '',
+    }));
+    setAgendaItems(agenda);
+
+    const team: Contributor[] = editContributors.data.map((c, i) => {
+      const name = clubMembers?.find((m) => m.id === c.userId)?.name ?? 'Unknown member';
+      return {
+        id: c.userId,
+        userId: c.userId,
+        initials: name.split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase(),
+        name,
+        role: c.role,
+        responsibility: c.responsibility ?? '',
+        color: COLORS[i % COLORS.length],
+      };
+    });
+    setContributors(team);
+
+    // The next save updates this event (and syncs the lists) instead of creating a new one.
+    saveEventSetup.seed({
+      event,
+      ruleId: rule?.id ?? '',
+      agenda: Object.fromEntries(agenda.map((a) => [a.id, a.id])),
+      contributors: Object.fromEntries(editContributors.data.map((c) => [c.userId, c.id])),
+    });
+    setCreatedEvent(event);
+    setHydrated(true);
+  }, [isEdit, hydrated, editEvent.data, editRules.data, editAgenda.data, editContributors.data, clubMembers]);
 
   const breakdownSaveRef = useRef<() => Promise<void>>(null);
+
+  // The budget step is mounted on its first visit and then kept (hidden when not shown).
+  const [breakdownMounted, setBreakdownMounted] = useState(false);
+  useEffect(() => {
+    if (pageStep === 'BREAKDOWN') setBreakdownMounted(true);
+  }, [pageStep]);
 
   // Override <main> so this page can manage its own scroll
   useEffect(() => {
@@ -1987,6 +2017,12 @@ export default function CreateEventPage() {
     };
   }, []);
 
+  // Back to the Setup Plan screen of the same fiscal year.
+  const goToSetupPlan = () => {
+    const id = (isEdit ? fiscalYearId : selectedFiscalYear?.id) ?? targetedFiscalYearId;
+    navigate(id ? `/planning/budget?fiscalYearId=${id}` : '/planning/budget');
+  };
+
   // Action: Step 1 -> Step 2
   const handleContinueToBreakdown = async () => {
     // 1. Validation
@@ -2007,75 +2043,62 @@ export default function CreateEventPage() {
       toast.error('Please setup and apply the recurrence rule!');
       return;
     }
-    if (!recurrenceConfig.seriesStart || !recurrenceConfig.seriesEnd) {
+    if (!recurrenceConfig.seriesStart || (recurrenceConfig.frequency !== 'ONCE' && !recurrenceConfig.seriesEnd)) {
       toast.error('Please select both Start Date and End Date for the recurrence series.');
       return;
     }
 
     // 2. Resolve versionId
+    // A submitted version cannot change: go and look at its budget without saving anything.
+    if (isLocked) {
+      setPageStep('BREAKDOWN');
+      return;
+    }
+    if (user?.roleName !== 'CLUB_OWNER') {
+      toast.error('Only a Club Owner can create events. Sign in with a club owner account.');
+      return;
+    }
     if (!versionId) {
-      toast.error('Available budget plan version not found to create event.');
+      toast.error(
+        noPlanForRequestedYear
+          ? `Fiscal year ${selectedFiscalYear?.year} has no budget plan yet (it is created when the Chairman publishes the year).`
+          : 'Available budget plan version not found to create event.',
+      );
       return;
     }
 
-    // 3. Build payload
-    const payload = {
-      title: basicInfo.title.trim(),
-      description: basicInfo.description.trim() || null,
-      avatarUrl: null, // Image upload is optional/not mandatory
-      location: basicInfo.location.trim(),
-      expectedParticipants: participants,
-      sortOrder: 0,
-      recurrenceRule: {
-        frequency: recurrenceConfig.frequency,
-        interval: recurrenceConfig.interval,
-        byWeekday:
-          recurrenceConfig.frequency === 'WEEKLY'
-            ? Array.from(recurrenceConfig.byWeekday).map((w) => w + 1) // 0..6 (Mon..Sun) -> 1..7
-            : null,
-        byMonthDay:
-          recurrenceConfig.frequency === 'MONTHLY' && recurrenceConfig.byMonthDay
-            ? [Number(recurrenceConfig.byMonthDay)]
-            : null,
-        seriesStartDate: recurrenceConfig.seriesStart,
-        seriesEndDate: recurrenceConfig.seriesEnd,
-        sessionStartTime: recurrenceConfig.sessionStartTime || '08:00',
-        sessionDurationMinutes: recurrenceConfig.durationMinutes || 120,
-        timezone: 'Asia/Ho_Chi_Minh',
-      },
-      agendaItems: agendaItems.map((a, idx) => ({
-        startTime: a.timeStart || '08:00',
-        endTime: a.timeEnd || '09:00',
-        activity: a.activity || 'Activity',
-        sortOrder: idx,
-      })),
-      vendors: vendors.map((v, idx) => ({
-        name: v.name,
-        phone: v.phone || null,
-        email: v.email || null,
-        address: v.address || null,
-        sortOrder: idx,
-      })),
-      contributors: contributors
-        .filter((c) => c.userId && /^[0-9a-fA-F-]{36}$/.test(c.userId))
-        .map((c) => ({
-          userId: c.userId!,
-          role: c.role || 'CONTRIBUTOR',
-          responsibility: null,
-        })),
-    };
-
+    // 3. Save: event → recurrence rule → agenda / contributors (vendors belong to the plan, see its Vendors tab)
     try {
-      const res = await createEventMutation.mutateAsync({
+      const saved = await saveEventSetup.save({
         versionId,
-        body: payload,
+        event: {
+          title: basicInfo.title.trim(),
+          description: basicInfo.description.trim() || null,
+          location: basicInfo.location.trim(),
+          expectedParticipants: participants,
+        },
+        rule: buildRuleInput(recurrenceConfig),
+        agenda: agendaItems.map((a, idx) => ({
+          localId: a.id,
+          startTime: a.timeStart || '08:00',
+          endTime: a.timeEnd || '09:00',
+          activity: a.activity || 'Activity',
+          sortOrder: idx,
+        })),
+        contributors: contributors
+          .filter((c): c is Contributor & { userId: string } => Boolean(c.userId))
+          .map((c) => ({
+            localId: c.id,
+            userId: c.userId,
+            role: c.role || 'CONTRIBUTOR',
+            responsibility: c.responsibility || null,
+          })),
       });
-      setCreatedEvent(res);
+      setCreatedEvent(saved.event);
       toast.success('Event information saved! Proceeding to budget breakdown.');
       setPageStep('BREAKDOWN');
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || 'Failed to create event.';
-      toast.error(Array.isArray(msg) ? msg.join(', ') : msg);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to save event.'));
     }
   };
 
@@ -2084,7 +2107,7 @@ export default function CreateEventPage() {
     if (breakdownSaveRef.current) {
       await breakdownSaveRef.current();
     } else {
-      navigate('/planning');
+      goToSetupPlan();
     }
   };
 
@@ -2094,13 +2117,13 @@ export default function CreateEventPage() {
       <div className="flex-shrink-0 px-8 pt-5 pb-0 bg-white border-b border-[#EDF2F7] shadow-xs z-20">
         <p className="text-[11px] text-[#718096] tracking-wide">
           Planning &nbsp;/&nbsp; Events &nbsp;/&nbsp;{' '}
-          <span className="font-semibold text-[#103633]">New Event</span>
+          <span className="font-semibold text-[#103633]">{isEdit ? 'Edit Event' : 'New Event'}</span>
         </p>
         <div className="flex items-center justify-between mt-1">
           <h1 className="text-[22px] font-bold tracking-tight text-[#181c1e]">
             {pageStep === 'SETUP'
-              ? 'Create New Event & Schedule Setup'
-              : 'Create New Event & Budget Breakdown'}
+              ? isEdit ? 'Edit Event & Schedule Setup' : 'Create New Event & Schedule Setup'
+              : isEdit ? 'Edit Event & Budget Breakdown' : 'Create New Event & Budget Breakdown'}
           </h1>
           <div className="flex items-center gap-2.5">
             <button
@@ -2115,13 +2138,13 @@ export default function CreateEventPage() {
                 type="button"
                 id="continue-to-breakdown-btn"
                 onClick={handleContinueToBreakdown}
-                disabled={createEventMutation.isPending}
+                disabled={saveEventSetup.isPending}
                 className={cn(
                   "flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all cursor-pointer",
-                  createEventMutation.isPending && "opacity-60 cursor-not-allowed"
+                  saveEventSetup.isPending && "opacity-60 cursor-not-allowed"
                 )}
               >
-                {createEventMutation.isPending ? (
+                {saveEventSetup.isPending ? (
                   <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : null}
                 Continue to Budget Breakdown
@@ -2132,7 +2155,12 @@ export default function CreateEventPage() {
                 type="button"
                 id="finish-save-event-btn"
                 onClick={handleFinishAndSave}
-                className="flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all cursor-pointer"
+                disabled={isLocked}
+                title={isLocked ? 'This plan has been submitted and can no longer be edited' : undefined}
+                className={cn(
+                  'flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white rounded-md shadow-xs transition-all',
+                  isLocked ? 'bg-[#A0AEC0] cursor-not-allowed' : 'bg-[#103633] hover:bg-[#164844] cursor-pointer',
+                )}
               >
                 <Check size={14} strokeWidth={2.5} />
                 Finish &amp; Save Event
@@ -2197,18 +2225,44 @@ export default function CreateEventPage() {
         </div>
       </div>
 
-      {/* ── Page Content by Step ── */}
-      {pageStep === 'SETUP' ? (
-        <div className="flex-1 overflow-y-auto px-6 py-6 bg-[#F6FAFA]">
-          <div className="flex flex-col gap-6">
+      {/* ── Page Content by Step ──
+          Both steps stay mounted and the inactive one is only hidden, so nothing is lost when switching:
+          the calendar selection, the applied rule, the open add-forms and the unsaved budget lines. */}
+      <div
+        className={cn(
+          pageStep === 'SETUP' ? 'flex-1 overflow-y-auto px-6 py-6 bg-[#F6FAFA]' : 'hidden',
+        )}
+      >
+          {isLocked && (
+            <div className="mb-4 rounded-md border border-[#FBD38D] bg-[#FFFAF0] px-4 py-3 text-[13px] text-[#9C4221]">
+              This version has been submitted and can no longer be edited.
+            </div>
+          )}
+          {!hydrated && (
+            <div className="flex items-center gap-2 py-10 text-[13px] text-[#718096]">
+              <span className="size-4 border-2 border-[#103633] border-t-transparent rounded-full animate-spin" />
+              Loading event…
+            </div>
+          )}
+          <div className={cn('flex flex-col gap-6', !hydrated && 'hidden')}>
             <BasicInformationSection
               data={basicInfo}
               onChange={(patch) => setBasicInfo((prev) => ({ ...prev, ...patch }))}
             />
+            {/* Mounted once the saved rule is known, so it can start from it */}
+            {hydrated && (
             <RecurrenceSection
+              initialRule={initialRule}
               onOccurrencesChange={setOccurrences}
               onConfigChange={setRecurrenceConfig}
+              previewRule={
+                fiscalYearId
+                  ? (config) =>
+                      previewRecurrence.mutateAsync({ fiscalYearId, rule: buildRuleInput(config) })
+                  : undefined
+              }
             />
+            )}
             <AgendaSection
               items={agendaItems}
               onChange={setAgendaItems}
@@ -2218,25 +2272,26 @@ export default function CreateEventPage() {
               onChange={setContributors}
               clubMembers={clubMembers}
             />
-            <VendorsSection
-              vendors={vendors}
-              onChange={setVendors}
-            />
           </div>
-        </div>
-      ) : (
+      </div>
+
+      {breakdownMounted && (
+        <div className={cn(pageStep === 'BREAKDOWN' ? 'flex flex-col flex-1 min-h-0' : 'hidden')}>
         <BudgetBreakdownView
           eventId={createdEvent?.id}
-          eventName={createdEvent?.title || basicInfo.title || 'New Event'}
+          eventName={createdEvent?.title || basicInfo.title || (isEdit ? 'Event' : 'New Event')}
           onBackToSetup={() => setPageStep('SETUP')}
-          onConfirm={() => navigate('/planning')}
+          onConfirm={goToSetupPlan}
           onRegisterSave={(saveFn) => {
             breakdownSaveRef.current = saveFn;
           }}
-          availableVendors={vendors.map((v) => v.name)}
+          versionId={versionId}
+          expectedParticipants={Number(basicInfo.participants) || undefined}
+          readOnly={isLocked}
           hideHeaderBreadcrumb
           occurrences={occurrences}
         />
+        </div>
       )}
     </div>
   );

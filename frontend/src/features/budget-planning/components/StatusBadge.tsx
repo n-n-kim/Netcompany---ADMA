@@ -30,6 +30,18 @@ const STATUS_CONFIG: Record<
     label: 'SUBMITTED',
     className: 'bg-[#FAF5FF] text-[#553C9A] border border-[#D6BCFA]',
   },
+  CHANGES_REQUESTED: {
+    label: 'CHANGES REQUESTED',
+    className: 'bg-[#FFFAF0] text-[#9C4221] border border-[#FBD38D]',
+  },
+  APPROVED: {
+    label: 'APPROVED',
+    className: 'bg-[#F0FFF4] text-[#276749] border border-[#9AE6B4]',
+  },
+  REJECTED: {
+    label: 'REJECTED',
+    className: 'bg-[#FFF5F5] text-[#9B2C2C] border border-[#FEB2B2]',
+  },
 };
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {

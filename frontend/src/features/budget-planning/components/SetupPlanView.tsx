@@ -4,7 +4,9 @@ import {
   ListFilter,
   Plus,
   CalendarDays,
+  MessageSquareText,
   ShoppingCart,
+  Truck,
   Check,
   X,
   Trash2,
@@ -13,7 +15,11 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SetupPlan, AnnualPurchaseItem } from '../types';
-import { EventRow } from './EventRow';
+import { EventRow, EVENT_GRID } from './EventRow';
+import { PaginationBar } from './PaginationBar';
+import type { Pagination, VendorDto } from '../api/api.types';
+import type { VendorInput } from '../api/vendors.api';
+import { VendorsTab } from './VendorsTab';
 import { StatusBadge } from './StatusBadge';
 import { VndAmount } from './VndAmount';
 
@@ -23,10 +29,16 @@ function EventsTab({
   plan,
   versionId,
   fiscalYearId,
+  pagination,
+  onPageChange,
+  canCreate,
 }: {
+  canCreate: boolean;
   plan: SetupPlan;
   versionId?: string;
   fiscalYearId?: string;
+  pagination?: Pagination;
+  onPageChange?: (page: number) => void;
 }) {
   const navigate = useNavigate();
   return (
@@ -43,13 +55,19 @@ function EventsTab({
           </button>
           <button
             id="create-event-btn"
+            disabled={!canCreate}
+            title={canCreate ? undefined : 'This plan has been submitted and can no longer be edited'}
             onClick={() => {
               const q = new URLSearchParams();
               if (versionId) q.set('versionId', versionId);
+              // The header's fiscal year selector reads the same param, so both stay on the plan's year.
               if (fiscalYearId) q.set('fiscalYearId', fiscalYearId);
               navigate(`/planning/events/create?${q.toString()}`);
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#103633] rounded-md hover:bg-[#164844] transition-colors cursor-pointer"
+            className={cn(
+              'flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white rounded-md transition-colors',
+              canCreate ? 'bg-[#103633] hover:bg-[#164844] cursor-pointer' : 'bg-[#A0AEC0] cursor-not-allowed',
+            )}
           >
             <Plus size={13} />
             CREATE EVENT
@@ -59,12 +77,13 @@ function EventsTab({
 
 
       {/* Table header */}
-      <div className="grid grid-cols-[32px_1fr_160px_140px_60px_60px] gap-0 px-4 py-2 bg-[#F7FAFA] border-b border-[#EDF2F7]">
+      <div className={`grid ${EVENT_GRID} gap-0 px-4 py-2 bg-[#F7FAFA] border-b border-[#EDF2F7]`}>
         <span />
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Event Name</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Frequency</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Dates</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-center">Items</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Start Date</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">End Date</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-right pr-2">Total Budget</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-right">Actions</span>
       </div>
 
@@ -74,6 +93,10 @@ function EventsTab({
           <EventRow key={event.id} event={event} />
         ))}
       </div>
+
+      {pagination && onPageChange && (
+        <PaginationBar pagination={pagination} noun="events" onPageChange={onPageChange} />
+      )}
     </div>
   );
 }
@@ -86,10 +109,14 @@ const AP_GRID = 'grid-cols-[40px_2.4fr_2fr_1.6fr_70px_120px_120px]';
 function AnnualPurchaseRow({
   item,
   index,
+  vendorName,
+  readOnly,
   onDelete,
 }: {
+  readOnly: boolean;
   item: AnnualPurchaseItem;
   index: number;
+  vendorName?: string;
   onDelete: (id: string) => void;
 }) {
   return (
@@ -112,15 +139,15 @@ function AnnualPurchaseRow({
 
       {/* DESCRIPTION */}
       <div className="text-[#4A5568] text-[12px] leading-relaxed pr-2">
-        {(item as any).description || '—'}
+        {item.description || '—'}
       </div>
 
       {/* VENDOR */}
       <div>
-        {(item as any).vendor ? (
+        {vendorName ? (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#EDF2F7] text-[11px] font-medium text-[#4A5568] max-w-full truncate shadow-2xs">
             <Store size={12} className="text-[#718096] flex-shrink-0" />
-            <span className="truncate">{(item as any).vendor}</span>
+            <span className="truncate">{vendorName}</span>
           </span>
         ) : (
           <span className="text-[#A0AEC0] text-[11px]">—</span>
@@ -140,21 +167,25 @@ function AnnualPurchaseRow({
       {/* TOTAL + edit + delete on hover */}
       <div className="text-right font-bold text-[13px] flex items-center justify-end gap-1">
         <span>{item.totalPrice.toLocaleString('vi-VN')}</span>
-        <button
-          type="button"
-          className="opacity-0 group-hover:opacity-100 p-1 text-[#718096] hover:text-[#103633] rounded transition-all"
-          title="Edit item"
-        >
-          <Pencil size={12} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onDelete(item.id)}
-          className="opacity-0 group-hover:opacity-100 p-1 text-[#A0AEC0] hover:text-red-500 rounded transition-all"
-          title="Delete item"
-        >
-          <Trash2 size={12} />
-        </button>
+        {!readOnly && (
+          <>
+            <button
+              type="button"
+              className="opacity-0 group-hover:opacity-100 p-1 text-[#718096] hover:text-[#103633] rounded transition-all"
+              title="Edit item"
+            >
+              <Pencil size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(item.id)}
+              className="opacity-0 group-hover:opacity-100 p-1 text-[#A0AEC0] hover:text-red-500 rounded transition-all"
+              title="Delete item"
+            >
+              <Trash2 size={12} />
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -162,22 +193,16 @@ function AnnualPurchaseRow({
 
 // ─── Annual Purchases Tab ─────────────────────────────────────────────────────
 
-const AVAILABLE_VENDORS = [
-  'District Sports Complex',
-  'SoundWave AV Pro',
-  'Ky Nguyen Studio',
-  'The Grand Palace Dining',
-  'Pioneer Pro Audio VN',
-  'HazeFX Global',
-  'VietPro Uniforms',
-];
-
 function AnnualPurchasesTab({
   purchases,
   setPurchases,
+  vendors,
+  readOnly,
   onSaveItem,
   onDeleteItem,
 }: {
+  readOnly: boolean;
+  vendors: VendorDto[];
   purchases: AnnualPurchaseItem[];
   setPurchases: React.Dispatch<React.SetStateAction<AnnualPurchaseItem[]>>;
   onSaveItem?: (item: any) => Promise<void>;
@@ -191,8 +216,7 @@ function AnnualPurchasesTab({
     name: '',
     category: 'Hardware',
     description: '',
-    vendor: AVAILABLE_VENDORS[0],
-    customVendor: '',
+    vendorId: '',
     quantity: 1,
     unitPrice: 1000000,
   });
@@ -201,14 +225,11 @@ function AnnualPurchasesTab({
     if (!newItem.name.trim()) return;
     const qty = Math.max(1, Number(newItem.quantity) || 1);
     const price = Math.max(0, Number(newItem.unitPrice) || 0);
-    const vendorToUse = newItem.customVendor.trim()
-      ? newItem.customVendor.trim()
-      : newItem.vendor === 'custom' ? 'Custom Vendor' : newItem.vendor;
-
     if (onSaveItem) {
       await onSaveItem({
         name: newItem.name.trim(),
         description: newItem.description.trim() || undefined,
+        vendorId: newItem.vendorId || undefined,
         quantity: qty,
         unitPrice: price,
       });
@@ -223,13 +244,13 @@ function AnnualPurchasesTab({
       totalPrice: qty * price,
       items: undefined,
       status: 'PLANNED',
-      ...(newItem.description.trim() ? { description: newItem.description.trim() } as any : {}),
-      ...(vendorToUse ? { vendor: vendorToUse } as any : {}),
+      description: newItem.description.trim() || undefined,
+      vendorId: newItem.vendorId || undefined,
     };
 
     setPurchases((prev) => [...prev, created]);
     setIsAddingItem(false);
-    setNewItem({ name: '', category: 'Hardware', description: '', vendor: AVAILABLE_VENDORS[0], customVendor: '', quantity: 1, unitPrice: 1000000 });
+    setNewItem({ name: '', category: 'Hardware', description: '', vendorId: '', quantity: 1, unitPrice: 1000000 });
   };
 
   const handleDeleteItem = async (id: string) => {
@@ -251,9 +272,6 @@ function AnnualPurchasesTab({
           <h2 className="text-[13px] font-bold tracking-widest uppercase text-text-primary">
             Annual Equipment
           </h2>
-          <span className="text-[11px] font-semibold tracking-wider uppercase text-[#0070BB]">
-            Unallocated to Specific Events
-          </span>
         </div>
 
         {/* Column headers — matching BudgetBreakdownView layout */}
@@ -274,6 +292,8 @@ function AnnualPurchasesTab({
               key={item.id}
               item={item}
               index={idx}
+              vendorName={vendors.find((v) => v.id === item.vendorId)?.name}
+              readOnly={readOnly}
               onDelete={handleDeleteItem}
             />
           ))}
@@ -285,15 +305,15 @@ function AnnualPurchasesTab({
         </div>
 
         {/* Inline Add Item Row — matching BudgetBreakdownView inline input row */}
-        {isAddingItem && (
-          <div className={`grid ${AP_GRID} gap-2 px-4 py-3 bg-[#F0F7F6] border-y-2 border-[#103633]/30 items-start text-[12px] animate-in fade-in duration-150`}>
+        {isAddingItem && !readOnly && (
+          <div className={`grid ${AP_GRID} gap-2 px-4 py-3 bg-[#F0F7F6] border-y-2 border-[#103633]/30 items-center text-[12px] animate-in fade-in duration-150`}>
             {/* # */}
-            <div className="font-mono text-[11px] text-[#103633] font-bold pt-2">
+            <div className="font-mono text-[11px] text-[#103633] font-bold">
               {String(purchases.length + 1).padStart(2, '0')}
             </div>
 
             {/* TITLE */}
-            <div className="pr-1 pt-0.5">
+            <div className="pr-1">
               <input
                 autoFocus
                 type="text"
@@ -305,7 +325,7 @@ function AnnualPurchasesTab({
             </div>
 
             {/* DESCRIPTION */}
-            <div className="pr-1 pt-0.5">
+            <div className="pr-1">
               <textarea
                 rows={2}
                 placeholder="Description / operational notes…"
@@ -315,31 +335,22 @@ function AnnualPurchasesTab({
               />
             </div>
 
-            {/* VENDOR */}
+            {/* VENDOR: picked from the plan's vendor list (Vendors tab) */}
             <div className="flex flex-col gap-1">
               <select
-                value={newItem.vendor}
-                onChange={(e) => setNewItem((p) => ({ ...p, vendor: e.target.value }))}
+                value={newItem.vendorId}
+                onChange={(e) => setNewItem((p) => ({ ...p, vendorId: e.target.value }))}
                 className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1.5 text-[11px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
               >
-                {AVAILABLE_VENDORS.map((v) => (
-                  <option key={v} value={v}>{v}</option>
+                <option value="">{vendors.length ? '— No vendor —' : 'No vendors in the plan yet'}</option>
+                {vendors.map((v) => (
+                  <option key={v.id} value={v.id}>{v.name}</option>
                 ))}
-                <option value="custom">+ Other Vendor…</option>
               </select>
-              {newItem.vendor === 'custom' && (
-                <input
-                  type="text"
-                  placeholder="New vendor name…"
-                  value={newItem.customVendor}
-                  onChange={(e) => setNewItem((p) => ({ ...p, customVendor: e.target.value }))}
-                  className="w-full bg-white rounded border border-[#CBD5E0] px-2 py-1 text-[11px] text-[#181c1e] focus:outline-none focus:border-[#103633]"
-                />
-              )}
             </div>
 
             {/* QTY */}
-            <div className="pt-1">
+            <div>
               <input
                 type="number"
                 min={1}
@@ -351,7 +362,7 @@ function AnnualPurchasesTab({
             </div>
 
             {/* UNIT PRICE */}
-            <div className="pt-1">
+            <div>
               <input
                 type="number"
                 min={0}
@@ -364,7 +375,7 @@ function AnnualPurchasesTab({
             </div>
 
             {/* TOTAL + Save/Cancel */}
-            <div className="flex flex-col items-end pt-1 gap-1.5">
+            <div className="flex flex-col items-end gap-1.5">
               <div className="font-extrabold text-[12px] text-[#103633] text-right">
                 {((Number(newItem.quantity) || 1) * (Number(newItem.unitPrice) || 0)).toLocaleString('vi-VN')}
               </div>
@@ -406,7 +417,7 @@ function AnnualPurchasesTab({
         </div>
 
         {/* Add line item button — matching BudgetBreakdownView style */}
-        {!isAddingItem && (
+        {!isAddingItem && !readOnly && (
           <div className="px-4 py-2.5 bg-white border-t border-[#F0F4F4]">
             <button
               type="button"
@@ -433,10 +444,12 @@ function PlanHeader({
   plan,
   onSubmitPlan,
   isSubmittingPlan,
+  onViewFeedback,
 }: {
   plan: SetupPlan;
   onSubmitPlan?: () => void;
   isSubmittingPlan?: boolean;
+  onViewFeedback?: () => void;
 }) {
   const deadline = new Date(plan.deadline);
   const formattedDeadline = deadline.toLocaleDateString('en-GB', {
@@ -445,7 +458,17 @@ function PlanHeader({
     year: 'numeric',
   });
 
-  const isSubmittedOrApproved = plan.status === 'SUBMITTED' || plan.status === 'APPROVED';
+  // Submit is only possible once the Chairman published the fiscal year, and only while the plan is a draft.
+  const isPublished = plan.fiscalYearStatus === 'PUBLISHED';
+  const isDraft = plan.status === 'DRAFT';
+  const canSubmit = isPublished && isDraft && !isSubmittingPlan;
+
+  const submitLabel = !isDraft ? 'Plan submitted' : 'Submit Plan';
+  const submitHint = !isPublished
+    ? 'The Chairman has not published this fiscal year yet'
+    : !isDraft
+      ? 'This version has already been submitted'
+      : undefined;
 
   return (
     <div className="flex items-center justify-between px-4 py-2.5 bg-white border-b border-[#EDF2F7]">
@@ -462,34 +485,56 @@ function PlanHeader({
           </span>
         </div>
       </div>
-      <button
-        id="submit-plan-btn"
-        onClick={onSubmitPlan}
-        disabled={isSubmittingPlan || isSubmittedOrApproved}
-        className={cn(
-          "flex items-center gap-2 px-4 py-2 text-[13px] font-bold text-white rounded-md transition-all duration-150 shadow-sm hover:shadow-md cursor-pointer",
-          (isSubmittingPlan || isSubmittedOrApproved) && "opacity-60 cursor-not-allowed hover:shadow-none"
-        )}
-        style={{
-          background: isSubmittedOrApproved ? '#718096' : 'linear-gradient(135deg, #103633 0%, #1a5250 100%)',
-        }}
-      >
-        {isSubmittingPlan ? (
-          <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-        ) : (
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <polygon points="5 3 19 12 5 21 5 3" />
-          </svg>
-        )}
-        {isSubmittedOrApproved ? 'Plan submitted' : `Submit Plan to ${plan.submittedTo || 'BOD'}`}
-      </button>
+
+      <div className="flex items-center gap-2">
+        <button
+          id="view-feedback-btn"
+          type="button"
+          onClick={onViewFeedback}
+          disabled={!plan.hasSubmittedVersion}
+          title={plan.hasSubmittedVersion ? undefined : 'Available once the plan has been submitted'}
+          className={cn(
+            'flex items-center gap-2 px-4 py-2 text-[13px] font-semibold rounded-md border transition-colors',
+            plan.hasSubmittedVersion
+              ? 'border-[#103633] text-[#103633] hover:bg-[#EEF5F4] cursor-pointer'
+              : 'border-[#E2E8F0] text-[#A0AEC0] cursor-not-allowed',
+          )}
+        >
+          <MessageSquareText size={14} />
+          View Feedback &amp; Adjustment
+        </button>
+
+        <button
+          id="submit-plan-btn"
+          type="button"
+          onClick={onSubmitPlan}
+          disabled={!canSubmit}
+          title={submitHint}
+          className={cn(
+            'flex items-center gap-2 px-4 py-2 text-[13px] font-bold text-white rounded-md transition-all duration-150 shadow-sm',
+            canSubmit ? 'hover:shadow-md cursor-pointer' : 'opacity-60 cursor-not-allowed',
+          )}
+          style={{
+            background: canSubmit ? 'linear-gradient(135deg, #103633 0%, #1a5250 100%)' : '#718096',
+          }}
+        >
+          {isSubmittingPlan ? (
+            <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+          )}
+          {submitLabel}
+        </button>
+      </div>
     </div>
   );
 }
 
 // ─── Tab definitions ──────────────────────────────────────────────────────────
 
-type TabKey = 'events' | 'annual-purchases';
+type TabKey = 'events' | 'annual-purchases' | 'vendors';
 
 interface Tab {
   key: TabKey;
@@ -508,6 +553,15 @@ export interface SetupPlanViewProps {
   isSubmittingPlan?: boolean;
   onSaveAnnualPurchase?: (item: any) => Promise<void>;
   onDeleteAnnualPurchase?: (id: string) => Promise<void>;
+  /** Pagination of the events list (server-side). */
+  eventsPagination?: Pagination;
+  onEventsPageChange?: (page: number) => void;
+  /** The plan's vendor list and how to change it (only a DRAFT plan can be edited). */
+  vendors?: VendorDto[];
+  canEditVendors?: boolean;
+  onCreateVendor?: (body: VendorInput) => Promise<boolean>;
+  onUpdateVendor?: (id: string, body: VendorInput) => Promise<boolean>;
+  onDeleteVendor?: (id: string) => Promise<void>;
 }
 
 export function SetupPlanView({
@@ -518,7 +572,17 @@ export function SetupPlanView({
   isSubmittingPlan,
   onSaveAnnualPurchase,
   onDeleteAnnualPurchase,
+  eventsPagination,
+  onEventsPageChange,
+  vendors = [],
+  canEditVendors = false,
+  onCreateVendor,
+  onUpdateVendor,
+  onDeleteVendor,
 }: SetupPlanViewProps) {
+  const navigate = useNavigate();
+  // Only a draft can be changed: once submitted, nothing can be added, edited or deleted.
+  const canEdit = plan.status === 'DRAFT';
   const [activeTab, setActiveTab] = useState<TabKey>('events');
   const [annualPurchases, setAnnualPurchases] = useState<AnnualPurchaseItem[]>(plan.annualPurchases);
 
@@ -531,7 +595,7 @@ export function SetupPlanView({
     {
       key: 'events',
       label: 'Events',
-      count: plan.events.length,
+      count: eventsPagination?.total ?? plan.events.length,
       icon: <CalendarDays size={14} />,
     },
     {
@@ -539,6 +603,12 @@ export function SetupPlanView({
       label: 'Annual Purchases',
       count: annualPurchases.length,
       icon: <ShoppingCart size={14} />,
+    },
+    {
+      key: 'vendors',
+      label: 'Vendors',
+      count: vendors.length,
+      icon: <Truck size={14} />,
     },
   ];
 
@@ -549,6 +619,7 @@ export function SetupPlanView({
         plan={plan}
         onSubmitPlan={onSubmitPlan}
         isSubmittingPlan={isSubmittingPlan}
+        onViewFeedback={() => navigate(`/planning/feedback${fiscalYearId ? `?fiscalYearId=${fiscalYearId}` : ''}`)}
       />
 
       {/* Tabs */}
@@ -588,14 +659,28 @@ export function SetupPlanView({
             plan={plan}
             versionId={versionId}
             fiscalYearId={fiscalYearId}
+            pagination={eventsPagination}
+            onPageChange={onEventsPageChange}
+            canCreate={canEdit}
           />
         )}
         {activeTab === 'annual-purchases' && (
           <AnnualPurchasesTab
+            readOnly={!canEdit}
+            vendors={vendors}
             purchases={annualPurchases}
             setPurchases={setAnnualPurchases}
             onSaveItem={onSaveAnnualPurchase}
             onDeleteItem={onDeleteAnnualPurchase}
+          />
+        )}
+        {activeTab === 'vendors' && (
+          <VendorsTab
+            vendors={vendors}
+            editable={canEditVendors && canEdit}
+            onCreate={onCreateVendor ?? (async () => false)}
+            onUpdate={onUpdateVendor ?? (async () => false)}
+            onDelete={onDeleteVendor ?? (async () => undefined)}
           />
         )}
       </div>

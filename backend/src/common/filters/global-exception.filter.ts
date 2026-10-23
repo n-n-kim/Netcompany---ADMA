@@ -17,7 +17,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Internal Server Error';
-    let messages: string[] | undefined = undefined;
+    let messages: ErrorResponse['messages'] = undefined;
     let errorStr = 'INTERNAL_SERVER_ERROR';
 
     if (exception instanceof HttpException) {

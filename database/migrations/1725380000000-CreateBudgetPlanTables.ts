@@ -55,7 +55,7 @@ export class CreateBudgetPlanTables1725380000000 implements MigrationInterface {
                                                          'APPROVED', 'REJECTED')),
           latest_submitted_version_id  uuid,
           approved_version_id          uuid,
-          created_by                   uuid        NOT NULL REFERENCES "user"(id) ON DELETE RESTRICT,
+          created_by                   uuid        REFERENCES "user"(id) ON DELETE RESTRICT,
           created_at                   timestamptz NOT NULL DEFAULT now(),
           updated_at                   timestamptz NOT NULL DEFAULT now(),
           deleted_at                   timestamptz,
@@ -83,8 +83,9 @@ export class CreateBudgetPlanTables1725380000000 implements MigrationInterface {
           updated_at         timestamptz NOT NULL DEFAULT now(),
           deleted_at         timestamptz,
           UNIQUE (budget_plan_id, version_no),
+          -- A draft already has its version_no (the app numbers it when it is created).
           CHECK (
-              (status = 'DRAFT' AND version_no IS NULL AND submitted_at IS NULL)
+              (status = 'DRAFT' AND version_no IS NOT NULL AND submitted_at IS NULL)
               OR (status <> 'DRAFT' AND version_no IS NOT NULL
                   AND submitted_by IS NOT NULL AND submitted_at IS NOT NULL)
           )

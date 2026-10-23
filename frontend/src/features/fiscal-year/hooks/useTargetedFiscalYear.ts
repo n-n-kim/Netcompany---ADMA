@@ -1,24 +1,23 @@
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router';
 
-export const TARGETED_FISCAL_YEAR_PARAM = 'targetFiscalYear';
+export const FISCAL_YEAR_ID_PARAM = 'fiscalYearId';
 
 /**
- * Targeted year stored in URL (?targetFiscalYear=2025) to preserve selection on reload.
- * null = not selected -> defaults to latest year.
+ * The fiscal year the user picked, kept in the URL (?fiscalYearId=<uuid>) so it survives a reload
+ * and can be shared. null = nothing picked yet -> each screen falls back to its own default.
  */
 export function useTargetedFiscalYear() {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const raw = Number(searchParams.get(TARGETED_FISCAL_YEAR_PARAM));
-  const targetedFiscalYear = Number.isInteger(raw) && raw > 0 ? raw : null;
+  const fiscalYearId = searchParams.get(FISCAL_YEAR_ID_PARAM) || null;
 
-  const setTargetedFiscalYear = useCallback(
-    (year: number) => {
+  const setFiscalYearId = useCallback(
+    (id: string) => {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          next.set(TARGETED_FISCAL_YEAR_PARAM, String(year));
+          next.set(FISCAL_YEAR_ID_PARAM, id);
           return next;
         },
         { replace: true },
@@ -27,5 +26,5 @@ export function useTargetedFiscalYear() {
     [setSearchParams],
   );
 
-  return { targetedFiscalYear, setTargetedFiscalYear };
+  return { fiscalYearId, setFiscalYearId };
 }

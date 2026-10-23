@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, Not } from 'typeorm';
+import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
 import { BudgetPlanVersion } from '../../budget-plan-version/entities/budget-plan-version.entity';
 import { BudgetPlanStatus } from '../../budget-plan/enums/budget-plan-status.enum';
@@ -48,7 +48,7 @@ export class BudgetPlanProvisioningService {
     // 1. Lấy các club ACTIVE trong phạm vi
     const clubWhere: any = { status: ClubStatus.ACTIVE };
     if (scope.clubIds?.length) {
-      clubWhere.id = scope.clubIds.length === 1 ? scope.clubIds[0] : scope.clubIds;
+      clubWhere.id = In(scope.clubIds);
     }
     const clubs = await manager.getRepository(Club).find({ where: clubWhere, select: { id: true } });
 
@@ -60,9 +60,7 @@ export class BudgetPlanProvisioningService {
     //    "chưa kết thúc" dựa vào endedDate vì FiscalYearStatus chỉ có DRAFT/PUBLISHED.
     const fyWhere: any = {};
     if (scope.fiscalYearIds?.length) {
-      fyWhere.id = scope.fiscalYearIds.length === 1
-        ? scope.fiscalYearIds[0]
-        : scope.fiscalYearIds;
+      fyWhere.id = In(scope.fiscalYearIds);
     }
     const allFiscalYears = await manager.getRepository(FiscalYear).find({
       where: fyWhere,

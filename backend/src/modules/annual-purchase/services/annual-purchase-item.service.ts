@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { AnnualPurchaseItemRepository } from '../repositories/annual-purchase-item.repository';
@@ -56,6 +57,17 @@ export class AnnualPurchaseItemService {
     return version;
   }
 
+  /** The vendor must be in the vendor list of the same plan version. */
+  private async assertVendorOfVersion(vendorId: string, versionId: string): Promise<void> {
+    const rows = await this.dataSource.query(
+      `SELECT 1 FROM vendor WHERE id = $1 AND budget_plan_version_id = $2`,
+      [vendorId, versionId],
+    );
+    if (rows.length === 0) {
+      throw new BadRequestException('vendorId must be a vendor of the same plan version');
+    }
+  }
+
   async getAnnualPurchasesByVersion(versionId: string, user: UserPayload): Promise<any> {
     const versionRows = await this.dataSource.query(
       `
@@ -95,6 +107,7 @@ export class AnnualPurchaseItemService {
         id: i.id,
         budgetPlanVersionId: i.budget_plan_version_id,
         lineageId: i.lineage_id,
+        vendorId: i.vendor_id,
         name: i.name,
         description: i.description,
         quantity: qty,
@@ -118,15 +131,17 @@ export class AnnualPurchaseItemService {
     user: UserPayload,
   ): Promise<any> {
     await this.assertDraftVersion(versionId, user);
+    if (dto.vendorId) await this.assertVendorOfVersion(dto.vendorId, versionId);
 
     const rows = await this.dataSource.query(
       `
-      INSERT INTO annual_purchase_item (budget_plan_version_id, lineage_id, name, description, quantity, unit_price, sort_order)
-      VALUES ($1, gen_random_uuid(), $2, $3, $4, $5, $6)
+      INSERT INTO annual_purchase_item (budget_plan_version_id, lineage_id, vendor_id, name, description, quantity, unit_price, sort_order)
+      VALUES ($1, gen_random_uuid(), $2, $3, $4, $5, $6, $7)
       RETURNING *
       `,
       [
         versionId,
+        dto.vendorId || null,
         dto.name,
         dto.description || null,
         dto.quantity,
@@ -143,6 +158,7 @@ export class AnnualPurchaseItemService {
       id: i.id,
       budgetPlanVersionId: i.budget_plan_version_id,
       lineageId: i.lineage_id,
+      vendorId: i.vendor_id,
       name: i.name,
       description: i.description,
       quantity: qty,
@@ -165,6 +181,7 @@ export class AnnualPurchaseItemService {
     );
     if (itemRows.length === 0) throw new NotFoundException('Annual purchase item not found');
     await this.assertDraftVersion(itemRows[0].budget_plan_version_id, user);
+    if (dto.vendorId) await this.assertVendorOfVersion(dto.vendorId, itemRows[0].budget_plan_version_id);
 
     const updateFields: string[] = [];
     const values: any[] = [];
@@ -174,8 +191,12 @@ export class AnnualPurchaseItemService {
       updateFields.push(`name = $${idx++}`);
       values.push(dto.name);
     }
+    if (dto.vendorId !== undefined) {
+      updateFields.push(`vendor_id = ${idx++}`);
+      values.push(dto.vendorId);
+    }
     if (dto.description !== undefined) {
-      updateFields.push(`description = $${idx++}`);
+      updateFields.push(`description = ${idx++}`);
       values.push(dto.description);
     }
     if (dto.quantity !== undefined) {
@@ -212,6 +233,7 @@ export class AnnualPurchaseItemService {
       id: i.id,
       budgetPlanVersionId: i.budget_plan_version_id,
       lineageId: i.lineage_id,
+      vendorId: i.vendor_id,
       name: i.name,
       description: i.description,
       quantity: qty,
