@@ -111,19 +111,21 @@ export interface ExpenseSummary {
   clubCount: number;
 }
 
-export type EventSpendingStatus = 'NOT_SPENT' | 'AVAILABLE' | 'FULLY_SPENT' | 'OVER_BUDGET';
+export type EventSpendingStatus = 'NOT_SPENT' | 'AVAILABLE' | 'FULLY_SPENT' | 'OVER_BUDGET' | 'UNPLANNED';
 
 export interface EventSpendingItem {
-  budgetPlanItemId: string;
+  id: string;
+  budgetPlanItemId: string | null;
   clubId: string;
   clubName: string;
   eventName: string;
   itemName: string;
   unit: string;
-  budgetAmount: string;
+  budgetAmount: string | null;
   spentAmount: string;
-  remainingAmount: string;
+  remainingAmount: string | null;
   status: EventSpendingStatus;
+  invoiceNumber: string | null;
 }
 
 export interface ClubExpenseSummary {

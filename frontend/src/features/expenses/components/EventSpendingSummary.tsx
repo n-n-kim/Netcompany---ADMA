@@ -9,6 +9,7 @@ const statusStyle: Record<EventSpendingStatus, { label: string; className: strin
   AVAILABLE: { label: 'Still available', className: 'bg-blue-50 text-blue-700' },
   FULLY_SPENT: { label: 'Fully spent', className: 'bg-emerald-50 text-emerald-700' },
   OVER_BUDGET: { label: 'Over budget', className: 'bg-red-50 text-red-700' },
+  UNPLANNED: { label: 'Unplanned', className: 'bg-amber-50 text-amber-800' },
 };
 
 export function EventSpendingSummary() {
@@ -17,13 +18,19 @@ export function EventSpendingSummary() {
   const query = useEventSpendingSummary(visible);
   const items = query.data ?? [];
   const showClub = role === 'CHAIRMAN';
-  const totals = items.reduce(
+  const plannedItems = items.filter((item) => item.budgetPlanItemId !== null);
+  const unplannedItems = items.filter((item) => item.budgetPlanItemId === null);
+  const totals = plannedItems.reduce(
     (summary, item) => ({
       budget: summary.budget + Number(item.budgetAmount),
       spent: summary.spent + Number(item.spentAmount),
       spentItems: summary.spentItems + (Number(item.spentAmount) > 0 ? 1 : 0),
     }),
     { budget: 0, spent: 0, spentItems: 0 },
+  );
+  const unplannedAmount = unplannedItems.reduce(
+    (total, item) => total + Number(item.spentAmount),
+    0,
   );
   const spentPercent = totals.budget > 0
     ? Math.min(100, Math.round((totals.spent / totals.budget) * 100))
@@ -38,7 +45,7 @@ export function EventSpendingSummary() {
           <div>
             <CardTitle className="text-base">Event Spending Summary</CardTitle>
             <p className="mt-1 text-xs text-text-muted">
-              Planned event items and their approved spending progress.
+              Planned event items, approved spending and unplanned expenses.
             </p>
           </div>
           {!query.isLoading && !query.isError && items.length > 0 && (
@@ -47,7 +54,7 @@ export function EventSpendingSummary() {
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">Items spent</p>
                 <p className="mt-0.5 font-semibold">
                   <span className="text-base">{totals.spentItems}</span>
-                  <span className="text-text-muted"> / {items.length} planned items</span>
+                  <span className="text-text-muted"> / {plannedItems.length} planned items</span>
                 </p>
               </div>
               <div className="min-w-52">
@@ -65,6 +72,16 @@ export function EventSpendingSummary() {
                   <div className="h-full rounded-full bg-pine-700" style={{ width: `${spentPercent}%` }} />
                 </div>
               </div>
+              {unplannedItems.length > 0 && (
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-700">Unplanned</p>
+                  <p className="mt-0.5 font-semibold text-amber-800">
+                    <span className="text-base">{unplannedItems.length}</span>
+                    <span> {unplannedItems.length === 1 ? 'item' : 'items'}</span>
+                    <span className="ml-2 font-mono text-xs">{formatVnd(unplannedAmount)} VND</span>
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -100,9 +117,12 @@ export function EventSpendingSummary() {
                 {items.map((item) => {
                   const status = statusStyle[item.status];
                   return (
-                    <tr key={item.budgetPlanItemId} className="border-b last:border-0">
+                    <tr key={item.id} className={`border-b last:border-0 ${item.status === 'UNPLANNED' ? 'bg-amber-50/40' : ''}`}>
                       {showClub && <td className="px-4 py-2 font-medium">{item.clubName}</td>}
-                      <td className="max-w-44 truncate px-4 py-2">{item.eventName}</td>
+                      <td className="max-w-44 px-4 py-2">
+                        <p className="truncate">{item.eventName}</p>
+                        {item.invoiceNumber && <p className="mt-0.5 text-[10px] text-text-muted">{item.invoiceNumber}</p>}
+                      </td>
                       <td className="px-4 py-2">
                         <span className="font-medium">{item.itemName}</span>
                         <span className="ml-1 text-text-muted">· {item.unit}</span>
@@ -127,6 +147,6 @@ export function EventSpendingSummary() {
   );
 }
 
-function Money({ value }: { value: string }) {
-  return <td className="px-4 py-2 text-right font-mono font-medium">{formatVnd(Number(value))}</td>;
+function Money({ value }: { value: string | null }) {
+  return <td className="px-4 py-2 text-right font-mono font-medium">{value === null ? '—' : formatVnd(Number(value))}</td>;
 }
