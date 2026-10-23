@@ -91,5 +91,66 @@ export async function seedExpenseReferenceData(dataSource: DataSource): Promise<
         [groupId],
       );
     }
+
+    const reviewerRows = (await manager.query(
+      `SELECT id FROM "user" WHERE email = 'finan@net.com' LIMIT 1`,
+    )) as Array<{ id: string }>;
+    const reviewerId = reviewerRows[0]?.id;
+    if (!reviewerId) throw new Error('Expense reference seed requires finan@net.com');
+
+    await manager.query(
+      `
+        INSERT INTO "expense_invoice" (
+          "id", "budget_plan_id", "club_id", "submitted_by", "reviewed_by",
+          "invoice_number", "invoice_date", "vendor_name", "description", "total",
+          "status", "note", "submitted_at", "approved_at", "version"
+        ) VALUES (
+          '20000000-0000-4000-8000-000000000001', $1, $2, $3, $4,
+          'DEMO-UNPLANNED-2026-001', '2026-10-20', 'Saigon Print Studio',
+          'Demo approved invoice containing an unplanned event item', 350000,
+          'APPROVED', 'Demo data for the unplanned expense workflow',
+          '2026-10-20 09:00:00+07', '2026-10-20 10:00:00+07', 1
+        )
+        ON CONFLICT ("id") DO UPDATE SET
+          "budget_plan_id" = EXCLUDED."budget_plan_id",
+          "club_id" = EXCLUDED."club_id",
+          "submitted_by" = EXCLUDED."submitted_by",
+          "reviewed_by" = EXCLUDED."reviewed_by",
+          "invoice_number" = EXCLUDED."invoice_number",
+          "invoice_date" = EXCLUDED."invoice_date",
+          "vendor_name" = EXCLUDED."vendor_name",
+          "description" = EXCLUDED."description",
+          "total" = EXCLUDED."total",
+          "status" = 'APPROVED',
+          "note" = EXCLUDED."note",
+          "submitted_at" = EXCLUDED."submitted_at",
+          "approved_at" = EXCLUDED."approved_at",
+          "updated_at" = NOW()
+      `,
+      [planId, reference.club_id, reference.user_id, reviewerId],
+    );
+
+    await manager.query(
+      `
+        INSERT INTO "expense_invoice_item" (
+          "id", "expense_invoice_id", "budget_plan_item_id", "description", "category",
+          "actual_quantity", "unit", "actual_unit_price", "actual_amount", "sort_order"
+        ) VALUES (
+          '20000000-0000-4000-8000-000000000002',
+          '20000000-0000-4000-8000-000000000001',
+          NULL, 'Tournament Banner Printing', 'Marketing', 1, 'service', 350000, 350000, 0
+        )
+        ON CONFLICT ("id") DO UPDATE SET
+          "budget_plan_item_id" = NULL,
+          "description" = EXCLUDED."description",
+          "category" = EXCLUDED."category",
+          "actual_quantity" = EXCLUDED."actual_quantity",
+          "unit" = EXCLUDED."unit",
+          "actual_unit_price" = EXCLUDED."actual_unit_price",
+          "actual_amount" = EXCLUDED."actual_amount",
+          "sort_order" = EXCLUDED."sort_order",
+          "updated_at" = NOW()
+      `,
+    );
   });
 }
