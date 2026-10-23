@@ -7,3 +7,4 @@ export const loginSchema = z.object({
 });
 
 export class LoginDto extends createZodDto(loginSchema) {}
+

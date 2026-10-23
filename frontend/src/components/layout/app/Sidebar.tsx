@@ -38,6 +38,7 @@ const NAV: NavSection[] = [
     section: 'Budget Planning',
     items: [
       { label: 'Planning Overview', to: '/planning', icon: <BarChart3 size={16} /> },
+      { label: 'Setup Plan', to: '/planning/budget', icon: <ClipboardCheck size={16} /> },
       { label: 'Fiscal Year Config', to: '/planning/fiscal-year-config', icon: <Settings2 size={16} /> },
     ],
   },
@@ -113,7 +114,7 @@ function NavSectionGroup({ group, onClose }: { group: NavSection; onClose?: () =
   const location = useLocation();
   const hasMultiple = group.items.length > 1;
 
-  // Nếu có nhiều item, mặc định mở nếu có item đang active
+  // If multiple items, default open if any active item
   const hasActiveChild = group.items.some((item) =>
     item.to === '/'
       ? location.pathname === '/'
@@ -140,7 +141,7 @@ function NavSectionGroup({ group, onClose }: { group: NavSection; onClose?: () =
             {group.section}
           </p>
 
-          {/* Chỉ hiện chevron khi có nhiều hơn 1 item */}
+          {/* Only show chevron when more than 1 item */}
           {hasMultiple && (
             <ChevronDown
               size={13}
@@ -154,7 +155,7 @@ function NavSectionGroup({ group, onClose }: { group: NavSection; onClose?: () =
         </div>
       )}
 
-      {/* Nav items — luôn hiện nếu 1 item, toggle nếu nhiều item */}
+      {/* Nav items — always visible if 1 item, toggleable if multiple items */}
       <div
         className={cn(
           'overflow-hidden transition-all duration-200',
@@ -184,7 +185,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <aside
       className={cn(
-        // Desktop: luôn hiển thị dạng static
+        // Desktop: always display as static sidebar
         'hidden md:flex w-[260px] min-w-[260px] flex-col h-screen sticky top-0 overflow-y-auto overflow-x-hidden z-30 bg-white border-r border-border-default',
       )}
     >

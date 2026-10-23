@@ -6,3 +6,4 @@ export class ClubItemResponseDto extends ItemResponse {
 
   status: ClubStatus;
 }
+

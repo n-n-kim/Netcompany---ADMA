@@ -17,7 +17,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Internal Server Error';
-    let messages: string[] | undefined = undefined;
+    let messages: ErrorResponse['messages'] = undefined;
     let errorStr = 'INTERNAL_SERVER_ERROR';
 
     if (exception instanceof HttpException) {
@@ -45,12 +45,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         }
       }
 
-      // Convert tên Error class (VD: BadRequestException) thành BAD_REQUEST_EXCEPTION
       errorStr = exception.name
         .replace(/([a-z])([A-Z])/g, '$1_$2')
         .toUpperCase();
     } else {
-      // Bắt các lỗi văng ra không thuộc HttpException (code lỡ throw Error)
       console.error('Unhandled Exception:', exception);
     }
 
@@ -63,7 +61,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       method: request.method,
     };
 
-    // Chỉ thêm property messages nếu nó là lỗi validation
     if (messages && messages.length > 0) {
       errorResponse.messages = messages;
     }
@@ -71,3 +68,4 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     response.status(statusCode).json(errorResponse);
   }
 }
+

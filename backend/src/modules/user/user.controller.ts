@@ -6,7 +6,7 @@ import { Public } from 'src/common/decorators/public.decorator';
 
 @Controller('users')
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(private readonly userService: UserService) { }
 
   @Get('/')
   @Public()
@@ -15,10 +15,10 @@ export class UserController {
     return {
       message: 'Get user list successfully',
       data: {
-        userList: data.userList,
+        userList: data.data,
       },
       metadata: {
-        lazyLoadPagination: data.lazyPagination,
+        pagination: data.pagination,
       },
     };
   }
@@ -35,3 +35,4 @@ export class UserController {
     };
   }
 }
+

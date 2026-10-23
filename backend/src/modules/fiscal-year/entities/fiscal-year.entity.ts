@@ -12,13 +12,13 @@ export class FiscalYear extends BaseEntity {
   })
   year: number
 
-  @Column({ type: "timestamptz", name: "submission_open_date" })
+  @Column({ type: "timestamptz", name: "submission_open_date", nullable: true })
   submissionOpenDate: Date;
 
-  @Column({ type: "timestamptz", name: "submission_deadline_date" })
+  @Column({ type: "timestamptz", name: "submission_deadline_date", nullable: true })
   submissionDeadlineDate: Date;
 
-  @Column({ type: 'varchar', name: "status" })
+  @Column({ type: 'varchar', name: "status", nullable: true })
   status: FiscalYearStatus;
 
   @Column({ 
@@ -27,7 +27,8 @@ export class FiscalYear extends BaseEntity {
     transformer: {
       to: (value: number) => value,
       from: (value: string) => Number(value)
-    }
+    },
+    default: 0
   })
   targetBudgetPool: number
 
@@ -42,3 +43,4 @@ export class FiscalYear extends BaseEntity {
   })
   endedDate: Date
 }
+

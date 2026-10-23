@@ -30,3 +30,4 @@ export class UserRepository extends BaseRepository<User> {
     return userList;
   }
 }
+

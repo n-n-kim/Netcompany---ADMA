@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Bell, ChevronDown, LogOut, User, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useLogout } from '@/features/auth';
 import { FiscalYearSelect } from '@/features/fiscal-year/components/FiscalYearSelect';
 
 /* ── Helpers ─────────────────────────────────────────── */
@@ -59,7 +60,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
   return (
     <header className="h-14 min-h-14 bg-white border-b border-border-default flex items-center px-4 gap-3 sticky top-0 z-20 shrink-0">
 
-      {/* ── Hamburger — chỉ hiện trên mobile ── */}
+      {/* ── Hamburger — mobile only ── */}
       <button
         onClick={onMenuToggle}
         className={cn(
@@ -110,7 +111,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
             {getInitials(displayName)}
           </div>
 
-          {/* Name + Role — ẩn trên mobile */}
+          {/* Name + Role — hidden on mobile */}
           <div className="hidden sm:block text-left">
             <p className="text-[12px] font-semibold text-text-primary leading-4">
               {displayName}

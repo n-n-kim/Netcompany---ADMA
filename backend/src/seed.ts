@@ -1,10 +1,15 @@
 /**
- * Seed script — chạy: npm run seed
+ * Seed script — chạy: npm run seed (sau khi đã chạy migration: npm run db:migrate ở thư mục gốc)
  *
- * - Tự tạo bảng nếu chưa có (idempotent)
  * - 1 Club: Badminton
- * - 4 Users: chairman@net.com, club@net.com, contri@net.com, finan@net.com
- * - 5 Fiscal Years: 2023 → 2027
+ * - 5 Users (mật khẩu 123456):
+ *     chairman@net.com (CHAIRMAN, không thuộc club)
+ *     club@net.com     (CLUB_OWNER, Badminton)
+ *     con1@net.com, con2@net.com, con3@net.com (CONTRIBUTOR, Badminton)
+ * - 2 Fiscal Years: 2026 (PUBLISHED, đang chạy), 2027 (DRAFT)
+ * - 1 Budget Plan + 1 Budget Plan Version (DRAFT) của Badminton cho fiscal year 2026
+ *
+ * Idempotent: chạy lại không tạo trùng. Schema do migration quản lý, script này chỉ ghi dữ liệu.
  */
 
 import 'dotenv/config';
@@ -12,6 +17,22 @@ import { Client } from 'pg';
 import { hash } from 'bcryptjs';
 
 const DATABASE_URL = process.env.DATABASE_URL!;
+const PASSWORD = '123456';
+
+const USERS = [
+  { email: 'chairman@net.com', name: 'Chairman', roleName: 'CHAIRMAN', inClub: false },
+  { email: 'club@net.com', name: 'Club Owner', roleName: 'CLUB_OWNER', inClub: true },
+  { email: 'con1@net.com', name: 'Contributor 1', roleName: 'CONTRIBUTOR', inClub: true },
+  { email: 'con2@net.com', name: 'Contributor 2', roleName: 'CONTRIBUTOR', inClub: true },
+  { email: 'con3@net.com', name: 'Contributor 3', roleName: 'CONTRIBUTOR', inClub: true },
+];
+
+// Fiscal year = calendar year (Asia/Ho_Chi_Minh). 2026 is the running year, so its submission window is
+// kept open (until Dec 15 2026) to let a club owner try the whole flow; 2027 can still be published.
+const FISCAL_YEARS = [
+  { year: 2026, status: 'PUBLISHED', openAt: [2025, 10, 1], deadlineAt: [2026, 12, 15] },
+  { year: 2027, status: 'DRAFT', openAt: [2026, 11, 1], deadlineAt: [2026, 12, 15] },
+];
 
 async function seed() {
   const client = new Client({
@@ -24,131 +45,88 @@ async function seed() {
   try {
     await client.query('BEGIN');
 
-    // ─── CREATE TABLES ───────────────────────────────────────────────────────────
+    // ─── 1. CLUB ──────────────────────────────────────────────────────────────
+    const existingClub = await client.query(`SELECT id FROM club WHERE name = 'Badminton' LIMIT 1`);
+    const clubId: string =
+      existingClub.rows[0]?.id ??
+      (
+        await client.query(
+          `INSERT INTO club (name, status) VALUES ('Badminton', 'ACTIVE') RETURNING id`,
+        )
+      ).rows[0].id;
+    console.log(`🏸 Club: Badminton (${clubId})`);
 
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS club (
-        id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        name        VARCHAR(255) NOT NULL,
-        status      VARCHAR(255) NOT NULL DEFAULT 'ACTIVE',
-        created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
-        updated_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
-        deleted_at  TIMESTAMPTZ
-      )
-    `);
-
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS "user" (
-        id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        name        VARCHAR(255) NOT NULL,
-        email       VARCHAR(255) NOT NULL UNIQUE,
-        password    VARCHAR(255) NOT NULL,
-        role        VARCHAR(255) NOT NULL,
-        role_name   VARCHAR(255),
-        club_id     UUID REFERENCES club(id) ON DELETE SET NULL,
-        created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
-        updated_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
-        deleted_at  TIMESTAMPTZ
-      )
-    `);
-
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS fiscal_year (
-        id                       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        title                    VARCHAR(255) NOT NULL,
-        year                     INTEGER NOT NULL,
-        status                   VARCHAR(255) NOT NULL DEFAULT 'DRAFT',
-        submission_open_date     TIMESTAMPTZ,
-        submission_deadline_date TIMESTAMPTZ,
-        target_budget_pool       INTEGER,
-        started_date             TIMESTAMPTZ,
-        ended_date               TIMESTAMPTZ,
-        created_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
-        updated_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
-        deleted_at               TIMESTAMPTZ
-      )
-    `);
-
-    console.log('📋 Tables ensured.');
-
-    // ─── 1. CLUB ────────────────────────────────────────────────────────────────
-    const clubResult = await client.query(`
-      INSERT INTO club (name, status)
-      VALUES ('Badminton', 'ACTIVE')
-      ON CONFLICT DO NOTHING
-      RETURNING id, name
-    `);
-
-    let clubId: string | null = null;
-    if (clubResult.rows[0]) {
-      clubId = clubResult.rows[0].id;
-      console.log(`🏸 Club created: ${clubResult.rows[0].name} (${clubId})`);
-    } else {
-      const existing = await client.query(`SELECT id FROM club WHERE name = 'Badminton' LIMIT 1`);
-      clubId = existing.rows[0]?.id ?? null;
-      console.log(`ℹ️  Club "Badminton" already exists (${clubId}), skipping.`);
-    }
-
-    // ─── 2. USERS ───────────────────────────────────────────────────────────────
-    const hashedPassword = await hash('123456', 10);
-    console.log('🔐 Password hashed.');
-
-    const users = [
-      { email: 'chairman@net.com', name: 'Chairman', role: 'ADMIN', roleName: 'CHAIRMAN' },
-      { email: 'club@net.com', name: 'Club Owner', role: 'MEMBER', roleName: 'CLUB_OWNER' },
-      { email: 'contri@net.com', name: 'Contributor', role: 'MEMBER', roleName: 'CONTRIBUTOR' },
-      { email: 'finan@net.com', name: 'Financial', role: 'MEMBER', roleName: 'CONTRIBUTOR' },
-    ];
-
-    for (const u of users) {
+    // ─── 2. USERS ─────────────────────────────────────────────────────────────
+    const hashedPassword = await hash(PASSWORD, 10);
+    const userIds: Record<string, string> = {};
+    for (const u of USERS) {
       const res = await client.query(
-        `INSERT INTO "user" (name, email, password, role, role_name, club_id)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO "user" (name, email, password, role_name, club_id)
+         VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (email) DO UPDATE
-           SET password   = EXCLUDED.password,
-               role_name  = EXCLUDED.role_name,
-               club_id    = EXCLUDED.club_id,
+           SET name = EXCLUDED.name,
+               password = EXCLUDED.password,
+               role_name = EXCLUDED.role_name,
+               club_id = EXCLUDED.club_id,
                updated_at = now()
-         RETURNING email`,
-        [u.name, u.email, hashedPassword, u.role, u.roleName, clubId],
+         RETURNING id`,
+        [u.name, u.email, hashedPassword, u.roleName, u.inClub ? clubId : null],
       );
-      console.log(`👤 User upserted: ${res.rows[0].email}`);
+      userIds[u.email] = res.rows[0].id;
+      console.log(`👤 ${u.email} (${u.roleName})`);
     }
 
-    // ─── 3. FISCAL YEARS (2023 → 2027) ─────────────────────────────────────────
-    const fiscalYears = [
-      { year: 2023, title: 'Fiscal Year 2023', status: 'PUBLISHED' },
-      { year: 2024, title: 'Fiscal Year 2024', status: 'PUBLISHED' },
-      { year: 2025, title: 'Fiscal Year 2025', status: 'PUBLISHED' },
-      { year: 2026, title: 'Fiscal Year 2026', status: 'DRAFT' },
-      { year: 2027, title: 'Fiscal Year 2027', status: 'DRAFT' },
-    ];
-
-    for (const fy of fiscalYears) {
+    // ─── 3. FISCAL YEARS ──────────────────────────────────────────────────────
+    const fiscalYearIds: Record<number, string> = {};
+    for (const fy of FISCAL_YEARS) {
       const res = await client.query(
         `INSERT INTO fiscal_year (
-           title, year, status,
-           submission_open_date, submission_deadline_date,
+           year, status, submission_open_date, submission_deadline_date,
            target_budget_pool, started_date, ended_date
          )
          VALUES (
-           $1, $2, $3,
-           make_date($2, 1, 1)::timestamptz,
-           make_date($2, 6, 30)::timestamptz,
+           $1, $2,
+           make_timestamptz($3, $4, $5, 0, 0, 0, 'Asia/Ho_Chi_Minh'),
+           make_timestamptz($6, $7, $8, 23, 59, 59, 'Asia/Ho_Chi_Minh'),
            100000000,
-           make_date($2, 1, 1)::timestamptz,
-           make_date($2, 12, 31)::timestamptz
+           make_timestamptz($1, 1, 1, 0, 0, 0, 'Asia/Ho_Chi_Minh'),
+           make_timestamptz($1, 12, 31, 23, 59, 59, 'Asia/Ho_Chi_Minh')
          )
-         ON CONFLICT DO NOTHING
-         RETURNING year, title`,
-        [fy.title, fy.year, fy.status],
+         ON CONFLICT (year) DO UPDATE SET
+           status = EXCLUDED.status,
+           submission_open_date = EXCLUDED.submission_open_date,
+           submission_deadline_date = EXCLUDED.submission_deadline_date,
+           updated_at = now()
+         RETURNING id`,
+        [fy.year, fy.status, ...fy.openAt, ...fy.deadlineAt],
       );
-      if (res.rows[0]) {
-        console.log(`📅 Fiscal year created: ${res.rows[0].title}`);
-      } else {
-        console.log(`ℹ️  Fiscal year ${fy.year} already exists, skipping.`);
-      }
+      fiscalYearIds[fy.year] = res.rows[0].id;
+      console.log(`📅 Fiscal year ${fy.year} (${fy.status})`);
     }
+
+    // ─── 4. BUDGET PLAN + DRAFT VERSION (Badminton, FY2026) ───────────────────
+    const owner = userIds['club@net.com'];
+    const plan = await client.query(
+      `INSERT INTO budget_plan (club_id, fiscal_year_id, owner_id, status, created_by)
+       VALUES ($1, $2, $3, 'DRAFT', $3)
+       ON CONFLICT (club_id, fiscal_year_id) DO UPDATE SET updated_at = now()
+       RETURNING id`,
+      [clubId, fiscalYearIds[2026], owner],
+    );
+    const planId: string = plan.rows[0].id;
+
+    const hasVersion = await client.query(
+      `SELECT 1 FROM budget_plan_version WHERE budget_plan_id = $1 LIMIT 1`,
+      [planId],
+    );
+    if (!hasVersion.rowCount) {
+      await client.query(
+        `INSERT INTO budget_plan_version (budget_plan_id, version_no, status)
+         VALUES ($1, 1, 'DRAFT')`,
+        [planId],
+      );
+    }
+    console.log(`📋 Budget plan ${planId} with its DRAFT version (Badminton, FY2026)`);
 
     await client.query('COMMIT');
     console.log('\n🎉 Seed completed successfully!');

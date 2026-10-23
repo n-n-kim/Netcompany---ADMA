@@ -20,3 +20,4 @@ import { User } from './entities/user.entity';
   exports: [UserRepository, UserService],
 })
 export class UserModule {}
+

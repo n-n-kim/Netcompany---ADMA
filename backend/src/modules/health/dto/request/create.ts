@@ -6,3 +6,4 @@ export const CreateSchema = z.object({
 });
 
 export class CreateDto extends createZodDto(CreateSchema) {}
+

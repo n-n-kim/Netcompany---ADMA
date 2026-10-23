@@ -17,8 +17,8 @@ export function useLogin() {
     const mutation = useMutation({
         mutationFn: (body: LoginBody) => loginApi(body),
         onSuccess: ({ data }) => {
-            // accessToken đã được backend set vào httpOnly cookie tự động
-            // Chỉ cần lưu thông tin user vào store
+            // accessToken is automatically set by backend into httpOnly cookie
+            // Only need to store user info in store
             setAuth(data.user);
             navigate(from, { replace: true });
         },
@@ -45,5 +45,5 @@ function extractErrorMessage(error: unknown): string {
         return (error as any).response.data.message;
     }
     if (error instanceof Error) return error.message;
-    return 'Đăng nhập thất bại. Vui lòng thử lại.';
+    return 'Sign in failed. Please try again.';
 }

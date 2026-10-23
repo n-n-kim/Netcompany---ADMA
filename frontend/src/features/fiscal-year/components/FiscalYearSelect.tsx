@@ -6,20 +6,19 @@ import { useTargetedFiscalYear } from '@/features/fiscal-year/hooks/useTargetedF
 
 const label = (y: { year: number; status: string }) => `Fiscal Year ${y.year} - ${y.status}`;
 
-/** Select năm tài chính, lazy load khi cuộn tới cuối danh sách. */
+/** Select fiscal year, lazy loads on scroll to bottom of list. */
 export function FiscalYearSelect() {
   const [open, setOpen] = useState(false);
   const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useInfiniteFiscalYearList();
-  const { targetedFiscalYear: targeted, setTargetedFiscalYear: setTargeted } =
-    useTargetedFiscalYear();
+  const { fiscalYearId: targeted, setFiscalYearId: setTargeted } = useTargetedFiscalYear();
 
   const list = data?.fiscalYearList ?? [];
-  const current = list.find((y) => y.year === targeted) ?? list[0];
+  const current = list.find((y) => y.id === targeted) ?? list[0];
 
-  // Năm trên URL nằm ở trang sau → tải tiếp cho tới khi thấy
+  // The year in the URL is on a later page -> keep loading until found
   useEffect(() => {
-    if (targeted && !list.some((y) => y.year === targeted) && hasNextPage && !isFetchingNextPage) {
+    if (targeted && !list.some((y) => y.id === targeted) && hasNextPage && !isFetchingNextPage) {
       fetchNextPage();
     }
   }, [targeted, list, hasNextPage, isFetchingNextPage, fetchNextPage]);
@@ -63,14 +62,14 @@ export function FiscalYearSelect() {
             )}
           >
             {list.map((y) => {
-              const active = y.year === current?.year;
+              const active = y.id === current?.id;
               return (
                 <button
                   key={y.id}
                   role="option"
                   aria-selected={active}
                   onClick={() => {
-                    setTargeted(y.year);
+                    setTargeted(y.id);
                     setOpen(false);
                   }}
                   className={cn(

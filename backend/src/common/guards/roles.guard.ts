@@ -1,14 +1,14 @@
 import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { ROLES } from "../decorators/roles.decorator";
-import { UserRole } from "../enums/user-role";
+import { RoleName } from "../enums/role-name.enum";
 
 @Injectable()
 export class RoleGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
   
   canActivate(context: ExecutionContext): boolean {
-    const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(ROLES, [
+    const requiredRoles = this.reflector.getAllAndOverride<RoleName[]>(ROLES, [
       context.getHandler(),
       context.getClass()
     ]);
@@ -27,3 +27,4 @@ export class RoleGuard implements CanActivate {
     return requiredRoles.includes(user.role);
   }
 }
+

@@ -131,3 +131,4 @@ export abstract class BaseRepository<
     return await this.save(entities as DeepPartial<T>[]);
   }
 }
+

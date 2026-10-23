@@ -1,4 +1,4 @@
-/* ── Auth Header — chỉ hiển thị logo Netcompany căn giữa ── */
+/* ── Auth Header — centered Netcompany logo only ── */
 export function AuthHeader() {
   return (
     <header className="h-14 min-h-14 bg-white border-b border-border-default flex items-center justify-center shrink-0">

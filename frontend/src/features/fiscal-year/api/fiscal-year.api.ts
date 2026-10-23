@@ -41,12 +41,13 @@ export async function publishFiscalYearApi(id: string): Promise<FiscalYearDetail
   return data;
 }
 
-// ─── PATCH /fiscal-years/:id/statuses/draft ──────────────────────────────────
+// ─── PATCH /fiscal-years/:id (save as draft) ─────────────────────────────────
+// The backend has no /statuses/draft route: saving a draft is a plain update.
 
 export async function saveDraftFiscalYearApi(
   id: string,
   body: FiscalYearUpdateBody,
 ): Promise<FiscalYearDetailResponse> {
-  const { data } = await http.patch<FiscalYearDetailResponse>(`${BASE}/${id}/statuses/draft`, body);
+  const { data } = await http.patch<FiscalYearDetailResponse>(`${BASE}/${id}`, body);
   return data;
 }

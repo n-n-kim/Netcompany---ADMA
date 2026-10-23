@@ -19,7 +19,7 @@ const COOKIE_OPTIONS = {
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) { }
 
   // ─── POST /auth/login ────────────────────────────────────────────────────────
 
@@ -54,7 +54,7 @@ export class AuthController {
 
   @Get('/profile')
   async getProfile(@Req() req: Request): Promise<CoreResponse> {
-    const userId = (req as any).user?.sub;
+    const userId = (req as any).user?.userId;
     const profile = await this.authService.getProfile(userId);
     return {
       message: 'Get profile successfully',
@@ -62,3 +62,4 @@ export class AuthController {
     };
   }
 }
+

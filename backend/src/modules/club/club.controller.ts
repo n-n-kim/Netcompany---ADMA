@@ -6,7 +6,7 @@ import { Public } from 'src/common/decorators/public.decorator';
 
 @Controller('clubs')
 export class ClubController {
-  constructor(private readonly clubService: ClubService) {}
+  constructor(private readonly clubService: ClubService) { }
 
   @Get('/')
   @Public()
@@ -15,10 +15,10 @@ export class ClubController {
     return {
       message: 'Get club list successfully',
       data: {
-        clubList: data.clubList,
+        clubList: data.data,
       },
       metadata: {
-        lazyLoadPagination: data.lazyPagination,
+        pagination: data.pagination,
       },
     };
   }
@@ -35,3 +35,5 @@ export class ClubController {
     };
   }
 }
+
+

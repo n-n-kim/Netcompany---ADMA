@@ -7,13 +7,7 @@ import { UserRepository } from '../user/repositories/user.repository';
 import { UserItemResponseDto } from '../user/dtos/responses/user-item-response.dto';
 import { User } from '../user/entities/user.entity';
 import { LoginDto } from './dtos/requests/login.dto';
-
-export interface JwtPayload {
-  sub: string;    // user id
-  email: string;
-  role: string;
-  roleName: string;
-}
+import { UserPayload } from 'src/common/types/user-payload';
 
 @Injectable()
 export class AuthService {
@@ -21,7 +15,7 @@ export class AuthService {
     private readonly userRepository: UserRepository,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService<EnvConfig, true>,
-  ) {}
+  ) { }
 
   // ─── Private helpers ────────────────────────────────────────────────────────
 
@@ -32,7 +26,6 @@ export class AuthService {
     dto.updatedAt = user.updatedAt;
     dto.name = user.name;
     dto.email = user.email;
-    dto.role = user.role;
     dto.roleName = user.roleName;
     dto.clubId = user.clubId;
     return dto;
@@ -44,19 +37,19 @@ export class AuthService {
     const user = await this.userRepository.findOne({ where: { email: dto.email } as any });
 
     if (!user) {
-      throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
+      throw new UnauthorizedException('Email or password is not correct');
     }
 
     const isPasswordValid = await compare(dto.password, user.password);
     if (!isPasswordValid) {
-      throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
+      throw new UnauthorizedException('Email or password is not correct');
     }
 
-    const payload: JwtPayload = {
-      sub: user.id,
+    const payload: UserPayload = {
+      userId: user.id,
       email: user.email,
-      role: user.role,
       roleName: user.roleName,
+      clubId: user.clubId,
     };
 
     const accessToken = await this.jwtService.signAsync(payload);
@@ -77,3 +70,4 @@ export class AuthService {
     return this.mapToProfile(user);
   }
 }
+

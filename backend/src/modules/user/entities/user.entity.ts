@@ -1,6 +1,5 @@
 import { BaseEntity } from 'src/common/entities/base.entity';
 import { Column, Entity, ManyToOne, JoinColumn } from 'typeorm';
-import { UserRole } from '../enums/user-role.enum';
 import { RoleName } from 'src/common/enums/role-name.enum';
 import { Club } from '../../club/entities/club.entity';
 
@@ -14,9 +13,6 @@ export class User extends BaseEntity {
 
   @Column({ type: 'varchar' })
   password: string;
-
-  @Column({ type: 'varchar', name: 'role' })
-  role: UserRole;
 
   @Column({ type: 'varchar', name: 'role_name', nullable: true })
   roleName: RoleName;

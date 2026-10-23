@@ -21,7 +21,10 @@ export class FiscalYearRepository extends BaseRepository<FiscalYear> {
       where.year = LessThan(year);
     }
 
-
+    if(search){
+      const searchInt = Number(search);
+      where.year = searchInt ?? undefined;
+    }
 
     const fiscalYearList = await this.find({
       where,

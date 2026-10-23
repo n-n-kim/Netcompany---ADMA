@@ -1,3 +1,3 @@
 export default function HomePage() {
-  return <h1 className="text-2xl font-bold">Trang chủ</h1>;
+  return <h1 className="text-2xl font-bold">Home Page</h1>;
 }

@@ -5,7 +5,7 @@ import { ProtectedRoute } from '@/features/auth';
 import { AppLayout } from '@/components/layout/app/AppLayout';
 import { AuthLayout } from '@/components/layout/auth/AuthLayout';
 
-// Lazy load: mỗi page là một chunk riêng
+// Lazy load: each page is a separate chunk
 const page = (loader: () => Promise<{ default: ComponentType }>) => async () => ({
   Component: (await loader()).default,
 });
@@ -23,9 +23,9 @@ export const router = createBrowserRouter([
         ],
       },
 
-      // Protected pages — phải đăng nhập mới vào được
+      // Protected pages — authentication required
       {
-        // element: <ProtectedRoute />,
+        element: <ProtectedRoute />,
         children: [
           {
             element: <AppLayout />,
@@ -34,6 +34,22 @@ export const router = createBrowserRouter([
               {
                 path: '/planning/fiscal-year-config',
                 lazy: page(() => import('@/pages/planning/FiscalYearConfigPage')),
+              },
+              {
+                path: '/planning/budget',
+                lazy: page(() => import('@/pages/planning/BudgetPlanningPage')),
+              },
+              {
+                path: '/planning/feedback',
+                lazy: page(() => import('@/pages/planning/FeedbackAdjustmentPage')),
+              },
+              {
+                path: '/planning/events/create',
+                lazy: page(() => import('@/pages/planning/CreateEventPage')),
+              },
+              {
+                path: '/planning/events/:eventId/edit',
+                lazy: page(() => import('@/pages/planning/CreateEventPage')),
               },
             ],
           },
