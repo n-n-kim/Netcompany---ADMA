@@ -226,15 +226,16 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
       ? [
           { label: 'Expense Overview', to: '/expenses', icon: <Receipt size={16} /> },
           { label: 'Club Spending', to: '/expenses/invoices', icon: <CircleDollarSign size={16} /> },
-          { label: 'Expense Reports', to: '/expenses/reports', icon: <BarChart3 size={16} /> },
+          { label: 'Expense Reports', to: '/reports', icon: <BarChart3 size={16} /> },
         ]
       : [
           { label: role === 'CONTRIBUTOR' ? 'My Invoices' : 'Expense Overview', to: '/expenses', icon: <Receipt size={16} /> },
           { label: 'Record Expense', to: '/expenses/new', icon: <FilePlus2 size={16} /> },
         ];
-  const navigation = BASE_NAV.map((group) =>
-    group.section === 'Expense Tracking' ? { ...group, items: expenseItems } : group,
-  );
+  const canViewReports = ['CHAIRMAN', 'FINANCIAL_CONTROLLER', 'CLUB_OWNER'].includes(role ?? '');
+  const navigation = BASE_NAV
+    .map((group) => group.section === 'Expense Tracking' ? { ...group, items: expenseItems } : group)
+    .filter((group) => group.section !== 'Reporting' || canViewReports);
   return (
     <>
       {/* â”€â”€ Logo â”€â”€ */}

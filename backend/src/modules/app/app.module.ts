@@ -14,6 +14,7 @@ import { UserModule } from "../user/user.module";
 import { ClubModule } from "../club/club.module";
 import { AuthModule } from "../auth/auth.module";
 import { ExpensesModule } from "../expenses/expenses.module";
+import { ReportsModule } from "../reports/reports.module";
 
 @Module({
   imports: [
@@ -34,7 +35,8 @@ import { ExpensesModule } from "../expenses/expenses.module";
     ClubModule,
     BudgetPlansModule,
     AdjustmentsModule,
-    ExpensesModule
+    ExpensesModule,
+    ReportsModule
 
   ],
   providers: [

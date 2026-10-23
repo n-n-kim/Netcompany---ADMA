@@ -20,7 +20,7 @@ export default function ChairmanExpenseOverviewPage() {
 
   return (
     <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-text-muted">Expense Tracking › Overview</p><h1 className="mt-1 text-2xl font-bold">Expense Tracking</h1><p className="mt-1 text-sm text-text-muted">Monitor approved budgets and official spending across all clubs.</p></div><Button variant="outline" render={<Link to="/expenses/reports" />}>Open Expense Report</Button></div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-text-muted">Expense Tracking › Overview</p><h1 className="mt-1 text-2xl font-bold">Expense Tracking</h1><p className="mt-1 text-sm text-text-muted">Monitor approved budgets and official spending across all clubs.</p></div><Button variant="outline" render={<Link to="/reports" />}>Open Reports &amp; Forecast</Button></div>
       {summary.isLoading ? <div className="h-28 animate-pulse rounded-lg bg-slate-200" /> : <ExpenseSummaryCards summary={summary.data} />}
       <EventSpendingSummary />
       <Card className="gap-0 rounded-lg py-0">
