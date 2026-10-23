@@ -2,6 +2,12 @@ import type { DataSource } from 'typeorm';
 
 export async function seedExpenseReferenceData(dataSource: DataSource): Promise<void> {
   await dataSource.transaction(async (manager) => {
+    // Remove the temporary unplanned demo invoice from the previous seed version.
+    await manager.query(`
+      DELETE FROM "expense_invoice"
+      WHERE "id" = '20000000-0000-4000-8000-000000000001'
+    `);
+
     const rows = (await manager.query(`
       SELECT c.id AS club_id, fy.id AS fiscal_year_id, u.id AS user_id
       FROM "club" c
@@ -24,7 +30,7 @@ export async function seedExpenseReferenceData(dataSource: DataSource): Promise<
         ) VALUES (
           '10000000-0000-4000-8000-000000000001', $1, $2,
           'Badminton Club Annual Budget 2026', 'Approved reference plan for Expense Tracking',
-          'ANNUAL', '2026-01-01', '2026-12-31', 'VND', 'APPROVED', 11000000,
+          'ANNUAL', '2026-01-01', '2026-12-31', 'VND', 'APPROVED', 13000000,
           $3, $3, NOW(), $3, NOW()
         )
         ON CONFLICT ("club_id", "fiscal_year_id") DO UPDATE SET
@@ -54,7 +60,7 @@ export async function seedExpenseReferenceData(dataSource: DataSource): Promise<
         `
           INSERT INTO "budget_plan_group" (
             "budget_plan_id", "name", "type", "description", "sort_order", "subtotal"
-          ) VALUES ($1, 'Badminton Tournament', 'EVENT', 'Approved tournament equipment', 0, 11000000)
+          ) VALUES ($1, 'Badminton Tournament', 'EVENT', 'Approved tournament equipment', 0, 13000000)
           RETURNING id
         `,
         [planId],
@@ -68,6 +74,7 @@ export async function seedExpenseReferenceData(dataSource: DataSource): Promise<
         SET "name" = 'Badminton Tournament',
             "type" = 'EVENT',
             "description" = 'Approved tournament equipment',
+            "subtotal" = 13000000,
             "updated_at" = NOW()
         WHERE "id" = $1
       `,
@@ -91,5 +98,23 @@ export async function seedExpenseReferenceData(dataSource: DataSource): Promise<
         [groupId],
       );
     }
+
+    await manager.query(
+      `
+        INSERT INTO "budget_plan_item" (
+          "id", "group_id", "name", "category", "unit", "unit_price", "quantity",
+          "occurrences", "active_months", "monthly_allocations", "line_total", "sort_order"
+        )
+        SELECT
+          '10000000-0000-4000-8000-000000000004', $1, 'Tournament Medals', 'Awards',
+          'sets', 2000000, 1, 1, '{}', '[]', 2000000, 2
+        WHERE NOT EXISTS (
+          SELECT 1
+          FROM "budget_plan_item"
+          WHERE "group_id" = $1 AND "name" = 'Tournament Medals'
+        )
+      `,
+      [groupId],
+    );
   });
 }
