@@ -1,15 +1,14 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { EventSpendingSummary, ExpenseSummaryCards } from '@/features/expenses/components';
-import { useClubExpenseSummaries, useExpenseSummary } from '@/features/expenses';
+import { EventSpendingSummary } from '@/features/expenses/components';
+import { useClubExpenseSummaries } from '@/features/expenses';
 import { formatVnd } from '@/utils/format';
 import { LayoutGrid, List, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
 export default function ChairmanExpenseOverviewPage() {
-  const summary = useExpenseSummary();
   const clubs = useClubExpenseSummaries();
   const [search, setSearch] = useState('');
   const [view, setView] = useState<'CARDS' | 'TABLE'>('CARDS');
@@ -21,7 +20,6 @@ export default function ChairmanExpenseOverviewPage() {
   return (
     <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-text-muted">Expense Tracking › Overview</p><h1 className="mt-1 text-2xl font-bold">Expense Tracking</h1><p className="mt-1 text-sm text-text-muted">Monitor approved budgets and official spending across all clubs.</p></div><Button variant="outline" render={<Link to="/expenses/reports" />}>Open Expense Report</Button></div>
-      {summary.isLoading ? <div className="h-28 animate-pulse rounded-lg bg-slate-200" /> : <ExpenseSummaryCards summary={summary.data} />}
       <EventSpendingSummary />
       <Card className="gap-0 rounded-lg py-0">
         <CardHeader className="border-b px-5 py-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><CardTitle>Club Spending</CardTitle><p className="mt-1 text-xs text-text-muted">Approved Amount and Actual Spending are shown separately.</p></div><div className="flex items-center gap-2"><div className="relative"><Search className="absolute left-2.5 top-2 size-4 text-text-muted" /><Input className="w-64 pl-8" placeholder="Search club" value={search} onChange={(event) => setSearch(event.target.value)} /></div><div className="flex rounded-lg border p-0.5"><Button size="icon-sm" variant={view === 'CARDS' ? 'default' : 'ghost'} onClick={() => setView('CARDS')}><LayoutGrid /></Button><Button size="icon-sm" variant={view === 'TABLE' ? 'default' : 'ghost'} onClick={() => setView('TABLE')}><List /></Button></div></div></div></CardHeader>
