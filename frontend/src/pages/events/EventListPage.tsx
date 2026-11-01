@@ -1,98 +1,61 @@
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import {
-  EventStatusBadge,
-  chairmanPlanId,
-  mockEvents,
-  type EventKind,
-  type EventStatus,
-} from '@/features/events';
-import { formatVnd } from '@/utils/format';
-import { CalendarDays, CheckCircle2, Clock3, Filter, Search, Sparkles } from 'lucide-react';
+import { mockEvents, type EventKind, type EventStatus } from '@/features/events';
+import { ChevronRight, Filter, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { useNavigate } from 'react-router';
 
-const statusOptions: Array<{ label: string; value: EventStatus | 'ALL' }> = [
+type OperationStatus = 'DRAFT' | 'PLANNED' | 'SCHEDULED';
+
+const statusOptions: Array<{ label: string; value: OperationStatus | 'ALL' }> = [
   { label: 'All statuses', value: 'ALL' },
-  { label: 'Pending review', value: 'PENDING_REVIEW' },
-  { label: 'Change requested', value: 'CHANGE_REQUESTED' },
-  { label: 'Approved', value: 'APPROVED' },
-  { label: 'Scheduled', value: 'SCHEDULED' },
   { label: 'Draft', value: 'DRAFT' },
+  { label: 'Planned', value: 'PLANNED' },
+  { label: 'Scheduled', value: 'SCHEDULED' },
 ];
 
+function getOperationStatus(status: EventStatus): OperationStatus {
+  if (status === 'DRAFT') return 'DRAFT';
+  if (status === 'APPROVED' || status === 'SCHEDULED') return 'SCHEDULED';
+  return 'PLANNED';
+}
+
 export default function EventListPage() {
+  const navigate = useNavigate();
   const [kind, setKind] = useState<EventKind>('ANNUAL');
-  const [status, setStatus] = useState<EventStatus | 'ALL'>('ALL');
+  const [status, setStatus] = useState<OperationStatus | 'ALL'>('ALL');
   const [search, setSearch] = useState('');
 
   const filtered = useMemo(
     () =>
-      mockEvents.filter(
-        (event) =>
+      mockEvents.filter((event) => {
+        const operationStatus = getOperationStatus(event.status);
+        return (
           event.kind === kind &&
-          (status === 'ALL' || event.status === status) &&
-          `${event.name} ${event.location} ${event.ownerName}`
+          (status === 'ALL' || operationStatus === status) &&
+          `${event.name} ${event.location} ${event.ownerName} ${event.clubName}`
             .toLowerCase()
-            .includes(search.toLowerCase()),
-      ),
+            .includes(search.toLowerCase())
+        );
+      }),
     [kind, search, status],
   );
 
   const annualCount = mockEvents.filter((event) => event.kind === 'ANNUAL').length;
   const adHocCount = mockEvents.filter((event) => event.kind === 'AD_HOC').length;
-  const pendingCount = mockEvents.filter(
-    (event) => event.status === 'PENDING_REVIEW' || event.status === 'CHANGE_REQUESTED',
-  ).length;
-  const approvedCount = mockEvents.filter(
-    (event) => event.status === 'APPROVED' || event.status === 'SCHEDULED',
-  ).length;
+
+  const openEvent = (planId: string, eventId: string) => {
+    navigate(`/approval-queue/${planId}?event=${eventId}`);
+  };
 
   return (
     <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs text-text-muted">Event Operation › Events</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-text-primary">
-            Event Operations
-          </h1>
-          <p className="mt-1 text-sm text-text-muted">
-            Review annual and ad hoc events against the approved club plan.
-          </p>
-        </div>
-        <Button render={<Link to={`/approval-queue/${chairmanPlanId}`} />}>
-          <CheckCircle2 /> Open plan approval
-        </Button>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          icon={<CalendarDays />}
-          label="Annual events"
-          value={annualCount}
-          help="Planned recurring and flagship events"
-        />
-        <SummaryCard
-          icon={<Sparkles />}
-          label="Ad hoc events"
-          value={adHocCount}
-          help="Submitted outside the annual schedule"
-        />
-        <SummaryCard
-          icon={<Clock3 />}
-          label="Needs attention"
-          value={pendingCount}
-          help="Pending review or change requested"
-          tone="amber"
-        />
-        <SummaryCard
-          icon={<CheckCircle2 />}
-          label="Approved / scheduled"
-          value={approvedCount}
-          help="Ready for operation"
-          tone="green"
-        />
+      <div>
+        <p className="text-xs text-text-muted">Event Operation › Events</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-text-primary">Events</h1>
+        <p className="mt-1 text-sm text-text-muted">
+          Browse the annual and ad hoc events currently registered for FY 2027.
+        </p>
       </div>
 
       <Card className="gap-0 rounded-lg py-0">
@@ -115,6 +78,7 @@ export default function EventListPage() {
             <p className="py-4 text-xs text-text-muted">FY 2027 · Neon Nights Badminton Club</p>
           </div>
         </CardHeader>
+
         <CardContent className="p-0">
           <div className="flex flex-wrap gap-2 border-b bg-slate-50/70 px-5 py-3">
             <div className="relative min-w-64 flex-1">
@@ -122,7 +86,7 @@ export default function EventListPage() {
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search event, location or owner"
+                placeholder="Search event, location, club or owner"
                 className="pl-8"
               />
             </div>
@@ -130,7 +94,7 @@ export default function EventListPage() {
               <Filter className="pointer-events-none absolute top-2 left-2.5 size-4 text-text-muted" />
               <select
                 value={status}
-                onChange={(event) => setStatus(event.target.value as EventStatus | 'ALL')}
+                onChange={(event) => setStatus(event.target.value as OperationStatus | 'ALL')}
                 className="h-8 rounded-lg border border-input bg-white pr-8 pl-8 text-xs outline-none focus:border-pine-700"
               >
                 {statusOptions.map((option) => (
@@ -144,60 +108,59 @@ export default function EventListPage() {
 
           {filtered.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1080px] text-left text-sm">
+              <table className="w-full min-w-[960px] text-left text-sm">
                 <thead>
                   <tr className="header-row">
-                    <th className="px-4 py-3 font-semibold">Event</th>
+                    <th className="px-5 py-3 font-semibold">Event</th>
                     <th className="px-4 py-3 font-semibold">Schedule</th>
                     <th className="px-4 py-3 font-semibold">Location</th>
+                    <th className="px-4 py-3 font-semibold">Owner</th>
                     <th className="px-4 py-3 text-center font-semibold">Sessions</th>
-                    <th className="px-4 py-3 text-center font-semibold">Items approved</th>
-                    <th className="px-4 py-3 text-right font-semibold">Estimated budget</th>
                     <th className="px-4 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 text-right font-semibold">Action</th>
+                    <th className="px-5 py-3 text-right font-semibold">Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((event) => (
-                    <tr
-                      key={event.id}
-                      className="border-b border-border-subtle align-top transition-colors hover:bg-slate-50/70"
-                    >
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-text-primary">{event.name}</p>
-                        <p className="mt-1 max-w-md text-xs text-text-muted">{event.description}</p>
-                      </td>
-                      <td className="px-4 py-3 text-text-secondary">{event.eventDate}</td>
-                      <td className="px-4 py-3 text-text-secondary">{event.location}</td>
-                      <td className="px-4 py-3 text-center font-mono">{event.sessions}</td>
-                      <td className="px-4 py-3 text-center">
-                        <span className="font-mono font-semibold">
-                          {event.approvedItems}/{event.itemCount}
-                        </span>
-                        <div className="mx-auto mt-1 h-1.5 w-20 overflow-hidden rounded-full bg-slate-200">
-                          <div
-                            className="h-full bg-emerald-600"
-                            style={{ width: `${(event.approvedItems / event.itemCount) * 100}%` }}
-                          />
-                        </div>
-                      </td>
-                      <td className="cell-financial px-4 py-3">
-                        {formatVnd(event.estimatedBudget)} VND
-                      </td>
-                      <td className="px-4 py-3">
-                        <EventStatusBadge status={event.status} />
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Button
-                          size="sm"
-                          variant={event.status === 'PENDING_REVIEW' ? 'default' : 'outline'}
-                          render={<Link to={`/approval-queue/${event.planId}`} />}
-                        >
-                          {event.status === 'PENDING_REVIEW' ? 'Review plan' : 'View plan'}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
+                  {filtered.map((event) => {
+                    const operationStatus = getOperationStatus(event.status);
+                    return (
+                      <tr
+                        key={event.id}
+                        role="link"
+                        tabIndex={0}
+                        onClick={() => openEvent(event.planId, event.id)}
+                        onKeyDown={(keyboardEvent) => {
+                          if (keyboardEvent.key === 'Enter' || keyboardEvent.key === ' ') {
+                            keyboardEvent.preventDefault();
+                            openEvent(event.planId, event.id);
+                          }
+                        }}
+                        className="cursor-pointer border-b border-border-subtle align-top transition-colors hover:bg-pine-50/50 focus:bg-pine-50/50 focus:outline-none"
+                      >
+                        <td className="px-5 py-4">
+                          <p className="font-semibold text-text-primary">{event.name}</p>
+                          <p className="mt-1 max-w-md text-xs text-text-muted">
+                            {event.description}
+                          </p>
+                        </td>
+                        <td className="px-4 py-4 text-text-secondary">{event.eventDate}</td>
+                        <td className="px-4 py-4 text-text-secondary">{event.location}</td>
+                        <td className="px-4 py-4">
+                          <p className="font-medium text-text-primary">{event.ownerName}</p>
+                          <p className="mt-1 text-xs text-text-muted">{event.clubName}</p>
+                        </td>
+                        <td className="px-4 py-4 text-center font-mono">{event.sessions}</td>
+                        <td className="px-4 py-4">
+                          <OperationStatusBadge status={operationStatus} />
+                        </td>
+                        <td className="px-5 py-4 text-right">
+                          <span className="inline-flex items-center gap-1 font-semibold text-pine-800">
+                            Open event <ChevronRight className="size-4" />
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -206,11 +169,12 @@ export default function EventListPage() {
               No events match the selected filters.
             </div>
           )}
+
           <div className="flex items-center justify-between border-t px-5 py-3 text-xs text-text-muted">
             <span>
               {filtered.length} {kind === 'ANNUAL' ? 'annual' : 'ad hoc'} events
             </span>
-            <span>UI prototype · mock data</span>
+            <span>Select an event to open its approval workspace</span>
           </div>
         </CardContent>
       </Card>
@@ -218,40 +182,20 @@ export default function EventListPage() {
   );
 }
 
-function SummaryCard({
-  icon,
-  label,
-  value,
-  help,
-  tone = 'default',
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: number;
-  help: string;
-  tone?: 'default' | 'amber' | 'green';
-}) {
-  const iconClass =
-    tone === 'amber'
-      ? 'bg-amber-50 text-amber-700'
-      : tone === 'green'
-        ? 'bg-emerald-50 text-emerald-700'
-        : 'bg-pine-50 text-pine-700';
+function OperationStatusBadge({ status }: { status: OperationStatus }) {
+  const className =
+    status === 'SCHEDULED'
+      ? 'border-blue-200 bg-blue-50 text-blue-700'
+      : status === 'PLANNED'
+        ? 'border-amber-200 bg-amber-50 text-amber-700'
+        : 'border-slate-200 bg-slate-50 text-slate-600';
+
   return (
-    <Card className="gap-3 rounded-lg py-4">
-      <CardContent className="flex items-start gap-3 px-4">
-        <div
-          className={`flex size-9 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4 ${iconClass}`}
-        >
-          {icon}
-        </div>
-        <div>
-          <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">{label}</p>
-          <p className="mt-1 text-2xl font-bold text-text-primary">{value}</p>
-          <p className="mt-1 text-xs text-text-muted">{help}</p>
-        </div>
-      </CardContent>
-    </Card>
+    <span
+      className={`inline-flex rounded border px-2 py-1 text-[10px] font-semibold tracking-wide ${className}`}
+    >
+      {status === 'SCHEDULED' ? 'Scheduled' : status === 'PLANNED' ? 'Planned' : 'Draft'}
+    </span>
   );
 }
 
