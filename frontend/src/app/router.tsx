@@ -35,6 +35,27 @@ export const router = createBrowserRouter([
                 path: '/planning/fiscal-year-config',
                 lazy: page(() => import('@/pages/planning/FiscalYearConfigPage')),
               },
+              { path: '/events', lazy: page(() => import('@/pages/events/EventListPage')) },
+              {
+                path: '/approval-queue',
+                lazy: page(() => import('@/pages/events/EventApprovalDashboardPage')),
+              },
+              {
+                path: '/approval-queue/:planId',
+                lazy: page(() => import('@/pages/events/EventApprovalDashboardPage')),
+              },
+              {
+                path: '/approval-queue/:planId/events/:eventId/info',
+                lazy: page(() => import('@/pages/events/EventInfoReviewPage')),
+              },
+              {
+                path: '/approval-queue/:planId/events/:eventId/budget',
+                lazy: page(() => import('@/pages/events/EventBudgetReviewPage')),
+              },
+              {
+                path: '/approval-queue/:planId/events/:eventId/sign-off',
+                lazy: page(() => import('@/pages/events/EventSignOffPage')),
+              },
             ],
           },
         ],
