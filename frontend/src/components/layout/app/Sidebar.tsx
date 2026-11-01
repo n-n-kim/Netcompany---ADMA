@@ -3,7 +3,6 @@ import { NavLink, useLocation } from 'react-router';
 import { cn } from '@/lib/utils';
 import {
   LayoutGrid,
-  CalendarDays,
   ClipboardCheck,
   CheckCircle,
   RefreshCcw,
@@ -39,12 +38,6 @@ const NAV: NavSection[] = [
     items: [
       { label: 'Planning Overview', to: '/planning', icon: <BarChart3 size={16} /> },
       { label: 'Fiscal Year Config', to: '/planning/fiscal-year-config', icon: <Settings2 size={16} /> },
-    ],
-  },
-  {
-    section: 'Event Operation',
-    items: [
-      { label: 'Events', to: '/events', icon: <CalendarDays size={16} /> },
     ],
   },
   {
