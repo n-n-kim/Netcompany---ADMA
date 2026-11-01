@@ -38,7 +38,7 @@ export const router = createBrowserRouter([
               { path: '/events', lazy: page(() => import('@/pages/events/EventListPage')) },
               {
                 path: '/approval-queue',
-                lazy: page(() => import('@/pages/events/EventApprovalDashboardPage')),
+                lazy: page(() => import('@/pages/events/EventListPage')),
               },
               {
                 path: '/approval-queue/:planId',
