@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import { createBrowserRouter, Outlet } from 'react-router';
 import ErrorPage from '@/pages/ErrorPage';
-import { ProtectedRoute } from '@/features/auth';
+import { ProtectedRoute, RoleRoute } from '@/features/auth';
 import { AppLayout } from '@/components/layout/app/AppLayout';
 import { AuthLayout } from '@/components/layout/auth/AuthLayout';
 
@@ -10,7 +10,6 @@ const page = (loader: () => Promise<{ default: ComponentType }>) => async () => 
   Component: (await loader()).default,
 });
 
-
 export const router = createBrowserRouter([
   {
     element: <Outlet />,
@@ -18,9 +17,7 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <AuthLayout />,
-        children: [
-          { path: '/auth/login', lazy: page(() => import('@/pages/auth/LoginPage')) },
-        ],
+        children: [{ path: '/auth/login', lazy: page(() => import('@/pages/auth/LoginPage')) }],
       },
 
       // Protected pages — authentication required
@@ -31,41 +28,37 @@ export const router = createBrowserRouter([
             element: <AppLayout />,
             children: [
               { path: '/', lazy: page(() => import('@/pages/HomePage')) },
+              // Vendors are shared by the whole system: every role can see them
+              { path: '/planning/vendors', lazy: page(() => import('@/pages/planning/VendorsPage')) },
+
+              // Chairman: fiscal year configuration (FC may look)
               {
-                path: '/planning/fiscal-year-config',
-                lazy: page(() => import('@/pages/planning/FiscalYearConfigPage')),
+                element: <RoleRoute roles={['CHAIRMAN', 'FINANCIAL_CONTROLLER']} />,
+                children: [{ path: '/planning/fiscal-year-config', lazy: page(() => import('@/pages/planning/FiscalYearConfigPage')) }],
               },
+
+              // Club side: plan of next year, feedback & adjustment
               {
-                path: '/planning/budget',
-                lazy: page(() => import('@/pages/planning/BudgetPlanningPage')),
+                element: <RoleRoute roles={['CLUB_OWNER', 'CONTRIBUTOR']} />,
+                children: [
+                  { path: '/planning/budget', lazy: page(() => import('@/pages/planning/BudgetPlanningPage')) },
+                  { path: '/planning/events/create', lazy: page(() => import('@/pages/planning/CreateEventPage')) },
+                  { path: '/planning/events/:eventId/edit', lazy: page(() => import('@/pages/planning/CreateEventPage')) },
+                  { path: '/planning/feedback', lazy: page(() => import('@/pages/planning/FeedbackAdjustmentPage')) },
+                  { path: '/planning/feedback/:submissionId', lazy: page(() => import('@/pages/planning/FeedbackSubmissionPage')) },
+                ],
               },
+
+              // Chairman / FC: review
               {
-                path: '/planning/feedback',
-                lazy: page(() => import('@/pages/planning/FeedbackAdjustmentPage')),
-              },
-              {
-                path: '/planning/events/create',
-                lazy: page(() => import('@/pages/planning/CreateEventPage')),
-              },
-              {
-                path: '/planning/events/:eventId/edit',
-                lazy: page(() => import('@/pages/planning/CreateEventPage')),
-              },
-              {
-                path: '/approval-queue',
-                lazy: page(() => import('@/pages/approval-queue/ApprovalQueuePage')),
-              },
-              {
-                path: '/approval-queue/:planId',
-                lazy: page(() => import('@/pages/approval-queue/PlanReviewPage')),
-              },
-              {
-                path: '/approval-queue/:planId/events/:eventId',
-                lazy: page(() => import('@/pages/approval-queue/EventReviewPage')),
-              },
-              {
-                path: '/approval-queue/:planId/events/:eventId/budget',
-                lazy: page(() => import('@/pages/approval-queue/EventBudgetReviewPage')),
+                element: <RoleRoute roles={['CHAIRMAN', 'FINANCIAL_CONTROLLER']} />,
+                children: [
+                  { path: '/approval-queue', lazy: page(() => import('@/pages/approval-queue/ApprovalQueuePage')) },
+                  { path: '/approval-queue/:submissionId', lazy: page(() => import('@/pages/approval-queue/PlanReviewPage')) },
+                  { path: '/approval-queue/:submissionId/events/:eventId', lazy: page(() => import('@/pages/approval-queue/EventReviewPage')) },
+                  { path: '/approval-queue/:submissionId/events/:eventId/budget', lazy: page(() => import('@/pages/approval-queue/EventBudgetReviewPage')) },
+                  { path: '/submissions', lazy: page(() => import('@/pages/approval-queue/SubmissionsPage')) },
+                ],
               },
             ],
           },

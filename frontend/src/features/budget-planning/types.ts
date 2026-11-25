@@ -8,8 +8,10 @@ export type PlanStatus =
   | 'SUBMITTED'
   | 'CHANGES_REQUESTED'
   | 'APPROVED'
-  | 'REJECTED';
-export type EventFrequency = 'ONCE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'ANNUAL' | 'CUSTOM';
+  | 'REJECTED'
+  | 'OPERATING'
+  | 'CLOSED';
+export type EventFrequency = 'ONCE' | 'WEEKLY' | 'MONTHLY';
 
 // ─── Venue ────────────────────────────────────────────────────────────────────
 
@@ -140,6 +142,9 @@ export interface BudgetBreakdown {
 
 export interface SetupPlan {
   id: string;
+  code: string;
+  /** Live total of the plan (events + annual purchases). */
+  total: number;
   fiscalYear: number;
   status: PlanStatus;
   deadline: string;        // ISO date
@@ -147,8 +152,14 @@ export interface SetupPlan {
   events: BudgetEvent[];
   annualPurchases: AnnualPurchaseItem[];
   submittedTo?: string;
-  /** Plans can only be submitted once the Chairman has published their fiscal year. */
-  fiscalYearStatus?: 'DRAFT' | 'PUBLISHED';
+  /** The plan can be changed now (draft / changes requested, or approved without a pending adjustment). */
+  canEdit: boolean;
+  /** Why submitting is not possible now (null = it is). */
+  submitBlocker: string | null;
+  /** What a submit creates: first submission, resubmission or adjustment request. */
+  submitKind: 'ORIGIN' | 'RESUBMIT' | 'ADDITION';
+  /** An adjustment request is waiting for the Chairman. */
+  hasPendingAdjustment: boolean;
   /** At least one version of the plan has been submitted (so there may be feedback to read). */
   hasSubmittedVersion?: boolean;
 }

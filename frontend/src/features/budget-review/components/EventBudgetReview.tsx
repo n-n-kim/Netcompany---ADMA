@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { ArrowRight, Check, CheckCircle2, ChevronLeft, ChevronRight, GitBranch, Info, List, Pencil, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { FIELD_LABELS, REVIEWABLE_FIELDS } from '@/types/planning';
 import { useReviewPlan } from '../hooks/useReviewPlans';
 import { eventStats, folderStats, formatVnd, lineTotal } from '../utils/review';
 import type { ReviewBudgetItem, ReviewEvent } from '../types';
-import { CommentCount, DecisionBadge, RequestChangeDialog } from './ReviewParts';
+import { CommentCount, CommentsDialog, DecisionBadge, RequestChangeDialog } from './ReviewParts';
 import { EventReviewHeader } from './EventReviewHeader';
 
 const ITEM_GRID = 'grid-cols-[minmax(150px,1fr)_92px_40px_64px_104px_100px_150px]';
@@ -19,6 +20,7 @@ function ItemRow({
   onApprove,
   onRequestChange,
   onUndo,
+  onComments,
 }: {
   item: ReviewBudgetItem;
   event: ReviewEvent;
@@ -27,6 +29,7 @@ function ItemRow({
   onApprove: () => void;
   onRequestChange: () => void;
   onUndo: () => void;
+  onComments: () => void;
 }) {
   return (
     <div
@@ -36,12 +39,25 @@ function ItemRow({
       )}
     >
       <div className="min-w-0">
-        <p className="font-semibold text-text-primary truncate">{item.title}</p>
+        <p className="flex items-center gap-1.5 font-semibold text-text-primary truncate">
+          {item.title}
+          {item.change && (
+            <span className="rounded border border-[#90CDF4] bg-[#EBF8FF] px-1.5 py-px text-[9px] font-bold uppercase text-[#2B6CB0]">
+              {item.change === 'ADDED' ? 'New' : 'Changed'}
+            </span>
+          )}
+        </p>
         <p className="flex items-center gap-2 font-mono text-[11px] text-text-muted">
           {item.code}
+          {item.vendor && <span className="font-sans">{item.vendor}</span>}
           {folderName && <span className="font-sans">· {folderName}</span>}
-          <CommentCount count={item.comments.length} />
+          <CommentCount count={item.comments.length} onClick={onComments} />
         </p>
+        {item.requests.map((r) => (
+          <p key={r.reviewItemId} className="mt-1 rounded border border-[#FBD38D] bg-[#FFFAF0] px-2 py-1 text-[11px] text-[#744210] whitespace-normal">
+            <strong>{r.field ? FIELD_LABELS[r.field] ?? r.field : 'Item'}:</strong> {r.comment}
+          </p>
+        ))}
       </div>
       <span className="text-right font-mono">{formatVnd(item.unitPrice)}</span>
       <span className="text-center font-mono">{item.quantity}</span>
@@ -93,18 +109,20 @@ function ItemHeader() {
 /** Step 2 of an event review: every budget item, folder by folder. */
 export function EventBudgetReview({ planId, eventId }: { planId: string; eventId: string }) {
   const navigate = useNavigate();
-  const { entry, store } = useReviewPlan(planId);
+  const { entry, store, isLoading } = useReviewPlan(planId);
   const [view, setView] = useState<'tree' | 'list'>('tree');
   const [folderIndex, setFolderIndex] = useState(0);
   const [changeFor, setChangeFor] = useState<ReviewBudgetItem | null>(null);
+  const [commentsFor, setCommentsFor] = useState<ReviewBudgetItem | null>(null);
 
+  if (isLoading) return <p className="py-16 text-center text-[13px] text-text-muted">Loading…</p>;
   const plan = entry?.plan;
   const event = plan?.events.find((e) => e.id === eventId);
   if (!entry || !plan || !event) {
     return <p className="py-16 text-center text-[13px] text-text-muted">This event does not exist.</p>;
   }
 
-  const locked = entry.status === 'APPROVED' || entry.status === 'REJECTED';
+  const locked = entry.locked;
   const stats = eventStats(event);
   const folder = event.folders[Math.min(folderIndex, event.folders.length - 1)];
   const fStats = folder ? folderStats(folder.items) : null;
@@ -117,17 +135,19 @@ export function EventBudgetReview({ planId, eventId }: { planId: string; eventId
     onApprove: () => store.decide(item.id, 'APPROVED'),
     onRequestChange: () => setChangeFor(item),
     onUndo: () => store.decide(item.id, 'PENDING'),
+    onComments: () => setCommentsFor(item),
   });
 
   const complete = () => {
     if (pendingLeft > 0) return;
     toast.success(
       stats.itemsChangeRequested > 0
-        ? `Review of ${event.title} finished with ${stats.itemsChangeRequested} change request(s).`
+        ? `${event.title}: ${stats.itemsChangeRequested} change request(s). Send them from the plan review.`
         : `${event.title}: every budget item is approved.`,
     );
     navigate(`/approval-queue/${plan.id}`);
   };
+  const approveFolder = () => folder?.items.filter((i) => i.decision === 'PENDING').forEach((i) => store.decide(i.id, 'APPROVED'));
 
   return (
     <div className="flex flex-col gap-4 min-h-full">
@@ -297,21 +317,24 @@ export function EventBudgetReview({ planId, eventId }: { planId: string; eventId
             : `All ${stats.itemCount} items reviewed • ${stats.itemsChangeRequested} change request(s)`}
         </span>
         <span className="flex items-center gap-2">
+          {!locked && folder && folder.items.some((i) => i.decision === 'PENDING') && (
+            <button
+              type="button"
+              disabled={store.busy}
+              onClick={approveFolder}
+              className="px-4 py-2 text-[12px] font-semibold border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA]"
+            >
+              Approve all in this folder
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => toast.success('Draft saved. You can come back to this review later.')}
-            className="px-4 py-2 text-[12px] font-semibold border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA]"
-          >
-            Save draft
-          </button>
-          <button
-            type="button"
-            disabled={pendingLeft > 0 || locked}
+            disabled={pendingLeft > 0 && !locked}
             title={pendingLeft > 0 ? `${pendingLeft} item(s) still need a decision` : undefined}
             onClick={complete}
             className="flex items-center gap-1.5 px-4 py-2 text-[12px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Complete review <ArrowRight size={14} />
+            Done, back to plan <ArrowRight size={14} />
           </button>
         </span>
       </div>
@@ -319,13 +342,22 @@ export function EventBudgetReview({ planId, eventId }: { planId: string; eventId
       {changeFor && (
         <RequestChangeDialog
           subject={changeFor.title}
+          fields={[{ value: '', label: 'Whole item' }, ...REVIEWABLE_FIELDS.ITEM.map((f) => ({ value: f, label: FIELD_LABELS[f] ?? f }))]}
           onCancel={() => setChangeFor(null)}
-          onSubmit={(message) => {
-            store.decide(changeFor.id, 'CHANGE_REQUESTED');
-            store.addComment(changeFor.id, message);
+          onSubmit={(message, field) => {
+            store.requestChange(changeFor.id, message, field);
             setChangeFor(null);
-            toast.success('Change requested on this item.');
           }}
+        />
+      )}
+
+      {commentsFor && (
+        <CommentsDialog
+          subject={commentsFor.title}
+          comments={event.folders.flatMap((f) => f.items).find((i) => i.id === commentsFor.id)?.comments ?? []}
+          canReply={commentsFor.requests.length > 0}
+          onReply={(message) => store.comment(message, commentsFor.requests[0]?.reviewItemId ?? null)}
+          onClose={() => setCommentsFor(null)}
         />
       )}
     </div>

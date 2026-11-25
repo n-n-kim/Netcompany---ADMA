@@ -1,29 +1,32 @@
 import { useState } from 'react';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { VendorDto } from '../api/api.types';
-import type { VendorInput } from '../api/vendors.api';
+import type { Vendor as VendorDto } from '@/types/planning';
+import type { VendorInput } from '../api/planningApi';
 
-const VENDOR_GRID = 'grid-cols-[40px_2fr_1.2fr_1.6fr_2fr_96px]';
+const VENDOR_GRID = 'grid-cols-[40px_1.8fr_1.3fr_1.1fr_1.6fr_1.8fr_96px]';
 
-const EMPTY = { name: '', phone: '', email: '', address: '' };
+const EMPTY = { name: '', contactName: '', phone: '', email: '', note: '' };
 
 const inputClass =
   'w-full bg-white rounded border border-[#CBD5E0] px-2.5 py-1.5 text-[12px] text-[#181c1e] focus:outline-none focus:border-[#103633] focus:ring-1 focus:ring-[#103633]';
 
 /**
- * The plan's vendor list. Event budget items and annual purchases pick their vendor from here.
- * Read-only when the plan can no longer be edited.
+ * The vendor list of the whole system. Event budget items and annual purchases pick their vendor from here.
  */
 export function VendorsTab({
   vendors,
-  editable,
+  canAdd,
+  canChange,
   onCreate,
   onUpdate,
   onDelete,
 }: {
   vendors: VendorDto[];
-  editable: boolean;
+  /** may add a vendor (club owner, board) */
+  canAdd: boolean;
+  /** may edit / delete this vendor (who added it, or the Chairman) */
+  canChange: (vendor: VendorDto) => boolean;
   onCreate: (body: VendorInput) => Promise<boolean>;
   onUpdate: (id: string, body: VendorInput) => Promise<boolean>;
   onDelete: (id: string) => Promise<void>;
@@ -37,7 +40,13 @@ export function VendorsTab({
     setForm(
       target === 'new'
         ? EMPTY
-        : { name: target.name, phone: target.phone ?? '', email: target.email ?? '', address: target.address ?? '' },
+        : {
+            name: target.name,
+            contactName: target.contactName ?? '',
+            phone: target.phone ?? '',
+            email: target.email ?? '',
+            note: target.note ?? '',
+          },
     );
     setFormFor(target === 'new' ? 'new' : target.id);
   };
@@ -46,9 +55,10 @@ export function VendorsTab({
     if (!form.name.trim() || isSaving) return;
     const body: VendorInput = {
       name: form.name.trim(),
+      contactName: form.contactName.trim() || null,
       phone: form.phone.trim() || null,
       email: form.email.trim() || null,
-      address: form.address.trim() || null,
+      note: form.note.trim() || null,
     };
     setIsSaving(true);
     const ok = formFor === 'new' ? await onCreate(body) : await onUpdate(formFor!, body);
@@ -73,6 +83,12 @@ export function VendorsTab({
       />
       <input
         className={inputClass}
+        placeholder="Contact person"
+        value={form.contactName}
+        onChange={(e) => setForm((f) => ({ ...f, contactName: e.target.value }))}
+      />
+      <input
+        className={inputClass}
         placeholder="Phone"
         value={form.phone}
         onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
@@ -86,9 +102,9 @@ export function VendorsTab({
       />
       <input
         className={inputClass}
-        placeholder="Address"
-        value={form.address}
-        onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
+        placeholder="Note"
+        value={form.note}
+        onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
       />
       <div className="flex items-center justify-end gap-1">
         <button
@@ -120,7 +136,7 @@ export function VendorsTab({
       <div className="flex items-center justify-between px-5 py-3 border-b border-[#EDF2F7]">
         <h2 className="text-[13px] font-bold tracking-widest uppercase text-text-primary">Vendors</h2>
         <span className="text-[11px] text-text-muted">
-          Suppliers of this plan. Budget items and annual purchases pick their vendor from this list.
+          Shared by every club. Budget items and annual purchases pick their vendor from this list.
         </span>
       </div>
 
@@ -129,9 +145,10 @@ export function VendorsTab({
       >
         <div>#</div>
         <div>Vendor name</div>
-        <div>Contact phone</div>
+        <div>Contact person</div>
+        <div>Phone</div>
         <div>Email address</div>
-        <div>Physical address</div>
+        <div>Note</div>
         <div className="text-right">Actions</div>
       </div>
 
@@ -146,13 +163,14 @@ export function VendorsTab({
             >
               <div className="font-mono text-[11px] text-[#718096]">{String(idx + 1).padStart(2, '0')}</div>
               <div className="font-bold text-[13px] pr-2">{vendor.name}</div>
+              <div className="text-[#4A5568]">{vendor.contactName || '—'}</div>
               <div className="text-[#4A5568]">{vendor.phone || '—'}</div>
               <div className="text-[#4A5568] truncate" title={vendor.email ?? undefined}>
                 {vendor.email || '—'}
               </div>
-              <div className="text-[#4A5568] pr-2">{vendor.address || '—'}</div>
+              <div className="text-[#4A5568] pr-2">{vendor.note || '—'}</div>
               <div className="flex items-center justify-end gap-1">
-                {editable && (
+                {canChange(vendor) && (
                   <>
                     <button
                       type="button"
@@ -179,14 +197,14 @@ export function VendorsTab({
 
         {vendors.length === 0 && formFor !== 'new' && (
           <div className="py-8 text-center text-[12px] text-[#A0AEC0] italic bg-[#FAFCFC]">
-            No vendors yet. Click &quot;+ Add vendor&quot; below to add one.
+            No vendors yet. Click &quot;Add vendor&quot; below to add one.
           </div>
         )}
       </div>
 
       {formFor === 'new' && formRow}
 
-      {editable && formFor !== 'new' && (
+      {canAdd && formFor !== 'new' && (
         <div className="px-4 py-2.5 bg-white border-t border-[#F0F4F4]">
           <button
             type="button"
@@ -197,7 +215,7 @@ export function VendorsTab({
             <span className="w-5 h-5 rounded flex items-center justify-center border border-[#103633] group-hover:bg-[#103633] group-hover:text-white transition-colors">
               <Plus size={11} />
             </span>
-            + Add vendor
+             Add vendor
           </button>
         </div>
       )}

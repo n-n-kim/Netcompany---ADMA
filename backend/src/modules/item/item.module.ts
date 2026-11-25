@@ -1,0 +1,17 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { repositoryProvider } from 'src/common/repository/repository.provider';
+import { Item } from './entities/item.entity';
+import { ItemSelection } from '../item-selection/entities/item-selection.entity';
+import { ItemCategory } from '../item-category/entities/item-category.entity';
+import { Vendor } from '../vendor/entities/vendor.entity';
+import { Occurrence } from '../occurrence/entities/occurrence.entity';
+import { EventBudgetSummaryController, ItemController } from './item.controller';
+import { ItemRepository, ItemService } from './item.service';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Item, ItemSelection, ItemCategory, Vendor, Occurrence])],
+  controllers: [ItemController, EventBudgetSummaryController],
+  providers: [repositoryProvider(ItemRepository, Item), ItemService],
+})
+export class ItemModule {}

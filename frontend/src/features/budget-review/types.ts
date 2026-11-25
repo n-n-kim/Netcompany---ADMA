@@ -1,5 +1,5 @@
-// Chairman review of submitted budget plans. UI-first: the data comes from mockData.ts until the
-// review API (review_submission, change_request_item, review_comment) exists.
+// View model of the Chairman review screens, built from a review submission (its snapshot,
+// the review items and the comments) by hooks/useReviewPlans.ts.
 
 /** Decision on one reviewable thing (an event section, a budget item, an annual purchase). */
 export type ReviewDecision = 'PENDING' | 'APPROVED' | 'CHANGE_REQUESTED';
@@ -20,6 +20,13 @@ export interface ReviewComment {
   createdAt: string; // ISO
 }
 
+/** A change the Chairman asked for on one field (or the whole object when field is null). */
+export interface FieldRequest {
+  reviewItemId: string;
+  field: string | null;
+  comment: string;
+}
+
 export interface ReviewClub {
   id: string;
   name: string;
@@ -29,7 +36,7 @@ export interface ReviewClub {
 
 // ─── Event ────────────────────────────────────────────────────────────────────
 
-export type EventSectionKey = 'basic' | 'recurrence' | 'agenda' | 'contributors';
+export type EventSectionKey = 'basic' | 'recurrence' | 'agenda' | 'contributors' | 'vendors';
 
 export interface ReviewAgendaRow {
   id: string;
@@ -61,6 +68,11 @@ export interface ReviewBudgetItem {
   dependsOnParticipant?: boolean;
   comments: ReviewComment[];
   decision: ReviewDecision;
+  /** Field-level change requests of this review round. */
+  requests: FieldRequest[];
+  /** Changed since the previous round (resubmission / adjustment). */
+  change?: 'ADDED' | 'REMOVED' | 'MODIFIED' | null;
+  changedFields?: string[];
 }
 
 export interface ReviewFolder {
@@ -88,6 +100,12 @@ export interface ReviewEvent {
   /** Decision per information section. */
   sections: Record<EventSectionKey, ReviewDecision>;
   folders: ReviewFolder[];
+  /** Field-level change requests on the event information. */
+  requests: FieldRequest[];
+  /** Vendors used by the event's items. */
+  vendors: Array<{ id: string; name: string; contactName?: string | null; phone?: string | null; email?: string | null; items: number }>;
+  change?: 'ADDED' | 'REMOVED' | 'MODIFIED' | null;
+  changedFields?: string[];
 }
 
 // ─── Annual purchase ──────────────────────────────────────────────────────────
@@ -102,6 +120,9 @@ export interface ReviewAnnualItem {
   unitPrice: number;
   comments: ReviewComment[];
   decision: ReviewDecision;
+  requests: FieldRequest[];
+  change?: 'ADDED' | 'REMOVED' | 'MODIFIED' | null;
+  changedFields?: string[];
 }
 
 // ─── Plan ─────────────────────────────────────────────────────────────────────
@@ -115,6 +136,9 @@ export interface ReviewPlan {
   submittedAt: string | null;
   /** Status of the plan before any decision made in this browser session. */
   status: PlanQueueStatus;
+  submitType: 'ORIGIN' | 'RESUBMIT' | 'ADDITION';
+  clubNote: string | null;
+  decisionNote: string | null;
   events: ReviewEvent[];
   annualPurchases: ReviewAnnualItem[];
 }

@@ -4,7 +4,7 @@
     {
       "name": "backend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "start", "-w", "@adma/backend"],
+      "runtimeArgs": ["run", "dev", "-w", "@adma/backend"],
       "port": 3000
     },
     {

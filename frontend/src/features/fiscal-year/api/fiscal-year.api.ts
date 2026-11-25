@@ -1,53 +1,27 @@
 import { http } from '@/lib/axios';
-import type {
-  FiscalYearListQuery,
-  FiscalYearListResponse,
-  FiscalYearDetailResponse,
-  FiscalYearUpdateBody,
-} from '@/features/fiscal-year/types';
+import type { FiscalYear } from '@/types/planning';
 
-const BASE = '/fiscal-years';
-
-// ─── GET /fiscal-years ────────────────────────────────────────────────────────
-
-export async function getFiscalYearListApi(
-  params?: FiscalYearListQuery,
-): Promise<FiscalYearListResponse> {
-  const { data } = await http.get<FiscalYearListResponse>(BASE, { params });
-  return data;
+export interface CurrentFiscalYears {
+  /** next year: the plans being built / reviewed */
+  planning: FiscalYear | null;
+  /** this year: the plans being executed */
+  operating: FiscalYear | null;
 }
 
-// ─── GET /fiscal-years/:id ────────────────────────────────────────────────────
-
-export async function getFiscalYearDetailApi(id: string): Promise<FiscalYearDetailResponse> {
-  const { data } = await http.get<FiscalYearDetailResponse>(`${BASE}/${id}`);
-  return data;
+export interface FiscalYearUpdateBody {
+  targetBudgetPool?: number;
+  planningOpenDate?: string;
+  planningDeadlineDate?: string;
 }
 
-// ─── PATCH /fiscal-years/:id ─────────────────────────────────────────────────
+export const fiscalYearApi = {
+  current: () => http.get('/fiscal-years/current').then((r) => r.data.data as CurrentFiscalYears),
+  update: (id: string, body: FiscalYearUpdateBody) =>
+    http.patch(`/fiscal-years/${id}`, body).then((r) => r.data.data.fiscalYear as FiscalYear),
+  publish: (id: string) => http.post(`/fiscal-years/${id}/publish`).then((r) => r.data.data.fiscalYear as FiscalYear),
+};
 
-export async function updateFiscalYearApi(
-  id: string,
-  body: FiscalYearUpdateBody,
-): Promise<FiscalYearDetailResponse> {
-  const { data } = await http.patch<FiscalYearDetailResponse>(`${BASE}/${id}`, body);
-  return data;
-}
-
-// ─── POST /fiscal-years/:id/statuses/publish ─────────────────────────────────
-
-export async function publishFiscalYearApi(id: string): Promise<FiscalYearDetailResponse> {
-  const { data } = await http.post<FiscalYearDetailResponse>(`${BASE}/${id}/statuses/publish`);
-  return data;
-}
-
-// ─── PATCH /fiscal-years/:id (save as draft) ─────────────────────────────────
-// The backend has no /statuses/draft route: saving a draft is a plain update.
-
-export async function saveDraftFiscalYearApi(
-  id: string,
-  body: FiscalYearUpdateBody,
-): Promise<FiscalYearDetailResponse> {
-  const { data } = await http.patch<FiscalYearDetailResponse>(`${BASE}/${id}`, body);
-  return data;
-}
+export const fiscalYearKeys = {
+  all: ['fiscal-years'] as const,
+  current: () => [...fiscalYearKeys.all, 'current'] as const,
+};

@@ -1,3 +1,6 @@
+> **Quy ước năm (đã chốt):** `FY N` là ngân sách của năm N — lập kế hoạch trong năm N-1, vận hành trong năm N.
+> Tại mọi thời điểm: năm **planning** = năm hiện tại + 1, năm **operating** = năm hiện tại. Frontend không có dropdown chọn năm và không xem lại các năm cũ.
+
 # ADMA – Kế hoạch API (Plan → Review → Adjustment → bắt đầu Operation)
 
 Tài liệu để review trước khi code. Bám theo data model mới (16 bảng) và quy ước trong [backend/AGENTS.md](../backend/AGENTS.md):
@@ -63,16 +66,16 @@ Không có POST/DELETE. Plan được tạo tự động:
 ### 4.1 Vendor – tab Vendors
 | API | Ghi chú |
 |---|---|
-| `GET /vendors` (`ids, budgetPlanId, name, ...`) | Dropdown chọn vendor ở item / annual purchase |
-| `POST /vendors` `{ budgetPlanId, name, contactName?, phone?, email?, taxCode?, note? }` | 409 nếu trùng tên trong plan |
-| `PATCH /vendors/:id`, `DELETE /vendors/:id` | Xóa → 409 nếu đang được item / annual purchase dùng |
+| `GET /vendors` (`ids, createdById, q, name, ...`) | Vendor dùng chung toàn hệ thống: dropdown chọn vendor ở item / annual purchase, trang Vendors. Mọi user đã đăng nhập đều xem được |
+| `POST /vendors` `{ name, contactName?, phone?, email?, taxCode?, note? }` | Club owner / Chairman / FC (nút + ngay ở dropdown). 409 nếu trùng tên (không phân biệt hoa thường) |
+| `PATCH /vendors/:id`, `DELETE /vendors/:id` | Chỉ người tạo hoặc Chairman. Xóa → 409 nếu đang được item / annual purchase dùng |
 
-### 4.2 Item category – "Create breakdown" bằng cách gõ tên
+### 4.2 Item category – "Create breakdown" bằng cách gõ tên (thuộc event)
 | API | Ghi chú |
 |---|---|
-| `GET /item-categories` (`ids, budgetPlanId, name, sortOrder`) | Cây category ở màn Budget breakdown |
-| `POST /item-categories` `{ budgetPlanId, name }` | 409 nếu trùng tên |
-| `PATCH /item-categories/:id`, `DELETE /item-categories/:id` | Xóa → 409 nếu còn item |
+| `GET /item-categories` (`ids, eventId, name, sortOrder`) | Các category (breakdown) của một event ở màn Budget breakdown |
+| `POST /item-categories` `{ eventId, name }` | 409 nếu trùng tên trong event |
+| `PATCH /item-categories/:id`, `DELETE /item-categories/:id` | Xóa category kèm các item bên trong (item thuộc baseline đã duyệt thì soft delete) |
 
 ### 4.3 Event – Setup Plan / Create & Edit event (bước Info)
 | API | Ghi chú |
@@ -129,7 +132,7 @@ Server không tin danh sách gửi lên mà kiểm tra lại (`resolve-occurrenc
 | API | Ghi chú |
 |---|---|
 | `GET /items` (`ids, eventId, categoryId, vendorId, quantityMode, approvalState, ...`) | |
-| `POST /items` `{ eventId, categoryId, vendorId?, code?, name, description?, unit?, unitPrice, quantityMode, quantity, occurrenceIds? }` | `categoryId` / `vendorId` phải cùng plan. `occurrenceIds` bỏ trống = tất cả occurrence đang `PLANNED`; tạo item_selection trong cùng transaction |
+| `POST /items` `{ eventId, categoryId, vendorId?, code?, name, description?, unit?, unitPrice, quantityMode, quantity, occurrenceIds? }` | `categoryId` phải là category của chính event đó, `vendorId` là vendor bất kỳ còn hoạt động. `quantityMode` FIXED = `quantity` đơn vị / buổi; PER_PARTICIPANT = `quantity` đơn vị / người / buổi. `occurrenceIds` bỏ trống = tất cả occurrence đang `PLANNED`; tạo item_selection trong cùng transaction |
 | `PATCH /items/:id`, `DELETE /items/:id` | |
 | `GET /item-selections` (`ids, itemId, occurrenceId`) | Ma trận item × buổi |
 | `PUT /item-selections` `{ itemId, selections: [{ occurrenceId, quantityOverride? }] }` | Thay toàn bộ danh sách buổi của 1 item (checkbox trên UI). Occurrence phải thuộc cùng event |
@@ -138,7 +141,7 @@ Server không tin danh sách gửi lên mà kiểm tra lại (`resolve-occurrenc
 ### 4.7 Annual purchase – tab Annual Purchases
 | API | Ghi chú |
 |---|---|
-| `GET /annual-purchase-items` (`ids, budgetPlanId, categoryId, vendorId, expectedMonth, approvalState, ...`) | |
+| `GET /annual-purchase-items` (`ids, budgetPlanId, vendorId, expectedMonth, approvalState, ...`) | |
 | `POST /annual-purchase-items`, `PATCH /annual-purchase-items/:id`, `DELETE /annual-purchase-items/:id` | |
 
 ## 5. Submission – nút Submit Plan / View Feedback & Adjustment
@@ -184,18 +187,17 @@ Server không tin danh sách gửi lên mà kiểm tra lại (`resolve-occurrenc
 
 1. **EVENT có `UK(budget_plan_id, code)` nhưng không có cột `code`** trong diagram. Entity hiện **không có `code`**. Nếu cần mã kiểu `EVT-2026-001` để hiển thị thì thêm cột vào.
 2. **ITEM đã bỏ `apply_to`**: một item áp vào những buổi nằm trong `item_selection`. Đề xuất: tạo item mà không chọn buổi thì mặc định chọn tất cả buổi; thêm buổi mới sau đó thì **không** tự gắn vào item cũ, chỉ cảnh báo ở validation. OK không?
-3. **FISCAL_YEAR không còn ngày vận hành**: kiểm tra ngày event theo năm N+1 (01/01 → 31/12) có đúng không?
+3. ~~FISCAL_YEAR không còn ngày vận hành~~ → đã chốt: ngày event phải nằm trong năm N của FY N (01/01 → 31/12).
 4. **Role**: diagram ghi `FC`, code đang là `FINANCIAL_CONTROLLER`. Entity giữ nguyên enum hiện tại.
 5. Unique tên vendor / category: entity dùng unique phân biệt hoa thường; migration nên dùng `lower(name)` (đã có trong `docs/database-redesign/schema.sql`).
 
-## 9. Hiện trạng code (sau bước chỉnh entity)
+## 9. Hiện trạng code
 
-- Entity đã khớp diagram: `club`, `user` (giữ nguyên), `fiscal_year`, `budget_plan`, `event` (có `recurrence_rule` JSONB), `occurrence`*, `agenda_item`, `assignment`*, `vendor`, `item_category`*, `item`*, `item_selection`*, `annual_purchase_item`, `review_submission`*, `review_item`*, `review_comment`* (*: mới). Kèm theo `BaseTimestampEntity` (cho bảng không soft delete), `numericTransformer` và enum `ApprovalState`.
-- **Event module đã xong** theo plan (CRUD + lưu `occurrences` do FE gửi, hoặc tự sinh khi không gửi), có test cho `generate-dates` và `resolve-occurrences`.
-- **Frontend**: đã có `generateDates`, `eventSchedule` và hook `useEventSchedule`, nhưng **chưa gắn vào `CreateEventPage`** (trang này vẫn gọi API cũ).
-- **Chưa build được**: service của fiscal-year, vendor, agenda-item, budget-plan vẫn dùng cột cũ. Sẽ viết lại theo plan này.
-- Đã xóa `POST /recurrence-previews`. Đã xóa các module cũ: `budget-plan-version`, `event-identity`, `recurrence-exception`, `planned-occurrence-item`, `event-item`, `item-breakdown`, `contributor-assignment`, `recurrence-rule`.
-- Branch này chưa có thư mục migration → cần tạo migration mới cho schema.
+- **Backend xong theo plan này** (`backend/src/modules/*`, `common/access`): fiscal-year, budget-plan, vendor, item-category, event, occurrence (GET), agenda-item, assignment, item, item-selection, annual-purchase-item, review (submissions / review-items / comments / queue), jobs (year rollover + reconcile). Quyền dùng chung ở `PlanAccessService`; nội dung plan / snapshot ở `PlanDataService`; diff ở `snapshot-diff.ts`.
+- **Migration** `database/migrations/1725400000000-NewPlanningModel.ts` (đã chạy trên Neon) + **seed** `database/seeds/demo.seed.ts` (5 club, đủ role, FY năm nay OPERATING + năm sau PLANNING, plan rỗng cho mỗi club).
+- **Test**: `npm test` trong backend (17 test: sinh ngày, kiểm tra occurrences, budget, diff).
+- **Frontend**: sidebar + route theo role; Setup Plan / event editor (ngày sinh ở FE) / Feedback & Adjustment (club); Approval Queue / Submissions / Plan review / Event review với hover request change (chairman). Chưa đụng phần event operation.
+- Job 3, 4 (nhắc hạn, đóng buổi) chưa làm: cần module notification và phần operation.
 
 ## 10. Thứ tự implement đề xuất
 
@@ -212,7 +214,7 @@ Chạy bằng `@nestjs/schedule`, theo giờ `Asia/Ho_Chi_Minh`. Mọi job phả
 
 | # | Job | Lịch | Việc làm |
 |---|---|---|---|
-| 1 | **Year rollover** | 00:00 ngày 1/1 (và chạy lại lúc khởi động nếu kỳ này chưa chạy) | Gọi năm mới là N. ① Tạo `fiscal_year` N ở `DRAFT` (ngày mặc định: `planning_open_date = 01/01/N`, `planning_deadline_date = 15/12/N`, `target_budget_pool = 0`; chairman chỉnh rồi publish). ② Tạo `budget_plan` DRAFT (code `BP-<N>-<club>`) cho mọi club ACTIVE. ③ FY N-1 `PLANNING → OPERATING`: plan `APPROVED → OPERATING`, occurrence `PLANNED → SCHEDULED`; submission còn `PENDING/IN_REVIEW` → `WITHDRAWN`; plan chưa được duyệt thì không vận hành (giữ trạng thái, báo cho chairman). ④ FY N-2 `OPERATING → CLOSED`, plan `OPERATING → CLOSED` |
+| 1 | **Year rollover** | 00:00 ngày 1/1 (và chạy lại lúc khởi động nếu kỳ này chưa chạy) | Năm mới là Y. ① Tạo `fiscal_year` Y+1 ở `DRAFT` (mặc định `planning_open_date = 01/01/Y`, `planning_deadline_date = 15/12/Y`, `target_budget_pool = 0`; chairman chỉnh rồi publish). ② Tạo `budget_plan` DRAFT (code `BP-<Y+1>-<club>`) cho mọi club ACTIVE. ③ FY Y `PLANNING → OPERATING`: plan `APPROVED → OPERATING`, occurrence `PLANNED → SCHEDULED`; submission còn `PENDING/IN_REVIEW` → `WITHDRAWN`; plan chưa được duyệt thì không vận hành. ④ FY Y-1 `OPERATING → CLOSED`, plan `OPERATING → CLOSED` |
 | 2 | **Club plan reconcile** | Hằng ngày 00:10 | Club ACTIVE nào chưa có plan cho năm hiện tại thì tạo (bù cho trường hợp tạo club mà bước tạo plan bị lỗi). Việc tạo plan chính vẫn nằm trong `ClubService.create` để club mới có plan ngay |
 | 3 | **Nhắc hạn nộp** | Hằng ngày 08:00 | Trước `planning_deadline_date` 7 ngày và 1 ngày: nhắc club có plan còn `DRAFT / CHANGES_REQUESTED`. Cần có module notification (chưa có trong data model) |
 | 4 | **Đóng buổi đã qua** (giai đoạn vận hành) | Hằng ngày 01:00 | Occurrence `SCHEDULED` đã qua ngày mà chưa được cập nhật thì nhắc club cập nhật `COMPLETED / CANCELLED`. Để khi làm phần operation |

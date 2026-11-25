@@ -1,10 +1,9 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowRight, CheckCircle2, ClipboardList, Clock3, FileWarning, RotateCcw, Search } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ClipboardList, Clock3, FileWarning, History, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useReviewQueue } from '../hooks/useReviewPlans';
+import { useReviewQueueRows } from '../hooks/useReviewPlans';
 import { useQueueFilters, type QueueFilter } from '../hooks/useQueueFilters';
-import { useReviewStore } from '../store/useReviewStore';
 import { formatDateTime, formatVnd, percent } from '../utils/review';
 import type { PlanQueueStatus } from '../types';
 import { Breadcrumbs, ProgressBar, QueueStatusBadge } from './ReviewParts';
@@ -59,16 +58,13 @@ function KpiCard({
 /** Approval Queue: the budget plan of every club for the fiscal year (one plan per club). */
 export function ApprovalQueueList() {
   const navigate = useNavigate();
-  const queue = useReviewQueue();
-  const resetAll = useReviewStore((s) => s.resetAll);
+  const { rows: queue, fiscalYear: fy, isLoading, isError } = useReviewQueueRows();
   const { status, search, setStatus, setSearch } = useQueueFilters();
 
-  const fiscalYear = queue[0]?.plan.fiscalYear;
+  const fiscalYear = fy?.year;
   const count = (s: PlanQueueStatus) => queue.filter((q) => q.status === s).length;
   const awaiting = count('PENDING_REVIEW') + count('IN_REVIEW');
-  const requested = queue
-    .filter((q) => q.status !== 'NOT_SUBMITTED')
-    .reduce((sum, q) => sum + q.stats.eventsTotal + q.stats.annualTotal, 0);
+  const requested = queue.reduce((sum, q) => sum + Number(q.row.latestSubmission?.snapshotTotal ?? 0), 0);
 
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -77,11 +73,11 @@ export function ApprovalQueueList() {
       .filter(
         (q) =>
           !term ||
-          q.plan.club.name.toLowerCase().includes(term) ||
-          q.plan.code.toLowerCase().includes(term) ||
-          q.plan.club.ownerName.toLowerCase().includes(term),
+          q.row.clubName.toLowerCase().includes(term) ||
+          q.row.planCode.toLowerCase().includes(term) ||
+          q.ownerName.toLowerCase().includes(term),
       )
-      .sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.plan.club.name.localeCompare(b.plan.club.name));
+      .sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.row.clubName.localeCompare(b.row.clubName));
   }, [queue, status, search]);
 
   return (
@@ -98,12 +94,11 @@ export function ApprovalQueueList() {
         </div>
         <button
           type="button"
-          onClick={resetAll}
-          title="Forget the decisions made in this browser (demo data)"
+          onClick={() => navigate('/submissions')}
           className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-text-muted border border-[#E2E8F0] rounded-md hover:bg-white hover:text-text-primary"
         >
-          <RotateCcw size={13} />
-          Reset demo
+          <History size={13} />
+          Submission history
         </button>
       </div>
 
@@ -135,7 +130,7 @@ export function ApprovalQueueList() {
           tone="bg-[#EEF5F4] text-[#103633]"
           label="Requested budget"
           value={`${formatVnd(requested)} ₫`}
-          hint="All submitted plans"
+          hint="Latest submission of every club"
         />
       </div>
 
@@ -194,53 +189,61 @@ export function ApprovalQueueList() {
               <span className="text-right">Action</span>
             </div>
 
-            {rows.map(({ plan, stats, status: s }) => {
-              const submitted = s !== 'NOT_SUBMITTED';
-              const progress = percent(stats.unitsApproved, stats.units);
-              const actionLabel = s === 'APPROVED' || s === 'REJECTED' ? 'View' : 'Review';
+            {isLoading && <div className="py-12 text-center text-[13px] text-text-muted">Loading…</div>}
+            {isError && <div className="py-12 text-center text-[13px] text-[#C53030]">Could not load the queue.</div>}
+            {rows.map(({ row, status: s, ownerName }) => {
+              const sub = row.latestSubmission;
+              const submitted = Boolean(sub);
+              const progress = row.progress ? percent(row.progress.approved, row.progress.total) : 0;
+              const open = () => sub && navigate(`/approval-queue/${sub.id}`);
+              const actionLabel = s === 'PENDING_REVIEW' || s === 'IN_REVIEW' ? 'Review' : 'View';
+              const initials = row.clubName
+                .split(' ')
+                .map((w) => w[0])
+                .join('')
+                .slice(0, 3)
+                .toUpperCase();
               return (
                 <div
-                  key={plan.id}
-                  onClick={() => submitted && navigate(`/approval-queue/${plan.id}`)}
+                  key={row.budgetPlanId}
+                  onClick={open}
                   className={cn(
                     `grid ${GRID} gap-3 px-4 py-3 border-b border-[#F1F5F5] items-center text-[13px]`,
                     submitted ? 'cursor-pointer hover:bg-[#F9FCFC]' : 'opacity-70',
                   )}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="size-9 rounded-full bg-[#103633] text-white flex items-center justify-center text-[11px] font-bold shrink-0">
-                      {plan.club.code}
-                    </div>
+                    <div className="size-9 rounded-full bg-[#103633] text-white flex items-center justify-center text-[11px] font-bold shrink-0">{initials}</div>
                     <div className="min-w-0">
-                      <p className="font-semibold text-text-primary truncate">{plan.club.name}</p>
-                      <p className="text-[11px] text-text-muted truncate">Owner: {plan.club.ownerName}</p>
+                      <p className="font-semibold text-text-primary truncate">{row.clubName}</p>
+                      <p className="text-[11px] text-text-muted truncate">Owner: {ownerName}</p>
                     </div>
                   </div>
                   <div>
-                    <p className="font-mono text-[12px] font-semibold text-text-primary">{plan.code}</p>
-                    <p className="text-[11px] text-text-muted">Version {plan.versionNo}</p>
+                    <p className="font-mono text-[12px] font-semibold text-text-primary">{row.planCode}</p>
+                    <p className="text-[11px] text-text-muted">
+                      {sub
+                        ? `Round #${sub.sequenceNo} · ${sub.submitType === 'ORIGIN' ? 'Original' : sub.submitType === 'RESUBMIT' ? 'Resubmit' : 'Adjustment'}`
+                        : 'Not submitted'}
+                    </p>
                   </div>
-                  <span className="text-[12px] text-text-secondary">
-                    {plan.submittedAt ? formatDateTime(plan.submittedAt) : '—'}
-                  </span>
-                  <span className="text-center text-text-secondary">{submitted ? plan.events.length : '—'}</span>
-                  <span className="text-center text-text-secondary">{submitted ? plan.annualPurchases.length : '—'}</span>
-                  <span className="text-right font-mono font-semibold text-text-primary">
-                    {submitted ? `${formatVnd(stats.eventsTotal + stats.annualTotal)} ₫` : '—'}
-                  </span>
+                  <span className="text-[12px] text-text-secondary">{sub ? formatDateTime(sub.submittedAt) : '—'}</span>
+                  <span className="text-center text-text-secondary">{row.eventCount}</span>
+                  <span className="text-center text-text-secondary">{row.annualPurchaseCount}</span>
+                  <span className="text-right font-mono font-semibold text-text-primary">{sub ? `${formatVnd(Number(sub.snapshotTotal))} ₫` : '—'}</span>
                   <div>
-                    {submitted ? (
+                    {submitted && row.progress ? (
                       <>
                         <div className="flex items-center justify-between text-[11px] text-text-muted mb-1">
                           <span>
-                            {stats.unitsApproved}/{stats.units} approved
+                            {row.progress.approved}/{row.progress.total} approved
                           </span>
                           <span className="font-mono">{progress}%</span>
                         </div>
                         <ProgressBar value={progress} />
                       </>
                     ) : (
-                      <span className="text-[11px] text-text-muted">Draft in progress</span>
+                      <span className="text-[11px] text-text-muted">{submitted ? '—' : 'Draft in progress'}</span>
                     )}
                   </div>
                   <span>
@@ -252,7 +255,7 @@ export function ApprovalQueueList() {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          navigate(`/approval-queue/${plan.id}`);
+                          open();
                         }}
                         className={cn(
                           'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-semibold',

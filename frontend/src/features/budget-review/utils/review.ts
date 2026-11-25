@@ -1,44 +1,17 @@
-import type {
-  EventSectionKey,
-  PlanQueueStatus,
-  ReviewAnnualItem,
-  ReviewBudgetItem,
-  ReviewComment,
-  ReviewDecision,
-  ReviewEvent,
-  ReviewPlan,
-} from '../types';
+import type { EventSectionKey, ReviewAnnualItem, ReviewBudgetItem, ReviewDecision, ReviewEvent, ReviewPlan } from '../types';
 
-export const SECTION_KEYS: EventSectionKey[] = ['basic', 'recurrence', 'agenda', 'contributors'];
+export const SECTION_KEYS: EventSectionKey[] = ['basic', 'recurrence', 'agenda', 'contributors', 'vendors'];
+
+/** Event fields the Chairman can request a change on, by section (backend REVIEWABLE_FIELDS.EVENT). */
+export const SECTION_FIELDS: Record<EventSectionKey, readonly string[]> = {
+  basic: ['title', 'description', 'location', 'expectedParticipants'],
+  recurrence: ['schedule', 'startTime'],
+  agenda: ['agendaItems'],
+  contributors: ['assignments'],
+  vendors: [],
+};
 
 export const sectionKey = (eventId: string, section: EventSectionKey) => `${eventId}:${section}`;
-
-interface Overrides {
-  decisions: Record<string, ReviewDecision>;
-  comments: Record<string, ReviewComment[]>;
-  planStatus: Record<string, PlanQueueStatus>;
-}
-
-/** The plan with the reviewer's decisions and comments applied. */
-export function resolvePlan(plan: ReviewPlan, o: Overrides): ReviewPlan {
-  const withItem = <T extends ReviewBudgetItem | ReviewAnnualItem>(item: T): T => ({
-    ...item,
-    decision: o.decisions[item.id] ?? item.decision,
-    comments: [...item.comments, ...(o.comments[item.id] ?? [])],
-  });
-
-  return {
-    ...plan,
-    events: plan.events.map((e) => ({
-      ...e,
-      sections: Object.fromEntries(
-        SECTION_KEYS.map((k) => [k, o.decisions[sectionKey(e.id, k)] ?? e.sections[k]]),
-      ) as ReviewEvent['sections'],
-      folders: e.folders.map((f) => ({ ...f, items: f.items.map(withItem) })),
-    })),
-    annualPurchases: plan.annualPurchases.map(withItem),
-  };
-}
 
 export const lineTotal = (i: ReviewBudgetItem) => i.unitPrice * i.quantity * i.sessionsIncluded;
 export const annualTotal = (i: ReviewAnnualItem) => i.unitPrice * i.quantity;
@@ -98,19 +71,6 @@ export function planStats(plan: ReviewPlan) {
     eventsTotal: events.reduce((s, e) => s + e.total, 0),
     annualTotal: plan.annualPurchases.reduce((s, a) => s + annualTotal(a), 0),
   };
-}
-
-/** Status shown in the queue: an explicit outcome wins, otherwise "in review" once something was decided. */
-export function queueStatus(plan: ReviewPlan, o: Overrides): PlanQueueStatus {
-  const explicit = o.planStatus[plan.id];
-  if (explicit) return explicit;
-  if (plan.status !== 'PENDING_REVIEW') return plan.status;
-  const touched =
-    plan.annualPurchases.some((a) => o.decisions[a.id]) ||
-    plan.events.some(
-      (e) => SECTION_KEYS.some((k) => o.decisions[sectionKey(e.id, k)]) || e.folders.some((f) => f.items.some((i) => o.decisions[i.id])),
-    );
-  return touched ? 'IN_REVIEW' : 'PENDING_REVIEW';
 }
 
 export const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0);

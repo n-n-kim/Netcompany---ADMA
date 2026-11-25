@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Pagination } from '../api/api.types';
+import type { Pagination } from '@/types/planning';
 
 /** Page numbers to show: first, last, and a window around the current page, with gaps as null. */
 function pageWindow(page: number, totalPages: number): Array<number | null> {

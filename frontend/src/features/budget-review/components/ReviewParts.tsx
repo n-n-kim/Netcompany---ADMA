@@ -77,12 +77,19 @@ export function Breadcrumbs({ items }: { items: Array<{ label: string; to?: stri
   );
 }
 
-export function CommentCount({ count }: { count: number }) {
+export function CommentCount({ count, onClick }: { count: number; onClick?: () => void }) {
   return (
-    <span className={cn('inline-flex items-center gap-1 text-[12px]', count ? 'text-[#2D3748]' : 'text-[#A0AEC0]')}>
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+      className={cn('inline-flex items-center gap-1 text-[12px]', count ? 'text-[#2D3748] hover:text-[#103633]' : 'text-[#A0AEC0]', !onClick && 'cursor-default')}
+    >
       <MessageSquare size={13} />
       {count}
-    </span>
+    </button>
   );
 }
 
@@ -135,17 +142,22 @@ export function Modal({
   );
 }
 
-/** Ask the club for a change: the reason becomes a comment on the item. */
+/** Ask the club for a change. With `fields`, the Chairman picks which field (or the whole object). */
 export function RequestChangeDialog({
   subject,
+  fields,
+  defaultField = null,
   onCancel,
   onSubmit,
 }: {
   subject: string;
+  fields?: Array<{ value: string; label: string }>;
+  defaultField?: string | null;
   onCancel: () => void;
-  onSubmit: (message: string) => void;
+  onSubmit: (message: string, field: string | null) => void;
 }) {
   const [message, setMessage] = useState('');
+  const [field, setField] = useState<string | null>(defaultField);
   return (
     <Modal
       title="Request change"
@@ -159,7 +171,7 @@ export function RequestChangeDialog({
           <button
             type="button"
             disabled={!message.trim()}
-            onClick={() => onSubmit(message.trim())}
+            onClick={() => onSubmit(message.trim(), field)}
             className={cn(
               'px-4 py-2 text-[12px] font-bold text-white rounded-md',
               message.trim() ? 'bg-[#C05621] hover:bg-[#9C4221]' : 'bg-[#A0AEC0] cursor-not-allowed',
@@ -170,10 +182,26 @@ export function RequestChangeDialog({
         </>
       }
     >
-      <div className="p-5 flex flex-col gap-2">
+      <div className="p-5 flex flex-col gap-3">
         <p className="text-[13px] text-[#4A5568]">
           What should the club change in <strong className="text-[#181c1e]">{subject}</strong>?
         </p>
+        {fields && fields.length > 0 && (
+          <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+            Field
+            <select
+              value={field ?? ''}
+              onChange={(e) => setField(e.target.value || null)}
+              className="rounded-md border border-[#E2E8F0] px-3 py-2 text-[13px] font-normal normal-case tracking-normal text-text-primary focus:outline-none focus:border-[#103633]"
+            >
+              {fields.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <textarea
           autoFocus
           rows={4}
@@ -182,6 +210,134 @@ export function RequestChangeDialog({
           placeholder="e.g. Please get a second quotation, the unit price is above the usual range."
           className="w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-[13px] focus:outline-none focus:border-[#103633] focus:ring-1 focus:ring-[#103633] resize-none"
         />
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * A reviewed value. Hovering it shows "Request change" (Chairman, open review);
+ * an open request on it is shown under the value as a Chairman note.
+ */
+export function RequestableField({
+  label,
+  children,
+  mono,
+  request,
+  changed,
+  canRequest,
+  onRequest,
+  onUndo,
+  className,
+}: {
+  label: string;
+  children: React.ReactNode;
+  mono?: boolean;
+  request?: { reviewItemId: string; comment: string };
+  changed?: boolean;
+  canRequest: boolean;
+  onRequest: () => void;
+  onUndo?: (reviewItemId: string) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        'group relative rounded-md border px-3.5 py-3 transition-colors',
+        request ? 'border-[#F6AD55] bg-[#FFFAF0]' : 'border-[#EDF2F7] bg-[#FAFCFC]',
+        canRequest && !request && 'hover:border-[#F6AD55]',
+        className,
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">{label}</p>
+        <span className="flex items-center gap-1.5">
+          {changed && (
+            <span className="rounded border border-[#90CDF4] bg-[#EBF8FF] px-1.5 py-px text-[9px] font-bold uppercase text-[#2B6CB0]">Changed</span>
+          )}
+          {request && (
+            <span className="rounded border border-[#F6AD55] bg-[#FEEBC8] px-1.5 py-px text-[9px] font-bold uppercase text-[#9C4221]">
+              Change requested
+            </span>
+          )}
+          {canRequest && !request && (
+            <button
+              type="button"
+              onClick={onRequest}
+              className="opacity-0 group-hover:opacity-100 flex items-center gap-1 rounded border border-[#FBD38D] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#9C4221] hover:bg-[#FEEBC8] transition-opacity"
+            >
+              Request change
+            </button>
+          )}
+        </span>
+      </div>
+      <div className={cn('mt-1 text-[13px] font-semibold text-text-primary', mono && 'font-mono text-[#2F855A]')}>{children}</div>
+      {request && (
+        <div className="mt-2 flex items-start justify-between gap-2 rounded border border-[#FBD38D] bg-white px-2.5 py-1.5 text-[12px] text-[#744210]">
+          <span>
+            <strong>Chairman note:</strong> {request.comment}
+          </span>
+          {canRequest && onUndo && (
+            <button type="button" onClick={() => onUndo(request.reviewItemId)} className="shrink-0 text-[11px] font-semibold text-[#718096] hover:text-[#C53030]">
+              Undo
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Comments of one reviewed object: the Chairman's requests and the replies, with a reply box. */
+export function CommentsDialog({
+  subject,
+  comments,
+  canReply,
+  onReply,
+  onClose,
+}: {
+  subject: string;
+  comments: Array<{ id: string; author: string; message: string; createdAt: string }>;
+  canReply: boolean;
+  onReply: (message: string) => void;
+  onClose: () => void;
+}) {
+  const [message, setMessage] = useState('');
+  return (
+    <Modal title={`Comments: ${subject}`} onClose={onClose} width="max-w-lg">
+      <div className="p-5 flex flex-col gap-3">
+        {comments.length === 0 && <p className="text-[13px] text-text-muted">No comment yet.</p>}
+        {comments.map((c) => (
+          <div key={c.id} className="rounded-md border border-[#EDF2F7] bg-[#FAFCFC] px-3 py-2">
+            <p className="flex items-center justify-between text-[11px] text-text-muted">
+              <span className="font-semibold text-text-primary">{c.author}</span>
+              {new Date(c.createdAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+            </p>
+            <p className="mt-1 text-[13px] text-[#2D3748] whitespace-pre-wrap">{c.message}</p>
+          </div>
+        ))}
+        {canReply && (
+          <div className="flex items-end gap-2">
+            <textarea
+              rows={2}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Write a reply…"
+              className="flex-1 rounded-md border border-[#E2E8F0] px-3 py-2 text-[13px] focus:outline-none focus:border-[#103633] resize-none"
+            />
+            <button
+              type="button"
+              disabled={!message.trim()}
+              onClick={() => {
+                onReply(message.trim());
+                setMessage('');
+              }}
+              className="px-4 py-2 text-[12px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] disabled:bg-[#A0AEC0]"
+            >
+              Send
+            </button>
+          </div>
+        )}
       </div>
     </Modal>
   );

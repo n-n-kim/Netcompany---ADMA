@@ -1,18 +1,12 @@
 import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
 import { BaseEntity } from 'src/common/entities/base.entity';
-import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
+import { User } from '../../user/entities/user.entity';
+import { Club } from '../../club/entities/club.entity';
 
-/** Supplier list of a plan. Items and annual purchases pick from it. */
+/** Supplier shared by the whole system. Event items and annual purchases of every plan pick from it. */
 @Entity('vendor')
-@Unique(['budgetPlanId', 'name'])
+@Unique(['name'])
 export class Vendor extends BaseEntity {
-  @Column({ type: 'uuid', name: 'budget_plan_id' })
-  budgetPlanId: string;
-
-  @ManyToOne(() => BudgetPlan, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'budget_plan_id' })
-  budgetPlan?: BudgetPlan;
-
   @Column({ type: 'varchar', length: 200 })
   name: string;
 
@@ -25,9 +19,22 @@ export class Vendor extends BaseEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   email: string | null;
 
-  @Column({ type: 'varchar', length: 30, name: 'tax_code', nullable: true })
-  taxCode: string | null;
-
   @Column({ type: 'text', nullable: true })
   note: string | null;
+
+  /** Club of the person who added it: anyone of that club (and the Chairman) can edit or delete it. */
+  @Column({ type: 'uuid', name: 'club_id', nullable: true })
+  clubId: string | null;
+
+  @ManyToOne(() => Club, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'club_id' })
+  club?: Club | null;
+
+  /** Who added the vendor. */
+  @Column({ type: 'uuid', name: 'created_by', nullable: true })
+  createdById: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'created_by' })
+  createdBy?: User | null;
 }

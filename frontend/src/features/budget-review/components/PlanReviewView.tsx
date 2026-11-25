@@ -16,11 +16,13 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useReviewPlan } from '../hooks/useReviewPlans';
-import { annualTotal, formatVnd, percent, planStats, sectionKey, SECTION_KEYS } from '../utils/review';
+import { FIELD_LABELS, REVIEWABLE_FIELDS } from '@/types/planning';
+import { annualTotal, formatVnd, percent, planStats, SECTION_KEYS } from '../utils/review';
 import type { ReviewAnnualItem, ReviewPlan } from '../types';
 import {
   Breadcrumbs,
   CommentCount,
+  CommentsDialog,
   ConfirmDialog,
   DecisionBadge,
   Modal,
@@ -332,6 +334,7 @@ function AnnualTab({
   onApprove,
   onRequestChange,
   onUndo,
+  onComments,
 }: {
   items: ReviewAnnualItem[];
   total: number;
@@ -339,6 +342,7 @@ function AnnualTab({
   onApprove: (item: ReviewAnnualItem) => void;
   onRequestChange: (item: ReviewAnnualItem) => void;
   onUndo: (item: ReviewAnnualItem) => void;
+  onComments: (item: ReviewAnnualItem) => void;
 }) {
   const GRID = 'grid-cols-[1fr_70px_150px_100px_150px_220px]';
   return (
@@ -370,16 +374,28 @@ function AnnualTab({
           )}
         >
           <div>
-            <p className="font-bold text-text-primary">{item.name}</p>
+            <p className="flex items-center gap-1.5 font-bold text-text-primary">
+              {item.name}
+              {item.change && (
+                <span className="rounded border border-[#90CDF4] bg-[#EBF8FF] px-1.5 py-px text-[9px] font-bold uppercase text-[#2B6CB0]">
+                  {item.change === 'ADDED' ? 'New' : 'Changed'}
+                </span>
+              )}
+            </p>
             <p className="text-[11px] text-text-muted">
               <span className="font-mono">{item.code}</span>
               {item.vendor && ` · ${item.vendor}`}
             </p>
+            {item.requests.map((r) => (
+              <p key={r.reviewItemId} className="mt-1 rounded border border-[#FBD38D] bg-[#FFFAF0] px-2 py-1 text-[11px] text-[#744210]">
+                <strong>{r.field ? FIELD_LABELS[r.field] ?? r.field : 'Item'}:</strong> {r.comment}
+              </p>
+            ))}
           </div>
           <span className="text-center font-mono">{item.quantity}</span>
           <span className="text-right font-mono font-semibold">{formatVnd(annualTotal(item))}</span>
           <span className="text-center">
-            <CommentCount count={item.comments.length} />
+            <CommentCount count={item.comments.length} onClick={() => onComments(item)} />
           </span>
           <span className="text-center">
             <DecisionBadge decision={item.decision} />
@@ -413,25 +429,30 @@ function AnnualTab({
 
 export function PlanReviewView({ planId }: { planId: string }) {
   const navigate = useNavigate();
-  const { entry, store } = useReviewPlan(planId);
+  const { entry, store, isLoading } = useReviewPlan(planId);
   const [tab, setTab] = useState<Tab>('events');
   const [showChecklist, setShowChecklist] = useState(false);
-  const [confirm, setConfirm] = useState<'approve' | 'reject' | null>(null);
+  const [confirm, setConfirm] = useState<'approve' | 'reject' | 'send' | null>(null);
   const [changeFor, setChangeFor] = useState<ReviewAnnualItem | null>(null);
+  const [commentsFor, setCommentsFor] = useState<ReviewAnnualItem | null>(null);
+  const [note, setNote] = useState('');
 
+  if (isLoading) return <p className="py-16 text-center text-[13px] text-text-muted">Loading…</p>;
   if (!entry) {
-    return <p className="py-16 text-center text-[13px] text-text-muted">This budget plan does not exist.</p>;
+    return <p className="py-16 text-center text-[13px] text-text-muted">This submission does not exist.</p>;
   }
 
   const { plan, stats, status } = entry;
-  const locked = status === 'APPROVED' || status === 'REJECTED';
+  const locked = entry.locked;
   const progress = percent(stats.unitsApproved, stats.units);
   const reviewEvent = (eventId: string) => navigate(`/approval-queue/${plan.id}/events/${eventId}`);
-
-  const everyKey = () => [
-    ...plan.annualPurchases.map((a) => a.id),
-    ...plan.events.flatMap((e) => [...SECTION_KEYS.map((k) => sectionKey(e.id, k)), ...e.folders.flatMap((f) => f.items.map((i) => i.id))]),
-  ];
+  const typeLabel = plan.submitType === 'ORIGIN' ? 'First submission' : plan.submitType === 'RESUBMIT' ? 'Resubmission' : 'Adjustment request';
+  const finish = (message: string) => () => {
+    setConfirm(null);
+    setNote('');
+    toast.success(message);
+    navigate('/approval-queue');
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -444,7 +465,7 @@ export function PlanReviewView({ planId }: { planId: string }) {
           <h1 className="text-[22px] font-bold tracking-tight text-text-primary">{plan.club.name}</h1>
           <QueueStatusBadge status={status} />
           <span className="text-[12px] text-text-muted">
-            FY{plan.fiscalYear} · Version {plan.versionNo}
+            <span className="font-mono">{plan.code}</span> · FY{plan.fiscalYear} · Round #{plan.versionNo} · {typeLabel}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -460,10 +481,7 @@ export function PlanReviewView({ planId }: { planId: string }) {
             type="button"
             disabled={locked || stats.changeRequests === 0}
             title={stats.changeRequests === 0 ? 'Request a change on at least one item first' : undefined}
-            onClick={() => {
-              store.setPlanStatus(plan.id, 'CHANGES_REQUESTED');
-              toast.success(`${stats.changeRequests} change request(s) sent to ${plan.club.name}.`);
-            }}
+            onClick={() => setConfirm('send')}
             className="flex items-center gap-1.5 px-3.5 py-2 text-[12px] font-semibold rounded-md border border-[#FBD38D] bg-[#FFFAF0] text-[#9C4221] hover:bg-[#FEEBC8] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ListTodo size={14} /> Submit All Request Changes
@@ -517,11 +535,40 @@ export function PlanReviewView({ planId }: { planId: string }) {
         </div>
       </div>
 
+      {plan.clubNote && (
+        <div className="rounded-md px-4 py-3 text-[13px] border bg-[#F7FAFA] border-[#E2E8F0] text-[#2D3748]">
+          <strong>Club note:</strong> {plan.clubNote}
+        </div>
+      )}
+
       {locked && (
-        <div className={cn('rounded-md px-4 py-3 text-[13px] border', status === 'APPROVED' ? 'bg-[#F0FFF4] border-[#C6F6D5] text-[#276749]' : 'bg-[#FFF5F5] border-[#FED7D7] text-[#9B2C2C]')}>
+        <div
+          className={cn(
+            'rounded-md px-4 py-3 text-[13px] border',
+            status === 'APPROVED'
+              ? 'bg-[#F0FFF4] border-[#C6F6D5] text-[#276749]'
+              : status === 'REJECTED'
+                ? 'bg-[#FFF5F5] border-[#FED7D7] text-[#9B2C2C]'
+                : 'bg-[#F7FAFA] border-[#E2E8F0] text-[#4A5568]',
+          )}
+        >
           {status === 'APPROVED'
-            ? 'This plan is approved. Its events and purchases are read-only.'
-            : 'This plan was rejected. The club has to submit a new version.'}
+            ? 'This submission is approved. It is read-only.'
+            : status === 'REJECTED'
+              ? plan.submitType === 'ADDITION'
+                ? 'This adjustment request was rejected: the plan went back to its approved version.'
+                : 'This submission was rejected.'
+              : status === 'CHANGES_REQUESTED'
+                ? 'Change requests were sent to the club. Waiting for the resubmission.'
+                : entry.submission.status === 'WITHDRAWN'
+                  ? 'The club withdrew this submission.'
+                  : 'Read-only: only the Chairman reviews submissions.'}
+          {plan.decisionNote && (
+            <>
+              <br />
+              <strong>Decision note:</strong> {plan.decisionNote}
+            </>
+          )}
         </div>
       )}
 
@@ -556,12 +603,10 @@ export function PlanReviewView({ planId }: { planId: string }) {
           items={plan.annualPurchases}
           total={stats.annualTotal}
           locked={locked}
-          onApprove={(item) => {
-            store.decide(item.id, 'APPROVED');
-            toast.success(`${item.name} approved.`);
-          }}
+          onApprove={(item) => store.decide(item.id, 'APPROVED')}
           onRequestChange={setChangeFor}
           onUndo={(item) => store.decide(item.id, 'PENDING')}
+          onComments={setCommentsFor}
         />
       )}
 
@@ -581,13 +626,48 @@ export function PlanReviewView({ planId }: { planId: string }) {
       {changeFor && (
         <RequestChangeDialog
           subject={changeFor.name}
+          fields={[{ value: '', label: 'Whole item' }, ...REVIEWABLE_FIELDS.ANNUAL_PURCHASE_ITEM.map((f) => ({ value: f, label: FIELD_LABELS[f] ?? f }))]}
           onCancel={() => setChangeFor(null)}
-          onSubmit={(message) => {
-            store.decide(changeFor.id, 'CHANGE_REQUESTED');
-            store.addComment(changeFor.id, message);
+          onSubmit={(message, field) => {
+            store.requestChange(changeFor.id, message, field);
             setChangeFor(null);
-            toast.success('Change requested. It will be sent with "Submit All Request Changes".');
           }}
+        />
+      )}
+
+      {commentsFor && (
+        <CommentsDialog
+          subject={commentsFor.name}
+          comments={plan.annualPurchases.find((a) => a.id === commentsFor.id)?.comments ?? []}
+          canReply={commentsFor.requests.length > 0}
+          onReply={(message) => store.comment(message, commentsFor.requests[0]?.reviewItemId ?? null)}
+          onClose={() => setCommentsFor(null)}
+        />
+      )}
+
+      {confirm === 'send' && (
+        <ConfirmDialog
+          title="Send change requests"
+          confirmLabel={store.busy ? 'Sending…' : 'Send to club'}
+          message={
+            <div className="flex flex-col gap-2">
+              <span>
+                Send <strong>{stats.changeRequests}</strong> change request(s) to <strong>{plan.club.name}</strong>? Everything you did not
+                ask to change is approved and stays approved in the next round.
+              </span>
+              <textarea
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Message to the club (optional)"
+                className="w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-[13px] focus:outline-none focus:border-[#103633] resize-none"
+              />
+            </div>
+          }
+          onCancel={() => setConfirm(null)}
+          onConfirm={() =>
+            store.approveAllPending(false, () => store.complete(note.trim() || undefined, finish(`Change requests sent to ${plan.club.name}.`)))
+          }
         />
       )}
 
@@ -603,12 +683,9 @@ export function PlanReviewView({ planId }: { planId: string }) {
             </>
           }
           onCancel={() => setConfirm(null)}
-          onConfirm={() => {
-            store.decideMany(everyKey(), 'APPROVED');
-            store.setPlanStatus(plan.id, 'APPROVED');
-            setConfirm(null);
-            toast.success(`${plan.club.name} plan approved.`);
-          }}
+          onConfirm={() =>
+            store.approveAllPending(true, () => store.complete(undefined, finish(`${plan.club.name} plan approved.`)))
+          }
         />
       )}
       {confirm === 'reject' && (
@@ -617,15 +694,34 @@ export function PlanReviewView({ planId }: { planId: string }) {
           title="Reject entire plan"
           confirmLabel="Reject plan"
           message={
-            <>
-              Reject the whole plan of <strong>{plan.club.name}</strong>? The club will have to submit a new version.
-            </>
+            <div className="flex flex-col gap-2">
+              <span>
+                {plan.submitType === 'ADDITION' ? (
+                  <>
+                    Reject this adjustment request of <strong>{plan.club.name}</strong>? The plan goes back to its approved version.
+                  </>
+                ) : (
+                  <>
+                    Reject the whole plan of <strong>{plan.club.name}</strong>?
+                  </>
+                )}
+              </span>
+              <textarea
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Reason (required)"
+                className="w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-[13px] focus:outline-none focus:border-[#103633] resize-none"
+              />
+            </div>
           }
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
-            store.setPlanStatus(plan.id, 'REJECTED');
-            setConfirm(null);
-            toast.success(`${plan.club.name} plan rejected.`);
+            if (!note.trim()) {
+              toast.error('Write the reason for the rejection.');
+              return;
+            }
+            store.reject(note.trim(), finish(`${plan.club.name}: submission rejected.`));
           }}
         />
       )}

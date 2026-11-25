@@ -62,7 +62,7 @@ export function EventReviewHeader({
             <DecisionBadge decision={stats.decision} label={done ? 'Approved' : stats.decision === 'PENDING' ? 'In review' : undefined} />
           </div>
           <p className="text-[12px] text-text-muted mt-0.5">
-            {plan.club.name} · Chairman budget auditing workspace · Single approval cycle
+            {plan.club.name} · Round #{plan.versionNo} · {plan.submitType === 'ORIGIN' ? 'First submission' : plan.submitType === 'RESUBMIT' ? 'Resubmission' : 'Adjustment request'}
           </p>
         </div>
         <button
@@ -80,7 +80,7 @@ export function EventReviewHeader({
           <StepDot n={1} state={s1} />
           <span className="text-[12px] font-semibold text-text-primary">Event Info</span>
           <span className={cn('text-[10px] font-bold uppercase', stats.infoDecision === 'APPROVED' ? 'text-[#2F855A]' : 'text-text-muted')}>
-            {stepLabel(stats.infoDecision, `${stats.sectionsApproved}/4`)}
+            {stepLabel(stats.infoDecision)}
           </span>
         </button>
         <div className={cn('flex-1 h-0.5', stats.infoDecision === 'APPROVED' ? 'bg-[#2F855A]' : 'bg-[#E2E8F0]')} />

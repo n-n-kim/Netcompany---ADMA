@@ -1,27 +1,30 @@
-import { isAxiosError } from 'axios';
+import axios from 'axios';
 
-interface ErrorBody {
-  message?: string | string[];
-  messages?: Array<string | { message?: string }>;
+/** Readable message of an API error (backend: { message, messages? }). */
+export function apiErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as { message?: string; messages?: unknown[] } | undefined;
+    if (data?.messages?.length) {
+      const first = data.messages[0];
+      const text = typeof first === 'string' ? first : (first as { message?: string })?.message;
+      return data.messages.length > 1 ? `${text} (+${data.messages.length - 1} more)` : (text ?? data.message ?? fallback);
+    }
+    return data?.message ?? error.message ?? fallback;
+  }
+  return error instanceof Error ? error.message : fallback;
 }
 
-/**
- * Human readable messages from a failed API call.
- * Handles `messages` (validation lists, incl. the 422 list returned when submitting a plan),
- * then `message`, then the generic error text.
- */
+/** All messages of a 422 (validation lists). */
+export function apiErrorList(error: unknown): string[] {
+  if (!axios.isAxiosError(error)) return [];
+  const data = error.response?.data as { messages?: unknown[] } | undefined;
+  return (data?.messages ?? []).map((m) => (typeof m === 'string' ? m : ((m as { message?: string })?.message ?? JSON.stringify(m))));
+}
+
+// ─── kept for existing callers ───────────────────────────────────────────────
 export function getApiErrorMessages(error: unknown, fallback = 'Something went wrong.'): string[] {
-  if (isAxiosError<ErrorBody>(error)) {
-    const body = error.response?.data;
-    const list = body?.messages
-      ?.map((m) => (typeof m === 'string' ? m : m?.message))
-      .filter((m): m is string => Boolean(m));
-    if (list?.length) return list;
-    if (Array.isArray(body?.message)) return body.message;
-    if (body?.message) return [body.message];
-  }
-  if (error instanceof Error && error.message) return [error.message];
-  return [fallback];
+  const list = apiErrorList(error);
+  return list.length ? list : [apiErrorMessage(error, fallback)];
 }
 
 export function getApiErrorMessage(error: unknown, fallback?: string): string {

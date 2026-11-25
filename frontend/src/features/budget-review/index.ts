@@ -1,6 +1,31 @@
-// Chairman review of the clubs' budget plans (UI-first, demo data).
+// Public API of the budget-review feature (Chairman review + shared review UI used by the club side)
 export { ApprovalQueueList } from './components/ApprovalQueueList';
+export { SubmissionList } from './components/SubmissionList';
 export { PlanReviewView } from './components/PlanReviewView';
 export { EventInfoReview } from './components/EventInfoReview';
 export { EventBudgetReview } from './components/EventBudgetReview';
-export type { ReviewPlan, ReviewDecision, PlanQueueStatus } from './types';
+export {
+  CommentThread,
+  DecisionPill,
+  SubmissionStatusPill,
+  SubmitTypePill,
+  PlanStatusPill,
+  ChangePill,
+  describeTarget,
+  fieldLabel,
+  useUserNames,
+} from './components/ReviewUi';
+export { DecisionBadge, CommentsDialog, Breadcrumbs as ReviewBreadcrumbs } from './components/ReviewParts';
+export {
+  useSubmissions,
+  useSubmission,
+  useReviewItems,
+  useReviewState,
+  useComments,
+  usePostComment,
+  useSubmitPlan,
+  useWithdraw,
+  useReviewQueue,
+} from './api/useReview';
+export { reviewKeys } from './api/reviewApi';
+export { useReviewQueueRows } from './hooks/useReviewPlans';

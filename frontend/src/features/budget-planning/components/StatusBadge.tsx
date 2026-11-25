@@ -38,6 +38,14 @@ const STATUS_CONFIG: Record<
     label: 'APPROVED',
     className: 'bg-[#F0FFF4] text-[#276749] border border-[#9AE6B4]',
   },
+  OPERATING: {
+    label: 'OPERATING',
+    className: 'bg-[#EBF8FF] text-[#2B6CB0] border border-[#90CDF4]',
+  },
+  CLOSED: {
+    label: 'CLOSED',
+    className: 'bg-[#EDF2F7] text-[#4A5568] border border-[#CBD5E0]',
+  },
   REJECTED: {
     label: 'REJECTED',
     className: 'bg-[#FFF5F5] text-[#9B2C2C] border border-[#FEB2B2]',

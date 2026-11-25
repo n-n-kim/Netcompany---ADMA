@@ -1,20 +1,20 @@
 import dataSource from "../typeorm.datasource";
-import { seedClubs } from "./club.seed";
+import { DEMO_PASSWORD, seedDemo } from "./demo.seed";
 
 async function run(): Promise<void> {
   await dataSource.initialize();
 
   try {
-    const count = await seedClubs(dataSource);
-    console.log(`Seeded ${count} ADMA clubs.`);
+    const accounts = await seedDemo(dataSource);
+    console.table(accounts);
+    console.log(`Seeded ${accounts.length} accounts (password: ${DEMO_PASSWORD}).`);
   } finally {
     await dataSource.destroy();
   }
 }
 
 void run().catch((error: unknown) => {
-  const message =
-    error instanceof Error ? (error.stack ?? error.message) : String(error);
+  const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
   console.error(message);
   process.exitCode = 1;
 });

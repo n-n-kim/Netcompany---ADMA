@@ -1,20 +1,13 @@
 import {
   BadRequestException,
-  ConflictException,
-  ForbiddenException,
   Injectable,
-  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, FindOptionsWhere, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, FindOptionsWhere, In } from 'typeorm';
 import { EventRepository } from '../repositories/event.repository';
 import { Event } from '../entities/event.entity';
-import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
 import { FiscalYear } from '../../fiscal-year/entities/fiscal-year.entity';
 import { Occurrence } from '../../occurrence/entities/occurrence.entity';
-import { BudgetPlanStatus } from '../../budget-plan/enums/budget-plan-status.enum';
-import { FiscalYearStatus } from '../../fiscal-year/enums/fiscal-year-status.enum';
 import { ApprovalState } from 'src/common/enums/approval-state.enum';
 import { EventFrequency } from '../enums/event-frequency.enum';
 import { EventListQuery } from '../dtos/queries/event-list-query.dto';
@@ -22,7 +15,7 @@ import { CreateEventBody, OccurrenceInput } from '../dtos/requests/create-event.
 import { PatchEventBody } from '../dtos/requests/patch-event.dto';
 import { PaginationResult } from 'src/common/repository/base.repository';
 import { UserPayload } from 'src/common/types/user-payload';
-import { isChairmanOrFc, isClubOwner, isInClub } from 'src/common/utils/role';
+import { PlanAccessService } from 'src/common/access/plan-access.service';
 import { operationRange } from 'src/common/utils/fiscal-year';
 import { generateDates } from '../recurrence/generate-dates';
 import {
@@ -45,8 +38,7 @@ type ScheduleFields = Pick<
 export class EventService {
   constructor(
     private readonly eventRepository: EventRepository,
-    @InjectRepository(BudgetPlan) private readonly planRepository: Repository<BudgetPlan>,
-    @InjectRepository(FiscalYear) private readonly fiscalYearRepository: Repository<FiscalYear>,
+    private readonly access: PlanAccessService,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -85,7 +77,7 @@ export class EventService {
           ),
         ),
       ];
-    const readablePlanIds = await this.readablePlanIds(candidatePlanIds, currentUser);
+    const readablePlanIds = await this.access.readablePlanIds(candidatePlanIds, currentUser);
     if (!readablePlanIds.length) {
       return { data: [], pagination: { total: 0, page: query.page, limit: query.limit, totalPages: 0 } };
     }
@@ -102,19 +94,13 @@ export class EventService {
   // ─── GET /events/:id ──────────────────────────────────────────────────────
 
   async findOne(id: string, currentUser: UserPayload): Promise<Event> {
-    const event = await this.eventRepository.findOneBy({ id });
-    if (!event) throw new NotFoundException('Event not found');
-    const plan = await this.planRepository.findOneBy({ id: event.budgetPlanId });
-    if (!plan || !this.canReadPlan(plan, currentUser)) throw new NotFoundException('Event not found');
-    return event;
+    return (await this.access.getReadableEvent(id, currentUser)).event;
   }
 
   // ─── POST /events ─────────────────────────────────────────────────────────
 
   async create(body: CreateEventBody, currentUser: UserPayload): Promise<Event> {
-    const plan = await this.planRepository.findOneBy({ id: body.budgetPlanId });
-    if (!plan || !this.canReadPlan(plan, currentUser)) throw new NotFoundException('Budget plan not found');
-    const fiscalYear = await this.ensureCanWritePlan(plan, currentUser);
+    const { plan, fiscalYear } = await this.access.getWritablePlan(body.budgetPlanId, currentUser);
 
     const schedule: ScheduleFields = {
       frequency: body.frequency,
@@ -153,7 +139,7 @@ export class EventService {
   // ─── PATCH /events/:id ────────────────────────────────────────────────────
 
   async update(id: string, body: PatchEventBody, currentUser: UserPayload): Promise<Event> {
-    const { event, fiscalYear } = await this.ensureCanWriteEvent(id, currentUser);
+    const { event, fiscalYear } = await this.access.getWritableEvent(id, currentUser);
 
     const { occurrences: sentOccurrences, ...fields } = body;
     for (const [key, value] of Object.entries(fields)) {
@@ -167,7 +153,7 @@ export class EventService {
     const checkedList = sentOccurrences ? this.checkedOccurrences(event, ruleDates, sentOccurrences) : null;
     event.recurrenceRule = this.normalizedRule(event);
     // A row of the approved baseline that is edited goes into the next ADDITION.
-    if (event.approvalState === ApprovalState.APPROVED) event.approvalState = ApprovalState.MODIFIED;
+    PlanAccessService.markModified(event);
 
     return this.dataSource.transaction(async (manager) => {
       const saved = await manager.getRepository(Event).save(event);
@@ -184,7 +170,7 @@ export class EventService {
   // ─── DELETE /events/:id ───────────────────────────────────────────────────
 
   async remove(id: string, currentUser: UserPayload): Promise<void> {
-    const { event } = await this.ensureCanWriteEvent(id, currentUser);
+    const { event } = await this.access.getWritableEvent(id, currentUser);
     if (event.approvalState === ApprovalState.DRAFT) {
       // Never approved: delete for real; child rows go with ON DELETE CASCADE.
       await this.eventRepository.delete({ id: event.id });
@@ -267,58 +253,5 @@ export class EventService {
       }),
     );
     if (rows.length) await repo.save(rows);
-  }
-
-  // ─── Access ───────────────────────────────────────────────────────────────
-
-  /** Club members see their plan; Chairman / FC only once it has been submitted. */
-  private canReadPlan(plan: BudgetPlan, user: UserPayload): boolean {
-    const isMember = isInClub(user) && user.clubId === plan.clubId;
-    const isReviewer = isChairmanOrFc(user) && plan.status !== BudgetPlanStatus.DRAFT;
-    return isMember || isReviewer;
-  }
-
-  private async readablePlanIds(planIds: string[], user: UserPayload): Promise<string[]> {
-    if (!planIds.length) return [];
-    const plans = await this.planRepository.findBy({ id: In(planIds) });
-    return plans.filter((plan) => this.canReadPlan(plan, user)).map((plan) => plan.id);
-  }
-
-  /**
-   * Only the club owner edits, and only while the plan is editable:
-   * DRAFT / CHANGES_REQUESTED while the year is DRAFT or PLANNING, or APPROVED / OPERATING with no adjustment waiting.
-   * Errors in order 403 -> 409.
-   */
-  private async ensureCanWritePlan(plan: BudgetPlan, user: UserPayload): Promise<FiscalYear> {
-    if (!isClubOwner(user) || user.clubId !== plan.clubId) {
-      throw new ForbiddenException('Only the club owner can edit this plan');
-    }
-    const fiscalYear = await this.fiscalYearRepository.findOneBy({ id: plan.fiscalYearId });
-    if (!fiscalYear) throw new NotFoundException('Fiscal year not found');
-
-    // Plans exist from 1/1 (created by the year-rollover job), so clubs draft while the chairman
-    // is still configuring the year (DRAFT); submitting needs PLANNING (published).
-    const planning = [FiscalYearStatus.DRAFT, FiscalYearStatus.PLANNING].includes(fiscalYear.status);
-    const draftLike = [BudgetPlanStatus.DRAFT, BudgetPlanStatus.CHANGES_REQUESTED].includes(plan.status);
-    const adjustable =
-      [BudgetPlanStatus.APPROVED, BudgetPlanStatus.OPERATING].includes(plan.status) &&
-      !plan.hasPendingAdjustment &&
-      (planning || fiscalYear.status === FiscalYearStatus.OPERATING);
-    if (!(draftLike && planning) && !adjustable) {
-      throw new ConflictException('This plan cannot be edited now');
-    }
-    return fiscalYear;
-  }
-
-  private async ensureCanWriteEvent(
-    eventId: string,
-    user: UserPayload,
-  ): Promise<{ event: Event; plan: BudgetPlan; fiscalYear: FiscalYear }> {
-    const event = await this.eventRepository.findOneBy({ id: eventId });
-    if (!event) throw new NotFoundException('Event not found');
-    const plan = await this.planRepository.findOneBy({ id: event.budgetPlanId });
-    if (!plan || !this.canReadPlan(plan, user)) throw new NotFoundException('Event not found');
-    const fiscalYear = await this.ensureCanWritePlan(plan, user);
-    return { event, plan, fiscalYear };
   }
 }
