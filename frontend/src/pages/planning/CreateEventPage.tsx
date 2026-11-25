@@ -41,7 +41,6 @@ import {
   type EventDto,
 } from '@/features/budget-planning';
 import { getApiErrorMessage } from '@/utils/api-error';
-import { useTargetedFiscalYear } from '@/features/fiscal-year';
 import { BudgetBreakdownView, type Occurrence } from './BudgetBreakdownView';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -1865,12 +1864,9 @@ export default function CreateEventPage() {
   const navigate = useNavigate();
 
   const { user } = useAuthStore();
-  // The plan follows the fiscal year selected in the header (?fiscalYearId=).
-  const { fiscalYearId: targetedFiscalYearId } = useTargetedFiscalYear();
-  const { plan: activePlan, draftVersion, fiscalYear: selectedFiscalYear, noPlanForRequestedYear } = useActiveBudgetPlan(
-    user?.clubId,
-    { fiscalYearId: targetedFiscalYearId },
-  );
+  // Always the club's plan of the current fiscal year.
+  const { plan: activePlan, draftVersion, fiscalYear: selectedFiscalYear, noPlanForRequestedYear } =
+    useActiveBudgetPlan(user?.clubId);
   const { data: clubMembers } = useGetClubMembers(user?.clubId || undefined);
   const saveEventSetup = useSaveEventSetup();
   const previewRecurrence = usePreviewRecurrence();
@@ -2017,11 +2013,8 @@ export default function CreateEventPage() {
     };
   }, []);
 
-  // Back to the Setup Plan screen of the same fiscal year.
-  const goToSetupPlan = () => {
-    const id = (isEdit ? fiscalYearId : selectedFiscalYear?.id) ?? targetedFiscalYearId;
-    navigate(id ? `/planning/budget?fiscalYearId=${id}` : '/planning/budget');
-  };
+  // Back to the Setup Plan screen (always the current fiscal year).
+  const goToSetupPlan = () => navigate('/planning/budget');
 
   // Action: Step 1 -> Step 2
   const handleContinueToBreakdown = async () => {
@@ -2061,7 +2054,7 @@ export default function CreateEventPage() {
     if (!versionId) {
       toast.error(
         noPlanForRequestedYear
-          ? `Fiscal year ${selectedFiscalYear?.year} has no budget plan yet (it is created when the Chairman publishes the year).`
+          ? `Fiscal year ${selectedFiscalYear?.year ?? new Date().getFullYear()} has no budget plan yet (it is created when the Chairman publishes the year).`
           : 'Available budget plan version not found to create event.',
       );
       return;

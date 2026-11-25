@@ -43,8 +43,9 @@ export default function BudgetPlanningPage() {
 
       {noPlanForRequestedYear && (
         <div className="mx-6 rounded-md border border-[#FBD38D] bg-[#FFFAF0] px-4 py-3 text-[13px] text-[#9C4221]">
-          Fiscal year {fiscalYear?.year} has no budget plan yet. Plans are created when the Chairman publishes the
-          fiscal year ({fiscalYear?.status}).
+          {fiscalYear
+            ? `Fiscal year ${fiscalYear.year} has no budget plan yet. Plans are created when the Chairman publishes the fiscal year (${fiscalYear.status}).`
+            : `There is no fiscal year for ${new Date().getFullYear()} yet.`}
         </div>
       )}
 

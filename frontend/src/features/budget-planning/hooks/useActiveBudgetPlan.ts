@@ -32,14 +32,14 @@ export function useActiveBudgetPlan(
       return { plan: askedPlan, fiscalYear: asked, noPlanForRequestedYear: !askedPlan };
     }
 
-    // Fiscal years come newest first; keep those the club has a plan for.
-    const candidates = fiscalYears.filter((fy) => plans.some((p) => p.fiscalYearId === fy.id));
-    const chosen = candidates.find((fy) => fy.status === 'PUBLISHED') ?? candidates[0];
-    return {
-      plan: chosen ? plans.find((p) => p.fiscalYearId === chosen.id) : undefined,
-      fiscalYear: chosen,
-      noPlanForRequestedYear: false,
-    };
+    // Nothing asked: always the current fiscal year (the one running today, else the one numbered like
+    // the calendar year). No plan for it -> no plan, never a fallback to another year.
+    const today = new Date().toISOString().slice(0, 10);
+    const current =
+      fiscalYears.find((fy) => fy.startedDate?.slice(0, 10) <= today && today <= fy.endedDate?.slice(0, 10)) ??
+      fiscalYears.find((fy) => fy.year === new Date().getFullYear());
+    const currentPlan = current ? plans.find((p) => p.fiscalYearId === current.id) : undefined;
+    return { plan: currentPlan, fiscalYear: current, noPlanForRequestedYear: !currentPlan };
   }, [plans, fiscalYears, fiscalYearId, year]);
 
   const versionsQuery = useGetBudgetPlanVersions(plan?.id);

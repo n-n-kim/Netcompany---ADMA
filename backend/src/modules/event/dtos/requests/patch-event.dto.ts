@@ -1,15 +1,9 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { eventFieldsShape } from './create-event.dto';
 
-// Không cho đổi budgetPlanVersionId, eventIdentityId.
-export const patchEventSchema = z.object({
-  title: z.string().trim().min(1).max(255).optional(),
-  description: z.string().nullable().optional(),
-  avatarUrl: z.string().max(1000).nullable().optional(),
-  location: z.string().trim().min(1).max(500).optional(),
-  expectedParticipants: z.number().int().positive().optional(),
-  sortOrder: z.number().int().optional(),
-});
+// budgetPlanId, approvalState, createdBy are not editable.
+export const patchEventSchema = z.object(eventFieldsShape).partial();
 
 export type PatchEventBody = z.infer<typeof patchEventSchema>;
 

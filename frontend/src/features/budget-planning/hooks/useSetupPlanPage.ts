@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { useTargetedFiscalYear } from '@/features/fiscal-year';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { getApiErrorMessages } from '@/utils/api-error';
@@ -29,8 +28,6 @@ import type { SetupPlan } from '../types';
 /** Everything the "Setup Plan" screen needs: the plan view model plus its actions. */
 export function useSetupPlanPage() {
   const user = useAuthStore((s) => s.user);
-  // The fiscal year picked in the header (?fiscalYearId=<uuid>)
-  const { fiscalYearId: targetedFiscalYearId, setFiscalYearId } = useTargetedFiscalYear();
   const {
     plan,
     fiscalYear,
@@ -40,13 +37,7 @@ export function useSetupPlanPage() {
     draftVersion,
     isLoading: isLoadingPlan,
     isError,
-  } = useActiveBudgetPlan(user?.clubId, { fiscalYearId: targetedFiscalYearId });
-
-  // No year in the URL yet: the plan shown is the club's newest published one, so make the header say so
-  // (it would otherwise default to the newest year overall, which may have no plan).
-  useEffect(() => {
-    if (targetedFiscalYearId == null && fiscalYear) setFiscalYearId(fiscalYear.id);
-  }, [targetedFiscalYearId, fiscalYear, setFiscalYearId]);
+  } = useActiveBudgetPlan(user?.clubId); // always the current fiscal year
 
   const versionId = version?.id;
   // Page of the events list, kept in the URL (?eventsPage=2) so it survives a reload.

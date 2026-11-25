@@ -1,10 +1,8 @@
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { MessageSquareText } from 'lucide-react';
 
 export default function FeedbackAdjustmentPage() {
-  const [searchParams] = useSearchParams();
-  const fiscalYearId = searchParams.get('fiscalYearId');
-  const back = fiscalYearId ? `/planning/budget?fiscalYearId=${fiscalYearId}` : '/planning/budget';
+  const back = '/planning/budget';
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">

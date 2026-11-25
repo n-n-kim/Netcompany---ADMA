@@ -1,63 +1,63 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  OneToOne,
-  OneToMany,
-  JoinColumn,
-  Unique,
-} from 'typeorm';
-import { BaseEntity } from '../../../common/entities/base.entity';
-import { BudgetPlanVersion } from '../../budget-plan-version/entities/budget-plan-version.entity';
-import { EventIdentity } from '../../event-identity/entities/event-identity.entity';
-import { RecurrenceRule } from '../../recurrence-rule/entities/recurrence-rule.entity';
-import { AgendaItem } from '../../agenda-item/entities/agenda-item.entity';
-import { ContributorAssignment } from '../../contributor-assignment/entities/contributor-assignment.entity';
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { BaseEntity } from 'src/common/entities/base.entity';
+import { ApprovalState } from 'src/common/enums/approval-state.enum';
+import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
+import { User } from '../../user/entities/user.entity';
+import { EventFrequency } from '../enums/event-frequency.enum';
+import type { RecurrenceRule } from '../recurrence/recurrence-rule';
 
 @Entity('event')
-@Unique(['budgetPlanVersionId', 'eventIdentityId'])
 export class Event extends BaseEntity {
+  @Column({ type: 'uuid', name: 'budget_plan_id' })
+  budgetPlanId: string;
 
-  @Column({ type: 'uuid', name: 'budget_plan_version_id' })
-  budgetPlanVersionId: string;
+  @ManyToOne(() => BudgetPlan, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'budget_plan_id' })
+  budgetPlan?: BudgetPlan;
 
-  @ManyToOne(() => BudgetPlanVersion, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'budget_plan_version_id' })
-  budgetPlanVersion: BudgetPlanVersion;
-
-  @Column({ type: 'uuid', name: 'event_identity_id' })
-  eventIdentityId: string;
-
-  @ManyToOne(() => EventIdentity)
-  @JoinColumn({ name: 'event_identity_id' })
-  eventIdentity: EventIdentity;
-
-  @Column({ type: 'varchar', length: 255 })
+  @Column({ type: 'varchar', length: 200 })
   title: string;
 
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
-  @Column({ type: 'varchar', length: 1000, nullable: true, name: 'avatar_url' })
-  avatarUrl: string | null;
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  location: string | null;
 
-  @Column({ type: 'varchar', length: 500 })
-  location: string;
-
-  @Column({ type: 'int', name: 'expected_participants' })
+  @Column({ type: 'int', name: 'expected_participants', default: 0 })
   expectedParticipants: number;
 
-  @Column({ type: 'int', default: 0, name: 'sort_order' })
-  sortOrder: number;
+  /** ONCE: pick the date directly. WEEKLY / MONTHLY: rule first, then edit dates on the calendar. */
+  @Column({ type: 'varchar', length: 10 })
+  frequency: EventFrequency;
 
-  @OneToOne(() => RecurrenceRule, (rule) => (rule as any).event)
-  recurrenceRule: RecurrenceRule;
+  /** Repeat pattern of a WEEKLY / MONTHLY event, null for ONCE. Range = start_date .. end_date. */
+  @Column({ type: 'jsonb', name: 'recurrence_rule', nullable: true })
+  recurrenceRule: RecurrenceRule | null;
 
-  @OneToMany(() => AgendaItem, (agenda) => (agenda as any).event)
-  agendaItems: AgendaItem[];
+  @Column({ type: 'date', name: 'start_date' })
+  startDate: string;
 
-  @OneToMany(() => ContributorAssignment, (contrib) => (contrib as any).event)
-  contributors: ContributorAssignment[];
+  @Column({ type: 'date', name: 'end_date' })
+  endDate: string;
+
+  @Column({ type: 'time', name: 'start_time', nullable: true })
+  startTime: string | null;
+
+  @Column({ type: 'time', name: 'end_time', nullable: true })
+  endTime: string | null;
+
+  @Column({ type: 'varchar', length: 50, default: 'Asia/Ho_Chi_Minh' })
+  timezone: string;
+
+  @Column({ type: 'varchar', length: 10, name: 'approval_state', default: ApprovalState.DRAFT })
+  approvalState: ApprovalState;
+
+  @Column({ type: 'uuid', name: 'created_by', nullable: true })
+  createdById: string | null;
+
+  @ManyToOne(() => User, { nullable: true })
+  @JoinColumn({ name: 'created_by' })
+  createdBy?: User | null;
 
 }
-

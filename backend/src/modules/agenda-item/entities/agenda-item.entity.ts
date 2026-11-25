@@ -1,23 +1,28 @@
-import {
-  Entity,
-  Column,
-} from 'typeorm';
-import { BaseEntity } from '../../../common/entities/base.entity';
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { BaseEntity } from 'src/common/entities/base.entity';
+import { Event } from '../../event/entities/event.entity';
 
 @Entity('agenda_item')
 export class AgendaItem extends BaseEntity {
   @Column({ type: 'uuid', name: 'event_id' })
   eventId: string;
 
-  @Column({ type: 'int', default: 0, name: 'sort_order' })
+  @ManyToOne(() => Event, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'event_id' })
+  event?: Event;
+
+  @Column({ type: 'int', name: 'sort_order', default: 0 })
   sortOrder: number;
 
-  @Column({ type: 'time', name: 'start_time' })
-  startTime: string;
+  @Column({ type: 'time', name: 'start_time', nullable: true })
+  startTime: string | null;
 
-  @Column({ type: 'time', name: 'end_time' })
-  endTime: string;
+  @Column({ type: 'time', name: 'end_time', nullable: true })
+  endTime: string | null;
 
-  @Column({ type: 'varchar', length: 255 })
-  activity: string;
+  @Column({ type: 'varchar', length: 200 })
+  title: string;
+
+  @Column({ type: 'text', nullable: true })
+  description: string | null;
 }

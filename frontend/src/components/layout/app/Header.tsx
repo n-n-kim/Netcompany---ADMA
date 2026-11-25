@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router';
 import { Bell, ChevronDown, LogOut, User, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -49,6 +50,9 @@ interface HeaderProps {
 /* ── Component ───────────────────────────────────────── */
 export function Header({ onMenuToggle }: HeaderProps) {
   const user = useAuthStore((s) => s.user);
+  const { pathname } = useLocation();
+  // The Setup Plan flow always shows the current fiscal year, so no year picker there.
+  const hideFiscalYearSelect = /^\/planning\/(budget|events|feedback)/.test(pathname);
   const logout = useAuthStore((s) => s.logout);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const notifCount = 3;
@@ -77,8 +81,8 @@ export function Header({ onMenuToggle }: HeaderProps) {
       {/* ── Spacer ── */}
       <div className="flex-1" />
 
-      {/* ── Fiscal Year select (lazy load) ── */}
-      <FiscalYearSelect />
+      {/* ── Fiscal Year select (lazy load) — not in the Setup Plan flow, which is always the current year ── */}
+      {!hideFiscalYearSelect && <FiscalYearSelect />}
 
       {/* ── Notification Bell ── */}
       <button

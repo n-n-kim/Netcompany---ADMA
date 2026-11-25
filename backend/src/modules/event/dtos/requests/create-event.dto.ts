@@ -1,14 +1,53 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { EventFrequency } from '../../enums/event-frequency.enum';
+import { recurrenceRuleSchema } from '../../recurrence/recurrence-rule';
+import { OccurrenceSource, OccurrenceStatus } from '../../../occurrence/enums/occurrence.enum';
+
+export const timeString = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Time must be HH:mm or HH:mm:ss')
+  .transform((v) => (v.length === 5 ? `${v}:00` : v));
+
+/**
+ * The dates of the event as kept in the frontend state (generated there from the rule, then
+ * edited on the calendar). The server re-checks them against the rule before saving.
+ */
+export const occurrenceInputSchema = z.object({
+  occurrenceDate: z.iso.date(),
+  source: z.enum(OccurrenceSource),
+  /** Planning only knows these two; EXCLUDED is allowed on RULE dates only. */
+  status: z.enum([OccurrenceStatus.PLANNED, OccurrenceStatus.EXCLUDED]).default(OccurrenceStatus.PLANNED),
+  startTime: timeString.nullish(),
+  endTime: timeString.nullish(),
+  note: z.string().max(255).nullish(),
+});
+
+export type OccurrenceInput = z.infer<typeof occurrenceInputSchema>;
+
+/** Fields shared by create and patch. Cross-field checks run in the service (they need the stored values on patch). */
+export const eventFieldsShape = {
+  title: z.string().trim().min(1).max(200),
+  description: z.string().nullish(),
+  location: z.string().trim().max(255).nullish(),
+  expectedParticipants: z.number().int().min(0),
+  frequency: z.enum(EventFrequency),
+  /** null for ONCE */
+  recurrenceRule: recurrenceRuleSchema.nullish(),
+  startDate: z.iso.date(),
+  endDate: z.iso.date(),
+  startTime: timeString.nullish(),
+  endTime: timeString.nullish(),
+  timezone: z.string().max(50),
+  /** Optional: without it the server generates the dates from the rule (all PLANNED). */
+  occurrences: z.array(occurrenceInputSchema).max(400).optional(),
+};
 
 export const createEventSchema = z.object({
-  budgetPlanVersionId: z.uuid(),
-  title: z.string().trim().min(1).max(255),
-  description: z.string().nullish(),
-  avatarUrl: z.string().max(1000).nullish(),
-  location: z.string().trim().min(1).max(500),
-  expectedParticipants: z.number().int().positive(),
-  sortOrder: z.number().int().optional(),
+  budgetPlanId: z.uuid(),
+  ...eventFieldsShape,
+  expectedParticipants: eventFieldsShape.expectedParticipants.default(0),
+  timezone: eventFieldsShape.timezone.default('Asia/Ho_Chi_Minh'),
 });
 
 export type CreateEventBody = z.infer<typeof createEventSchema>;

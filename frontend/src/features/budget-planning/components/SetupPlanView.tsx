@@ -60,8 +60,6 @@ function EventsTab({
             onClick={() => {
               const q = new URLSearchParams();
               if (versionId) q.set('versionId', versionId);
-              // The header's fiscal year selector reads the same param, so both stay on the plan's year.
-              if (fiscalYearId) q.set('fiscalYearId', fiscalYearId);
               navigate(`/planning/events/create?${q.toString()}`);
             }}
             className={cn(
@@ -619,7 +617,7 @@ export function SetupPlanView({
         plan={plan}
         onSubmitPlan={onSubmitPlan}
         isSubmittingPlan={isSubmittingPlan}
-        onViewFeedback={() => navigate(`/planning/feedback${fiscalYearId ? `?fiscalYearId=${fiscalYearId}` : ''}`)}
+        onViewFeedback={() => navigate('/planning/feedback')}
       />
 
       {/* Tabs */}

@@ -4,31 +4,18 @@ import { DataSource } from 'typeorm';
 import { Event } from './entities/event.entity';
 import { EventRepository } from './repositories/event.repository';
 import { EventService } from './services/event.service';
-import { RecurrencePreviewService } from './services/recurrence-preview.service';
 import { EventController } from './event.controller';
-import { RecurrencePreviewController } from './recurrence-preview.controller';
-import { BudgetPlanVersion } from '../budget-plan-version/entities/budget-plan-version.entity';
 import { BudgetPlan } from '../budget-plan/entities/budget-plan.entity';
 import { FiscalYear } from '../fiscal-year/entities/fiscal-year.entity';
-import { EventItem } from '../event-item/entities/event-item.entity';
-import { RecurrenceRule } from '../recurrence-rule/entities/recurrence-rule.entity';
-import { RecurrenceException } from '../recurrence-exception/entities/recurrence-exception.entity';
+import { Occurrence } from '../occurrence/entities/occurrence.entity';
 
 // Các entity khác chỉ dùng để kiểm tra quyền / tính toán nội bộ nên đăng ký bằng
 // forFeature thay vì import module của chúng (tránh phụ thuộc vòng giữa các module event).
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      Event,
-      EventItem,
-      BudgetPlanVersion,
-      BudgetPlan,
-      FiscalYear,
-      RecurrenceRule,
-      RecurrenceException,
-    ]),
+    TypeOrmModule.forFeature([Event, BudgetPlan, FiscalYear, Occurrence]),
   ],
-  controllers: [EventController, RecurrencePreviewController],
+  controllers: [EventController],
   providers: [
     {
       provide: EventRepository,
@@ -36,8 +23,7 @@ import { RecurrenceException } from '../recurrence-exception/entities/recurrence
         new EventRepository(Event, dataSource.createEntityManager()),
       inject: [DataSource],
     },
-    EventService,
-    RecurrencePreviewService,
+    EventService,
   ],
   exports: [EventRepository, EventService],
 })
