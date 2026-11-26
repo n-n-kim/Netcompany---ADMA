@@ -68,7 +68,7 @@ const NAV: NavSection[] = [
     section: 'Expense Tracking',
     items: [{ label: 'Expenses', to: '/expenses', icon: <Receipt size={16} />, roles: [...CLUB, ...BOARD] }],
   },
-  { section: 'Reporting', items: [{ label: 'Reports', to: '/reports', icon: <BarChart3 size={16} />, roles: [...BOARD, 'CLUB_OWNER'] }] },
+  { section: 'Reporting', items: [{ label: 'Reports', to: '/reports', icon: <BarChart3 size={16} />, roles: [...BOARD, ...CLUB] }] },
 ];
 
 /** Sections and items the current role may see, with live badges. */

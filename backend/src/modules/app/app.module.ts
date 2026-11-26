@@ -25,6 +25,7 @@ import { AnnualPurchaseItemModule } from "../annual-purchase/annual-purchase-ite
 import { ReviewModule } from "../review/review.module";
 import { JobsModule } from "../jobs/jobs.module";
 import { ExpenseModule } from "../expense/expense.module";
+import { ReportsModule } from "../reports/reports.module";
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { ExpenseModule } from "../expense/expense.module";
     ReviewModule,
     JobsModule,
     ExpenseModule,
+    ReportsModule,
   ],
 
   providers: [
