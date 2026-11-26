@@ -1,26 +1,15 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { repositoryProvider } from 'src/common/repository/repository.provider';
 import { Vendor } from './entities/vendor.entity';
-import { VendorRepository } from './repositories/vendor.repository';
-import { VendorService } from './services/vendor.service';
+import { Item } from '../item/entities/item.entity';
+import { AnnualPurchaseItem } from '../annual-purchase/entities/annual-purchase-item.entity';
 import { VendorController } from './vendor.controller';
-import { BudgetPlanVersion } from '../budget-plan-version/entities/budget-plan-version.entity';
-import { BudgetPlan } from '../budget-plan/entities/budget-plan.entity';
-import { FiscalYear } from '../fiscal-year/entities/fiscal-year.entity';
+import { VendorRepository, VendorService } from './vendor.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Vendor, BudgetPlanVersion, BudgetPlan, FiscalYear])],
+  imports: [TypeOrmModule.forFeature([Vendor, Item, AnnualPurchaseItem])],
   controllers: [VendorController],
-  providers: [
-    {
-      provide: VendorRepository,
-      useFactory: (dataSource: DataSource) =>
-        new VendorRepository(Vendor, dataSource.createEntityManager()),
-      inject: [DataSource],
-    },
-    VendorService,
-  ],
-  exports: [VendorRepository, VendorService],
+  providers: [repositoryProvider(VendorRepository, Vendor), VendorService],
 })
 export class VendorModule {}

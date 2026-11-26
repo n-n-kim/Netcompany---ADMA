@@ -14,7 +14,6 @@ import {
 import type { Response } from 'express';
 import { EventService } from './services/event.service';
 import { EventListQueryDto } from './dtos/queries/event-list-query.dto';
-import { EventSessionsQueryDto } from './dtos/queries/event-sessions-query.dto';
 import { CreateEventBodyDto } from './dtos/requests/create-event.dto';
 import { PatchEventBodyDto } from './dtos/requests/patch-event.dto';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
@@ -66,16 +65,5 @@ export class EventController {
   @HttpCode(204)
   async remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: UserPayload): Promise<void> {
     await this.eventService.remove(id, user);
-  }
-
-  /** Tính toán, không phải list của resource: danh sách buổi sinh từ rule + exception. */
-  @Get(':id/sessions')
-  async getSessions(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: EventSessionsQueryDto,
-    @CurrentUser() user: UserPayload,
-  ): Promise<CoreResponse> {
-    const sessions = await this.eventService.getSessions(id, query, user);
-    return { message: 'Get event sessions successfully', data: { sessions } };
   }
 }

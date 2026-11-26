@@ -1,92 +1,91 @@
 import {
   BadRequestException,
-  ConflictException,
-  ForbiddenException,
   Injectable,
-  NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, FindOptionsWhere, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, FindOptionsWhere, In } from 'typeorm';
 import { EventRepository } from '../repositories/event.repository';
 import { Event } from '../entities/event.entity';
-import { EventItem } from '../../event-item/entities/event-item.entity';
-import { EventIdentity } from '../../event-identity/entities/event-identity.entity';
-import { BudgetPlanVersion } from '../../budget-plan-version/entities/budget-plan-version.entity';
-import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
 import { FiscalYear } from '../../fiscal-year/entities/fiscal-year.entity';
-import { RecurrenceRule } from '../../recurrence-rule/entities/recurrence-rule.entity';
-import { RecurrenceException } from '../../recurrence-exception/entities/recurrence-exception.entity';
-import { BudgetPlanVersionStatus } from '../../budget-plan-version/enums/budget-plan-version-status.enum';
-import { RecurrenceExceptionType } from '../../recurrence-exception/enums/recurrence-exception-type.enum';
+import { Occurrence } from '../../occurrence/entities/occurrence.entity';
+import { ApprovalState } from 'src/common/enums/approval-state.enum';
+import { EventFrequency } from '../enums/event-frequency.enum';
 import { EventListQuery } from '../dtos/queries/event-list-query.dto';
-import { EventSessionsQuery } from '../dtos/queries/event-sessions-query.dto';
-import { CreateEventBody } from '../dtos/requests/create-event.dto';
+import { CreateEventBody, OccurrenceInput } from '../dtos/requests/create-event.dto';
 import { PatchEventBody } from '../dtos/requests/patch-event.dto';
 import { PaginationResult } from 'src/common/repository/base.repository';
 import { UserPayload } from 'src/common/types/user-payload';
-import { isChairmanOrFc, isClubOwner } from 'src/common/utils/role';
-import { isFiscalYearEnded } from 'src/common/utils/fiscal-year';
-import { buildSessionTimes, generateSessions, zonedToUtc } from '../recurrence/generate-sessions';
+import { PlanAccessService } from 'src/common/access/plan-access.service';
+import { operationRange } from 'src/common/utils/fiscal-year';
+import { generateDates } from '../recurrence/generate-dates';
+import {
+  checkOccurrences,
+  defaultOccurrences,
+  mergeWithExisting,
+  OccurrenceDraft,
+} from '../recurrence/resolve-occurrences';
+import { checkRecurrenceRule, normalizeRecurrenceRule, RecurrenceRule } from '../recurrence/recurrence-rule';
 
-export type EventSessionView = {
-  originalDate: string;
-  startAt: Date;
-  endAt: Date;
-  status: 'SCHEDULED' | 'RESCHEDULED' | 'SKIPPED';
-  exceptionId?: string;
-};
+/** Schedule fields: changing any of them regenerates the occurrences. */
+const SCHEDULE_FIELDS = ['frequency', 'recurrenceRule', 'startDate', 'endDate'] as const;
+
+type ScheduleFields = Pick<
+  Event,
+  'frequency' | 'recurrenceRule' | 'startDate' | 'endDate' | 'startTime' | 'endTime'
+>;
 
 @Injectable()
 export class EventService {
   constructor(
     private readonly eventRepository: EventRepository,
-    @InjectRepository(BudgetPlanVersion) private readonly versionRepository: Repository<BudgetPlanVersion>,
-    @InjectRepository(BudgetPlan) private readonly planRepository: Repository<BudgetPlan>,
-    @InjectRepository(FiscalYear) private readonly fiscalYearRepository: Repository<FiscalYear>,
-    @InjectRepository(RecurrenceRule) private readonly ruleRepository: Repository<RecurrenceRule>,
-    @InjectRepository(RecurrenceException) private readonly exceptionRepository: Repository<RecurrenceException>,
+    private readonly access: PlanAccessService,
     private readonly dataSource: DataSource,
   ) {}
 
   // ─── GET /events ──────────────────────────────────────────────────────────
 
   async findAll(query: EventListQuery, currentUser: UserPayload): Promise<PaginationResult<Event>> {
-    if (!query.budgetPlanVersionId && !query.ids) {
-      throw new BadRequestException('budgetPlanVersionId or ids is required');
+    if (!query.budgetPlanId && !query.ids) {
+      throw new BadRequestException('budgetPlanId or ids is required');
     }
 
     const where: FindOptionsWhere<Event> = {};
     if (query.ids) where.id = In(query.ids);
-    if (query.budgetPlanVersionId) where.budgetPlanVersionId = In(query.budgetPlanVersionId);
-    if (query.eventIdentityId) where.eventIdentityId = In(query.eventIdentityId);
+    if (query.budgetPlanId) where.budgetPlanId = In(query.budgetPlanId);
+    if (query.createdById) where.createdById = In(query.createdById);
     if (query.title !== undefined) where.title = query.title;
     if (query.description !== undefined) where.description = query.description;
-    if (query.avatarUrl !== undefined) where.avatarUrl = query.avatarUrl;
     if (query.location !== undefined) where.location = query.location;
     if (query.expectedParticipants !== undefined) where.expectedParticipants = query.expectedParticipants;
-    if (query.sortOrder !== undefined) where.sortOrder = query.sortOrder;
+    if (query.frequency !== undefined) where.frequency = query.frequency;
+    if (query.startDate !== undefined) where.startDate = query.startDate;
+    if (query.endDate !== undefined) where.endDate = query.endDate;
+    if (query.startTime !== undefined) where.startTime = query.startTime;
+    if (query.endTime !== undefined) where.endTime = query.endTime;
+    if (query.timezone !== undefined) where.timezone = query.timezone;
+    if (query.approvalState !== undefined) where.approvalState = query.approvalState;
     if (query.createdAt) where.createdAt = new Date(query.createdAt);
     if (query.updatedAt) where.updatedAt = new Date(query.updatedAt);
 
-    // Giới hạn quyền áp sau cùng, nhưng TRƯỚC khi phân trang để total/page đúng.
-    const candidateVersionIds =
-      query.budgetPlanVersionId ??
+    // Access scope last, but before paging so total / pages are right.
+    const candidatePlanIds =
+      query.budgetPlanId ??
       [
         ...new Set(
-          (await this.eventRepository.find({ where: { id: In(query.ids!) }, select: { budgetPlanVersionId: true } })).map(
-            (e) => e.budgetPlanVersionId,
+          (await this.eventRepository.find({ where: { id: In(query.ids!) }, select: { budgetPlanId: true } })).map(
+            (e) => e.budgetPlanId,
           ),
         ),
       ];
-    const readableVersionIds = await this.readableVersionIds(candidateVersionIds, currentUser);
-    if (!readableVersionIds.size) {
+    const readablePlanIds = await this.access.readablePlanIds(candidatePlanIds, currentUser);
+    if (!readablePlanIds.length) {
       return { data: [], pagination: { total: 0, page: query.page, limit: query.limit, totalPages: 0 } };
     }
-    where.budgetPlanVersionId = In([...readableVersionIds]);
+    where.budgetPlanId = In(readablePlanIds);
 
     return this.eventRepository.findWithPagination({
       where,
-      order: { sortOrder: 'ASC', createdAt: 'ASC' },
+      order: { startDate: 'ASC', createdAt: 'ASC' },
       page: query.page,
       limit: query.limit,
     });
@@ -95,52 +94,75 @@ export class EventService {
   // ─── GET /events/:id ──────────────────────────────────────────────────────
 
   async findOne(id: string, currentUser: UserPayload): Promise<Event> {
-    return this.ensureCanReadEvent(id, currentUser);
+    return (await this.access.getReadableEvent(id, currentUser)).event;
   }
 
   // ─── POST /events ─────────────────────────────────────────────────────────
 
   async create(body: CreateEventBody, currentUser: UserPayload): Promise<Event> {
-    const version = await this.versionRepository.findOneBy({ id: body.budgetPlanVersionId });
-    if (!version) throw new NotFoundException('Budget plan version not found');
-    const plan = await this.ensureCanWriteVersion(version, currentUser);
+    const { plan, fiscalYear } = await this.access.getWritablePlan(body.budgetPlanId, currentUser);
 
-    // Đây là chỗ duy nhất tạo event mới: identity + event trong cùng transaction.
+    const schedule: ScheduleFields = {
+      frequency: body.frequency,
+      recurrenceRule: body.recurrenceRule ?? null,
+      startDate: body.startDate,
+      endDate: body.endDate,
+      startTime: body.startTime ?? null,
+      endTime: body.endTime ?? null,
+    };
+    const ruleDates = this.validateSchedule(schedule, fiscalYear);
+    const occurrences = body.occurrences
+      ? this.checkedOccurrences(schedule, ruleDates, body.occurrences)
+      : defaultOccurrences(schedule, ruleDates);
+
     return this.dataSource.transaction(async (manager) => {
-      const identity = await manager.getRepository(EventIdentity).save({ budgetPlanId: plan.id });
       const eventRepo = manager.getRepository(Event);
-      return eventRepo.save(
+      const event = await eventRepo.save(
         eventRepo.create({
-          budgetPlanVersionId: version.id,
-          eventIdentityId: identity.id,
+          budgetPlanId: plan.id,
           title: body.title,
           description: body.description ?? null,
-          avatarUrl: body.avatarUrl ?? null,
-          location: body.location,
+          location: body.location ?? null,
           expectedParticipants: body.expectedParticipants,
-          sortOrder: body.sortOrder ?? 0,
+          timezone: body.timezone,
+          ...schedule,
+          recurrenceRule: this.normalizedRule(schedule),
+          approvalState: ApprovalState.DRAFT,
+          createdById: currentUser.userId,
         }),
       );
+      await this.replaceOccurrences(manager, event.id, occurrences);
+      return event;
     });
   }
 
   // ─── PATCH /events/:id ────────────────────────────────────────────────────
 
   async update(id: string, body: PatchEventBody, currentUser: UserPayload): Promise<Event> {
-    const event = await this.ensureCanWriteEvent(id, currentUser);
-    const participantsChanged =
-      body.expectedParticipants !== undefined && body.expectedParticipants !== event.expectedParticipants;
-    for (const [key, value] of Object.entries(body)) {
+    const { event, fiscalYear } = await this.access.getWritableEvent(id, currentUser);
+
+    const { occurrences: sentOccurrences, ...fields } = body;
+    for (const [key, value] of Object.entries(fields)) {
       if (value !== undefined) (event as any)[key] = value;
     }
-    if (!participantsChanged) return this.eventRepository.save(event);
+    // Switching to ONCE drops the rule unless the client sent one (it would then be rejected).
+    if (body.frequency === EventFrequency.ONCE && body.recurrenceRule === undefined) event.recurrenceRule = null;
 
-    // Item phụ thuộc số người tham gia luôn có quantity = expectedParticipants.
+    const scheduleChanged = SCHEDULE_FIELDS.some((field) => body[field] !== undefined);
+    const ruleDates = this.validateSchedule(event, fiscalYear);
+    const checkedList = sentOccurrences ? this.checkedOccurrences(event, ruleDates, sentOccurrences) : null;
+    event.recurrenceRule = this.normalizedRule(event);
+    // A row of the approved baseline that is edited goes into the next ADDITION.
+    PlanAccessService.markModified(event);
+
     return this.dataSource.transaction(async (manager) => {
       const saved = await manager.getRepository(Event).save(event);
-      await manager
-        .getRepository(EventItem)
-        .update({ eventId: saved.id, dependsOnParticipant: true }, { quantity: saved.expectedParticipants });
+      if (checkedList) {
+        await this.replaceOccurrences(manager, saved.id, checkedList);
+      } else if (scheduleChanged) {
+        const existing = await manager.getRepository(Occurrence).findBy({ eventId: saved.id });
+        await this.replaceOccurrences(manager, saved.id, mergeWithExisting(saved, ruleDates, existing as OccurrenceDraft[]));
+      }
       return saved;
     });
   }
@@ -148,122 +170,88 @@ export class EventService {
   // ─── DELETE /events/:id ───────────────────────────────────────────────────
 
   async remove(id: string, currentUser: UserPayload): Promise<void> {
-    const event = await this.ensureCanWriteEvent(id, currentUser);
-
-    await this.dataSource.transaction(async (manager) => {
-      // Bảng con xóa theo ON DELETE CASCADE ở DB.
-      await manager.getRepository(Event).delete({ id: event.id });
-      const stillUsed = await manager
-        .getRepository(Event)
-        .exists({ where: { eventIdentityId: event.eventIdentityId } });
-      if (!stillUsed) {
-        await manager.getRepository(EventIdentity).delete({ id: event.eventIdentityId });
-      }
-    });
-  }
-
-  // ─── GET /events/:id/sessions ─────────────────────────────────────────────
-
-  async getSessions(
-    id: string,
-    query: EventSessionsQuery,
-    currentUser: UserPayload,
-  ): Promise<EventSessionView[]> {
-    await this.ensureCanReadEvent(id, currentUser);
-
-    const rule = await this.ruleRepository.findOneBy({ eventId: id });
-    if (!rule) return [];
-    const exceptions = await this.exceptionRepository.findBy({ eventId: id });
-
-    const { sessions, skippedDates } = generateSessions(rule, exceptions);
-    const views: EventSessionView[] = sessions.map((s) => ({ ...s }));
-    for (const date of skippedDates) {
-      const { startAt, endAt } = buildSessionTimes(rule, date);
-      const exception = exceptions.find(
-        (e) => e.originalDate === date && e.type === RecurrenceExceptionType.SKIP,
-      );
-      views.push({ originalDate: date, startAt, endAt, status: 'SKIPPED', exceptionId: exception?.id });
+    const { event } = await this.access.getWritableEvent(id, currentUser);
+    if (event.approvalState === ApprovalState.DRAFT) {
+      // Never approved: delete for real; child rows go with ON DELETE CASCADE.
+      await this.eventRepository.delete({ id: event.id });
+    } else {
+      // Part of the baseline: soft delete so the ADDITION diff shows it as removed.
+      await this.eventRepository.softDelete({ id: event.id });
     }
-
-    // from/to là ngày địa phương theo timezone của rule, lọc theo startAt.
-    const from = query.from ? zonedToUtc(query.from, '00:00', rule.timezone) : null;
-    const toExclusive = query.to ? zonedToUtc(nextDay(query.to), '00:00', rule.timezone) : null;
-    return views
-      .filter((s) => (!from || s.startAt >= from) && (!toExclusive || s.startAt < toExclusive))
-      .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
   }
 
-  // ─── Kiểm tra quyền (xem mục 2 của task) ─────────────────────────────────
+  // ─── Schedule ─────────────────────────────────────────────────────────────
 
-  private canReadVersion(version: BudgetPlanVersion, plan: BudgetPlan, user: UserPayload): boolean {
-    const isOwner = isClubOwner(user) && user.clubId === plan.clubId;
-    const isReviewer = isChairmanOrFc(user) && version.status !== BudgetPlanVersionStatus.DRAFT;
-    return isOwner || isReviewer;
+  /** Checks the schedule fields together and returns the dates they produce. */
+  private validateSchedule(schedule: ScheduleFields, fiscalYear: FiscalYear): string[] {
+    const errors = checkRecurrenceRule(schedule.frequency, schedule.recurrenceRule);
+    if (schedule.endDate < schedule.startDate) errors.push('endDate must be on or after startDate');
+    if (schedule.frequency === EventFrequency.ONCE && schedule.endDate !== schedule.startDate) {
+      errors.push('A ONCE event must start and end on the same date');
+    }
+    if (schedule.startTime && schedule.endTime && schedule.endTime <= schedule.startTime) {
+      errors.push('endTime must be after startTime');
+    }
+    const range = operationRange(fiscalYear);
+    if (schedule.startDate < range.from || schedule.endDate > range.to) {
+      errors.push(`Event dates must be inside the operation year (${range.from} .. ${range.to})`);
+    }
+    if (errors.length) throw new UnprocessableEntityException({ message: 'Invalid schedule', errors });
+
+    const dates = generateDates(schedule.frequency, schedule.recurrenceRule, schedule.startDate, schedule.endDate);
+    if (!dates.length) {
+      throw new UnprocessableEntityException({
+        message: 'Invalid schedule',
+        errors: ['The recurrence rule gives no date in this range'],
+      });
+    }
+    return dates;
   }
 
-  private async readableVersionIds(versionIds: string[], user: UserPayload): Promise<Set<string>> {
-    if (!versionIds.length) return new Set();
-    const versions = await this.versionRepository.findBy({ id: In(versionIds) });
-    const plans = await this.planRepository.findBy({
-      id: In([...new Set(versions.map((v) => v.budgetPlanId))]),
-    });
-    const planById = new Map(plans.map((p) => [p.id, p]));
-    return new Set(
-      versions
-        .filter((v) => {
-          const plan = planById.get(v.budgetPlanId);
-          return plan && this.canReadVersion(v, plan, user);
-        })
-        .map((v) => v.id),
+  private normalizedRule(schedule: Pick<Event, 'frequency' | 'recurrenceRule'>): RecurrenceRule | null {
+    return schedule.frequency === EventFrequency.ONCE || !schedule.recurrenceRule
+      ? null
+      : normalizeRecurrenceRule(schedule.frequency, schedule.recurrenceRule);
+  }
+
+  /** A list sent by the client (frontend state) must match the rule: 422 with the reasons otherwise. */
+  private checkedOccurrences(
+    schedule: ScheduleFields,
+    ruleDates: string[],
+    list: OccurrenceInput[],
+  ): OccurrenceDraft[] {
+    const drafts = list as OccurrenceDraft[];
+    const errors = checkOccurrences(schedule, ruleDates, drafts);
+    if (errors.length) throw new UnprocessableEntityException({ message: 'Invalid occurrences', errors });
+    return drafts;
+  }
+
+  /**
+   * Saves the list, matching rows by date: an unchanged date keeps its id (so its item
+   * selections stay), new dates are inserted, dates no longer in the list are deleted
+   * (their item selections go with ON DELETE CASCADE).
+   */
+  private async replaceOccurrences(manager: EntityManager, eventId: string, list: OccurrenceDraft[]): Promise<void> {
+    const repo = manager.getRepository(Occurrence);
+    const existing = await repo.findBy({ eventId });
+    const wanted = new Map(list.map((o) => [o.occurrenceDate, o]));
+
+    const stale = existing.filter((o) => !wanted.has(o.occurrenceDate));
+    if (stale.length) await repo.delete({ id: In(stale.map((o) => o.id)) });
+
+    const byDate = new Map(existing.map((o) => [o.occurrenceDate, o]));
+    const rows = list.map((o) =>
+      repo.create({
+        id: byDate.get(o.occurrenceDate)?.id,
+        eventId,
+        occurrenceDate: o.occurrenceDate,
+        source: o.source,
+        status: o.status,
+        startTime: o.startTime ?? null,
+        endTime: o.endTime ?? null,
+        note: o.note ?? null,
+      }),
     );
+    if (rows.length) await repo.save(rows);
   }
-
-  private async ensureCanReadEvent(eventId: string, user: UserPayload): Promise<Event> {
-    const event = await this.eventRepository.findOneBy({ id: eventId });
-    if (!event) throw new NotFoundException('Event not found');
-
-    const version = await this.versionRepository.findOneBy({ id: event.budgetPlanVersionId });
-    const plan = version && (await this.planRepository.findOneBy({ id: version.budgetPlanId }));
-    if (!version || !plan || !this.canReadVersion(version, plan, user)) {
-      throw new NotFoundException('Event not found');
-    }
-    return event;
-  }
-
-  /** Trả về plan của version nếu user được ghi; lỗi theo thứ tự 404 → 403 → 409 → 409. */
-  private async ensureCanWriteVersion(version: BudgetPlanVersion, user: UserPayload): Promise<BudgetPlan> {
-    const plan = await this.planRepository.findOneBy({ id: version.budgetPlanId });
-    if (!plan || !this.canReadVersion(version, plan, user)) {
-      throw new NotFoundException('Budget plan version not found');
-    }
-    if (!isClubOwner(user) || user.clubId !== plan.clubId) {
-      throw new ForbiddenException('Only the club owner can edit this plan');
-    }
-    if (version.status !== BudgetPlanVersionStatus.DRAFT) {
-      throw new ConflictException('This version has been submitted and can no longer be edited');
-    }
-    const fiscalYear = await this.fiscalYearRepository.findOneBy({ id: plan.fiscalYearId });
-    if (!fiscalYear || isFiscalYearEnded(fiscalYear)) {
-      throw new ConflictException('The fiscal year has ended');
-    }
-    return plan;
-  }
-
-  private async ensureCanWriteEvent(eventId: string, user: UserPayload): Promise<Event> {
-    const event = await this.eventRepository.findOneBy({ id: eventId });
-    if (!event) throw new NotFoundException('Event not found');
-    const version = await this.versionRepository.findOneBy({ id: event.budgetPlanVersionId });
-    if (!version) throw new NotFoundException('Event not found');
-    try {
-      await this.ensureCanWriteVersion(version, user);
-    } catch (error) {
-      if (error instanceof NotFoundException) throw new NotFoundException('Event not found');
-      throw error;
-    }
-    return event;
-  }
-}
-
-function nextDay(date: string): string {
-  return new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
 }

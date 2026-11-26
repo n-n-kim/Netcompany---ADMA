@@ -1,86 +1,63 @@
-import type {
-  AnnualPurchaseDto,
-  BudgetPlanVersionDto,
-  EventBudgetSummaryDto,
-  EventDto,
-  EventSessionDto,
-  RecurrenceRuleDto,
-} from '../api/api.types';
-import type {
-  AnnualPurchaseItem,
-  BudgetEvent,
-  EventFrequency,
-  EventSession,
-  MonthGroup,
-  PlanStatus,
-  SetupPlan,
-} from '../types';
+import type { AnnualPurchaseItem as AnnualDto, BudgetPlan, FiscalYear, Occurrence, PlanEvent, RecurrenceRule } from '@/types/planning';
+import { daysUntil } from '@/utils/format';
+import type { EventBudgetSummary } from '../api/planningApi';
+import type { AnnualPurchaseItem, BudgetEvent, EventSession, MonthGroup, PlanStatus, SetupPlan } from '../types';
 
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const SET_POS: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th', [-1]: 'last' };
 
-function frequencyLabel(rule?: RecurrenceRuleDto): string {
-  if (!rule) return 'No schedule yet';
-  const every = rule.interval > 1 ? `Every ${rule.interval} ` : '';
-  switch (rule.frequency) {
-    case 'ONCE':
-      return 'Once';
-    case 'DAILY':
-      return rule.interval > 1 ? `${every}days` : 'Daily';
-    case 'WEEKLY': {
-      const days = (rule.byWeekday ?? []).map((d) => WEEKDAY_LABELS[d - 1]).filter(Boolean).join(', ');
-      return `${rule.interval > 1 ? `${every}weeks` : 'Weekly'}${days ? ` (${days})` : ''}`;
-    }
-    case 'MONTHLY': {
-      const days = (rule.byMonthDay ?? []).join(', ');
-      return `${rule.interval > 1 ? `${every}months` : 'Monthly'}${days ? ` (day ${days})` : ''}`;
-    }
+/** "Weekly (Mon, Wed)", "Every 2 months (2nd Tue)", "Once". */
+export function frequencyLabel(frequency: PlanEvent['frequency'], rule: RecurrenceRule | null): string {
+  if (frequency === 'ONCE' || !rule) return 'Once';
+  const n = rule.interval > 1 ? rule.interval : 0;
+  if (frequency === 'WEEKLY') {
+    const days = (rule.byWeekdays ?? []).map((d) => WEEKDAY_LABELS[d - 1]).join(', ');
+    return `${n ? `Every ${n} weeks` : 'Weekly'}${days ? ` (${days})` : ''}`;
   }
+  const on =
+    rule.monthlyMode === 'NTH_WEEKDAY' && rule.byWeekday && rule.bySetPos
+      ? `${SET_POS[rule.bySetPos]} ${WEEKDAY_LABELS[rule.byWeekday - 1]}`
+      : rule.byMonthDay
+        ? `day ${rule.byMonthDay}`
+        : '';
+  return `${n ? `Every ${n} months` : 'Monthly'}${on ? ` (${on})` : ''}`;
 }
 
-function toUiFrequency(rule?: RecurrenceRuleDto): EventFrequency {
-  if (!rule) return 'CUSTOM';
-  return rule.frequency;
-}
+const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : '—');
 
-const hhmm = (time: string) => time.slice(0, 5);
+const parseDay = (date: string) => {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
 
-/** End time of a session given its start (HH:mm[:ss]) and duration, wrapping past midnight. */
-function endTime(start: string, minutes: number): string {
-  const [h, m] = start.split(':').map(Number);
-  const total = (h * 60 + m + minutes) % (24 * 60);
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-}
-
-/** Sessions of a recurring event, grouped by month (in the rule's timezone). */
+/** Dates of a recurring event grouped by month, with the money spent on each date. */
 export function buildMonthGroups(
-  sessions: EventSessionDto[],
-  timeZone: string,
-  summary: EventBudgetSummaryDto | undefined,
+  event: PlanEvent,
+  occurrences: Occurrence[],
+  summary: EventBudgetSummary | undefined,
   status: PlanStatus,
 ): MonthGroup[] {
-  const time = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false });
-  const day = new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: '2-digit', year: 'numeric' });
-  const monthKey = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit' });
-  const monthLabel = new Intl.DateTimeFormat('en-US', { timeZone, month: 'long', year: 'numeric' });
-  const money = new Map((summary?.sessions ?? []).map((s) => [s.originalDate, s]));
-
   const groups = new Map<string, MonthGroup>();
-  for (const s of [...sessions].sort((a, b) => a.startAt.localeCompare(b.startAt))) {
-    const start = new Date(s.startAt);
-    const key = monthKey.format(start); // YYYY-MM
-    const skipped = s.status === 'SKIPPED';
-    const cost = money.get(s.originalDate);
-
+  for (const o of [...occurrences].sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate))) {
+    const day = parseDay(o.occurrenceDate);
+    const key = o.occurrenceDate.slice(0, 7);
+    const skipped = o.status === 'EXCLUDED' || o.status === 'CANCELLED';
     const group =
       groups.get(key) ??
-      { month: monthLabel.format(start).toUpperCase(), sessionsCount: 0, label: '', monthlyBudget: 0, sessions: [] };
+      {
+        month: day.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase(),
+        sessionsCount: 0,
+        label: '',
+        monthlyBudget: 0,
+        sessions: [],
+      };
     const row: EventSession = {
-      id: `${s.originalDate}`,
-      date: day.format(start),
-      startTime: time.format(start),
-      endTime: time.format(new Date(s.endAt)),
-      budget: skipped ? 0 : cost?.total ?? 0,
-      items: skipped ? 0 : cost?.itemCount ?? 0,
+      id: o.id,
+      date: day.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' }),
+      startTime: hhmm(o.startTime ?? event.startTime),
+      endTime: hhmm(o.endTime ?? event.endTime),
+      budget: skipped ? 0 : summary?.byOccurrence[o.id] ?? 0,
+      items: skipped ? 0 : summary?.itemsByOccurrence?.[o.id] ?? 0,
       status,
       skipped,
     };
@@ -91,99 +68,88 @@ export function buildMonthGroups(
     }
     groups.set(key, group);
   }
-
   return [...groups.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, g]) => ({ ...g, label: `${g.sessionsCount} session${g.sessionsCount === 1 ? '' : 's'}` }));
 }
 
 export function toBudgetEvent(
-  event: EventDto,
-  rule: RecurrenceRuleDto | undefined,
+  event: PlanEvent,
+  occurrences: Occurrence[],
+  summary: EventBudgetSummary | undefined,
   status: PlanStatus,
-  summary?: EventBudgetSummaryDto,
-  sessions: EventSessionDto[] = [],
 ): BudgetEvent {
-  const label = frequencyLabel(rule);
-  const eventTotal = summary?.eventTotal ?? 0;
-  const sessionCount = summary?.sessionCount ?? rule?.occurrenceCount ?? 0;
+  const label = frequencyLabel(event.frequency, event.recurrenceRule);
+  const planned = occurrences.filter((o) => o.status === 'PLANNED' || o.status === 'SCHEDULED' || o.status === 'COMPLETED');
+  const total = summary?.total ?? 0;
   return {
     id: event.id,
     name: event.title,
-    category: 'Club Activities',
-    frequency: toUiFrequency(rule),
+    frequency: event.frequency,
     frequencyLabel: label,
-    dateStart: rule?.seriesStartDate ?? '—',
-    dateEnd: rule?.seriesEndDate ?? '—',
+    dateStart: event.startDate,
+    dateEnd: event.endDate,
     status,
-    items: summary?.itemCount ?? 0,
+    items: summary?.items.length ?? 0,
     summary: {
       type: 'FIXED',
       status,
       frequency: label,
-      timeRange: rule
-        ? `${hhmm(rule.sessionStartTime)} – ${endTime(rule.sessionStartTime, rule.sessionDurationMinutes)}`
-        : '—',
-      budgetPerSession: summary?.subtotalPerSessionDefault ?? 0,
-      annualBudget: eventTotal,
-      sessionsPerYear: sessionCount,
-      venue: { id: `venue-${event.id}`, name: event.location, address: event.location },
+      timeRange: event.startTime ? `${hhmm(event.startTime)} – ${hhmm(event.endTime)}` : 'All day',
+      budgetPerSession: planned.length ? Math.round(total / planned.length) : 0,
+      annualBudget: total,
+      sessionsPerYear: planned.length,
+      venue: event.location ? { id: `venue-${event.id}`, name: event.location, address: event.location } : undefined,
       participants: event.expectedParticipants,
     },
-    // A one-off event has a single session; month groups only make sense for repeating ones.
-    monthGroups:
-      rule && rule.frequency !== 'ONCE' ? buildMonthGroups(sessions, rule.timezone, summary, status) : [],
+    monthGroups: event.frequency === 'ONCE' ? [] : buildMonthGroups(event, occurrences, summary, status),
   };
 }
 
-export function toAnnualPurchase(item: AnnualPurchaseDto, status: PlanStatus): AnnualPurchaseItem {
+export function toAnnualPurchase(item: AnnualDto, status: PlanStatus): AnnualPurchaseItem {
   return {
     id: item.id,
     name: item.name,
-    category: 'Annual purchase',
+    category: item.unit ? `per ${item.unit}` : 'Annual purchase',
     description: item.description ?? undefined,
     vendorId: item.vendorId ?? undefined,
     quantity: Number(item.quantity),
     unitPrice: Number(item.unitPrice),
-    totalPrice: Number(item.totalAmount),
+    totalPrice: Number(item.quantity) * Number(item.unitPrice),
     status,
   };
 }
 
-export function daysUntil(isoDate: string | undefined): number {
-  if (!isoDate) return 0;
-  const ms = new Date(isoDate).getTime() - Date.now();
-  return Math.max(0, Math.ceil(ms / 86_400_000));
-}
-
 export function buildSetupPlan(input: {
-  planId: string;
-  year: number | undefined;
-  deadline: string | undefined;
-  version: BudgetPlanVersionDto | undefined;
-  events: EventDto[];
-  rules: RecurrenceRuleDto[];
-  annualPurchases: AnnualPurchaseDto[];
-  summaries: EventBudgetSummaryDto[];
-  /** Sessions of every event (from GET /events/:id/sessions), by event id. */
-  sessionsByEvent: Map<string, EventSessionDto[]>;
-  fiscalYearStatus?: 'DRAFT' | 'PUBLISHED';
-  hasSubmittedVersion?: boolean;
+  plan: BudgetPlan | null;
+  fiscalYear: FiscalYear | null;
+  events: PlanEvent[];
+  occurrences: Occurrence[];
+  summaries: Map<string, EventBudgetSummary>;
+  annualPurchases: AnnualDto[];
+  total: number;
+  canEdit: boolean;
+  submitBlocker: string | null;
+  submitKind: SetupPlan['submitKind'];
 }): SetupPlan {
-  const status = (input.version?.status ?? 'DRAFT') as PlanStatus;
-  const ruleByEvent = new Map(input.rules.map((r) => [r.eventId, r]));
-  const summaryByEvent = new Map(input.summaries.map((m) => [m.eventId, m]));
-
+  const status = (input.plan?.status ?? 'DRAFT') as PlanStatus;
+  const deadline = input.fiscalYear?.planningDeadlineDate ?? '';
   return {
-    id: input.planId,
-    fiscalYear: input.year ?? new Date().getFullYear(),
+    id: input.plan?.id ?? '',
+    code: input.plan?.code ?? '',
+    total: input.total,
+    fiscalYear: input.fiscalYear?.year ?? new Date().getFullYear() + 1,
     status,
-    deadline: input.deadline ?? '',
-    daysRemaining: daysUntil(input.deadline),
-    events: input.events.map((e) => toBudgetEvent(e, ruleByEvent.get(e.id), status, summaryByEvent.get(e.id), input.sessionsByEvent.get(e.id))),
+    deadline,
+    daysRemaining: deadline ? Math.max(0, daysUntil(deadline)) : 0,
+    events: input.events.map((e) =>
+      toBudgetEvent(e, input.occurrences.filter((o) => o.eventId === e.id), input.summaries.get(e.id), status),
+    ),
     annualPurchases: input.annualPurchases.map((a) => toAnnualPurchase(a, status)),
-    submittedTo: 'Student Affairs Office',
-    fiscalYearStatus: input.fiscalYearStatus,
-    hasSubmittedVersion: input.hasSubmittedVersion,
+    canEdit: input.canEdit,
+    submitBlocker: input.submitBlocker,
+    submitKind: input.submitKind,
+    hasPendingAdjustment: Boolean(input.plan?.hasPendingAdjustment),
+    hasSubmittedVersion: Boolean(input.plan?.latestSubmissionId),
   };
 }

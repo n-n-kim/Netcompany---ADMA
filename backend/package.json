@@ -12,7 +12,7 @@
     "start:prod": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "seed": "ts-node -r tsconfig-paths/register src/seed.ts",
-    "test": "node --test -r ts-node/register -r tsconfig-paths/register src/modules/event/recurrence/generate-sessions.spec.ts src/common/utils/budget-calculator.spec.ts"
+    "test": "node --test -r ts-node/register -r tsconfig-paths/register src/modules/event/recurrence/generate-dates.spec.ts src/modules/event/recurrence/resolve-occurrences.spec.ts src/common/budget/budget.spec.ts src/common/access/snapshot-diff.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.6",
@@ -20,6 +20,7 @@
     "@nestjs/core": "^11.1.6",
     "@nestjs/jwt": "^12.0.1",
     "@nestjs/platform-express": "^11.1.6",
+    "@nestjs/schedule": "^6.1.3",
     "@nestjs/swagger": "^11.2.0",
     "@nestjs/typeorm": "^11.0.0",
     "bcryptjs": "^3.0.3",

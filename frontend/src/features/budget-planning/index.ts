@@ -1,22 +1,26 @@
-export * from './types';
-export * from './mockData';
-export * from './api/budget-planning.api';
-export * from './api/events.api';
-export * from './api/items.api';
-export * from './api/vendors.api';
-export * from './api/api.types';
-export * from './hooks/useBudgetPlanning';
-export { useActiveBudgetPlan } from './hooks/useActiveBudgetPlan';
+// Public API of the budget-planning feature (club side)
+export { SetupPlanView } from './components/SetupPlanView';
+export { SubmitPlanDialog } from './components/SubmitPlanDialog';
+export { VendorsView } from './components/VendorsView';
+export { VendorSelect, NewVendorDialog } from './components/VendorSelect';
+export { FeedbackView } from './components/FeedbackView';
+export { RevisionWorkbench } from './components/RevisionWorkbench';
 export { useSetupPlanPage } from './hooks/useSetupPlanPage';
-export { useSaveEventSetup } from './hooks/useSaveEventSetup';
-export type { EventSetupInput, EventSetupState } from './hooks/useSaveEventSetup';
-export { useSaveEventBudget } from './hooks/useSaveEventBudget';
-export type { EventBudgetItemInput } from './hooks/useSaveEventBudget';
-export { buildRuleInput, type ScheduleFormValues } from './utils/ruleInput';
-export * from './components/SetupPlanView';
-export * from './components/EventRow';
-export * from './components/StatusBadge';
-export * from './components/VndAmount';
-export * from './components/PaginationBar';
-export * from './components/VendorsTab';
-export * from './components/BudgetBreakdownSection';
+export { useCurrentPlan } from './hooks/useCurrentPlan';
+export { useEventEditorData, useSaveEventBudget } from './hooks/useEventEditor';
+export { useSaveEventInfo, type AgendaDraft, type AssignmentDraft } from './hooks/useSaveEventInfo';
+export {
+  generateDates,
+  type RecurrenceRule,
+  type EventFrequency,
+  type MonthlyMode,
+} from './utils/generateDates';
+export {
+  regenerateOccurrences,
+  toggleOccurrence,
+  plannedDates,
+  type EventSchedule,
+  type OccurrenceDraft,
+} from './utils/eventSchedule';
+export { frequencyLabel } from './utils/buildSetupPlan';
+export { StatusBadge } from './components/StatusBadge';

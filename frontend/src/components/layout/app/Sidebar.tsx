@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { cn } from '@/lib/utils';
+import { useRole } from '@/features/auth';
+import { useReviewQueue } from '@/features/budget-review';
+import type { RoleName } from '@/types/planning';
 import {
   LayoutGrid,
   CalendarDays,
@@ -11,6 +14,7 @@ import {
   BarChart3,
   ChevronDown,
   Settings2,
+  Truck,
 } from 'lucide-react';
 
 /* ── Types ───────────────────────────────────────────── */
@@ -18,6 +22,8 @@ interface NavItem {
   label: string;
   to: string;
   icon: React.ReactNode;
+  /** roles that see the item; omitted = everyone */
+  roles?: RoleName[];
   badge?: number;
 }
 
@@ -26,56 +32,64 @@ interface NavSection {
   items: NavItem[];
 }
 
-/* ── Navigation config ───────────────────────────────── */
+const CLUB: RoleName[] = ['CLUB_OWNER', 'CONTRIBUTOR'];
+const BOARD: RoleName[] = ['CHAIRMAN', 'FINANCIAL_CONTROLLER'];
+
+/* ── Navigation config (filtered by role) ───────────────── */
 const NAV: NavSection[] = [
   {
     section: '',
     items: [
       { label: 'Overview', to: '/', icon: <LayoutGrid size={16} /> },
+      // Shared by the whole system, not part of one plan
+      { label: 'Vendors', to: '/vendors', icon: <Truck size={16} /> },
     ],
   },
   {
     section: 'Budget Planning',
     items: [
-      { label: 'Planning Overview', to: '/planning', icon: <BarChart3 size={16} /> },
-      { label: 'Setup Plan', to: '/planning/budget', icon: <ClipboardCheck size={16} /> },
-      { label: 'Fiscal Year Config', to: '/planning/fiscal-year-config', icon: <Settings2 size={16} /> },
+      { label: 'Setup Plan', to: '/planning/budget', icon: <ClipboardCheck size={16} />, roles: CLUB },
+      { label: 'Fiscal Year Config', to: '/planning/fiscal-year-config', icon: <Settings2 size={16} />, roles: BOARD },
     ],
   },
   {
-    section: 'Event Operation',
-    items: [
-      { label: 'Events', to: '/events', icon: <CalendarDays size={16} /> },
-    ],
+    section: 'Budget Adjustment',
+    items: [{ label: 'Feedback & Adjustment', to: '/planning/feedback', icon: <RefreshCcw size={16} />, roles: CLUB }],
   },
   {
     section: 'Budget Review',
     items: [
-      { label: 'Approval Queue', to: '/approval-queue', icon: <ClipboardCheck size={16} />, badge: 22 },
-      { label: 'Approved Plans', to: '/approved-plans', icon: <CheckCircle size={16} /> },
-      { label: 'Change Requests', to: '/change-requests', icon: <RefreshCcw size={16} /> },
+      { label: 'Approval Queue', to: '/approval-queue', icon: <ClipboardCheck size={16} />, roles: BOARD },
+      { label: 'Submissions', to: '/submissions', icon: <CheckCircle size={16} />, roles: BOARD },
     ],
   },
+  { section: 'Event Operation', items: [{ label: 'Events', to: '/events', icon: <CalendarDays size={16} />, roles: CLUB }] },
   {
     section: 'Expense Tracking',
-    items: [
-      { label: 'Expenses', to: '/expenses', icon: <Receipt size={16} /> },
-    ],
+    items: [{ label: 'Expenses', to: '/expenses', icon: <Receipt size={16} />, roles: [...CLUB, 'FINANCIAL_CONTROLLER'] }],
   },
-  {
-    section: 'Reporting',
-    items: [
-      { label: 'Reports', to: '/reports', icon: <BarChart3 size={16} /> },
-    ],
-  },
+  { section: 'Reporting', items: [{ label: 'Reports', to: '/reports', icon: <BarChart3 size={16} />, roles: [...BOARD, 'CLUB_OWNER'] }] },
 ];
+
+/** Sections and items the current role may see, with live badges. */
+function useNav(): NavSection[] {
+  const { role, isReviewer } = useRole();
+  const queue = useReviewQueue({}, isReviewer);
+  const waiting = isReviewer ? (queue.data?.counts.PENDING ?? 0) + (queue.data?.counts.IN_REVIEW ?? 0) : 0;
+  return NAV.map((group) => ({
+    ...group,
+    items: group.items
+      .filter((item) => !item.roles || (role !== null && item.roles.includes(role)))
+      .map((item) => (item.to === '/approval-queue' && waiting ? { ...item, badge: waiting } : item)),
+  })).filter((group) => group.items.length > 0);
+}
 
 /* ── Nav item component ──────────────────────────────── */
 function NavItemLink({ item, onClose }: { item: NavItem; onClose?: () => void }) {
   return (
     <NavLink
       to={item.to}
-      end={item.to === '/' || item.to === '/planning'}
+      end={item.to === '/' || item.to === '/planning/budget'}
       onClick={onClose}
       className={({ isActive }) =>
         cn(
@@ -121,7 +135,8 @@ function NavSectionGroup({ group, onClose }: { group: NavSection; onClose?: () =
       : location.pathname.startsWith(item.to),
   );
 
-  const [isOpen, setIsOpen] = useState(hasActiveChild || !hasMultiple);
+  // A group without a label (Overview, Vendors) has nothing to click on: it is always open.
+  const [isOpen, setIsOpen] = useState(hasActiveChild || !hasMultiple || !group.section);
 
   return (
     <div className="mb-1">
@@ -212,6 +227,7 @@ export function MobileSidebar({ isOpen, onClose }: SidebarProps) {
 
 /* ── Shared sidebar content ──────────────────────────── */
 function SidebarContent({ onClose }: { onClose?: () => void }) {
+  const nav = useNav();
   return (
     <>
       {/* ── Logo ── */}
@@ -226,8 +242,8 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
 
       {/* ── Navigation ── */}
       <nav className="flex-1 p-2 flex flex-col">
-        {NAV.map((group, gi) => (
-          <NavSectionGroup key={gi} group={group} onClose={onClose} />
+        {nav.map((group) => (
+          <NavSectionGroup key={group.section || 'top'} group={group} onClose={onClose} />
         ))}
       </nav>
     </>

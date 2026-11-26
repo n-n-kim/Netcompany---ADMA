@@ -11,19 +11,19 @@ import { FiscalYearModule } from "../fiscal-year/fiscal-year.module";
 import { UserModule } from "../user/user.module";
 import { ClubModule } from "../club/club.module";
 import { AuthModule } from "../auth/auth.module";
-import { ItemBreakdownModule } from "../item-breakdown/item-breakdown.module";
+import { PlanAccessModule } from "src/common/access/plan-access.module";
 import { BudgetPlanModule } from "../budget-plan/budget-plan.module";
-import { BudgetPlanVersionModule } from "../budget-plan-version/budget-plan-version.module";
-import { EventIdentityModule } from "../event-identity/event-identity.module";
-import { RecurrenceRuleModule } from "../recurrence-rule/recurrence-rule.module";
-import { RecurrenceExceptionModule } from "../recurrence-exception/recurrence-exception.module";
-import { AgendaItemModule } from "../agenda-item/agenda-item.module";
 import { VendorModule } from "../vendor/vendor.module";
-import { ContributorAssignmentModule } from "../contributor-assignment/contributor-assignment.module";
+import { ItemCategoryModule } from "../item-category/item-category.module";
 import { EventModule } from "../event/event.module";
-import { EventItemModule } from "../event-item/event-item.module";
-import { PlannedOccurrenceItemModule } from "../planned-occurrence-item/planned-occurrence-item.module";
+import { OccurrenceModule } from "../occurrence/occurrence.module";
+import { AgendaItemModule } from "../agenda-item/agenda-item.module";
+import { AssignmentModule } from "../assignment/assignment.module";
+import { ItemModule } from "../item/item.module";
+import { ItemSelectionModule } from "../item-selection/item-selection.module";
 import { AnnualPurchaseItemModule } from "../annual-purchase/annual-purchase-item.module";
+import { ReviewModule } from "../review/review.module";
+import { JobsModule } from "../jobs/jobs.module";
 
 @Module({
   imports: [
@@ -42,19 +42,19 @@ import { AnnualPurchaseItemModule } from "../annual-purchase/annual-purchase-ite
     AuthModule,
     UserModule,
     ClubModule,
-    ItemBreakdownModule,
+    PlanAccessModule,
     BudgetPlanModule,
-    BudgetPlanVersionModule,
-    EventIdentityModule,
-    RecurrenceRuleModule,
-    RecurrenceExceptionModule,
-    AgendaItemModule,
     VendorModule,
-    ContributorAssignmentModule,
+    ItemCategoryModule,
     EventModule,
-    EventItemModule,
-    PlannedOccurrenceItemModule,
+    OccurrenceModule,
+    AgendaItemModule,
+    AssignmentModule,
+    ItemModule,
+    ItemSelectionModule,
     AnnualPurchaseItemModule,
+    ReviewModule,
+    JobsModule,
   ],
 
   providers: [

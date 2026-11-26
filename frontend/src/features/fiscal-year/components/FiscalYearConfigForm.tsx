@@ -13,23 +13,53 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import {
-  usePublishFiscalYear,
-  useSaveDraftFiscalYear,
-  useUpdateFiscalYear,
-} from '@/features/fiscal-year/hooks/useFiscalYear';
-import type { FiscalYear, FiscalYearStatus } from '@/features/fiscal-year/types';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { formSchema, type FormValues } from '@/features/fiscal-year/schemas/fiscal-year.schema';
-import { toLocalInput, toIso, formatVnd, formatDisplay, formatShortMoney } from '@/utils/format';
+import * as z from 'zod';
+import { useRole } from '@/features/auth';
+import type { FiscalYear, FiscalYearStatus } from '@/types/planning';
+import { formatVnd, formatDate, formatShortMoney } from '@/utils/format';
+import { apiErrorMessage } from '@/utils/api-error';
+import { useCurrentFiscalYears, usePublishFiscalYear, useUpdateFiscalYear } from '../hooks/useFiscalYear';
+
+const formSchema = z
+  .object({
+    openDate: z.string().min(1, 'Planning open date is required'),
+    deadline: z.string().min(1, 'Planning deadline is required'),
+    pool: z.string().min(1, 'Enter a budget pool').refine((val) => {
+      const num = Number(val.replace(/[^\d]/g, ''));
+      return !Number.isNaN(num) && num > 0;
+    }, 'Enter a budget pool > 0'),
+  })
+  .refine((data) => !data.openDate || !data.deadline || data.deadline > data.openDate, {
+    message: 'Deadline must be after the open date',
+    path: ['deadline'],
+  });
+type FormValues = z.infer<typeof formSchema>;
 
 /* ── Helpers ─────────────────────────────────────────── */
 const STATUS_STYLE: Record<FiscalYearStatus, string> = {
-
   DRAFT: 'bg-amber-100 text-amber-700',
-  PUBLISHED: 'bg-emerald-100 text-emerald-700',
+  PLANNING: 'bg-emerald-100 text-emerald-700',
+  OPERATING: 'bg-sky-100 text-sky-700',
+  CLOSED: 'bg-slate-100 text-slate-600',
 };
+const STATUS_LABEL: Record<FiscalYearStatus, string> = {
+  DRAFT: 'Draft',
+  PLANNING: 'Published · planning',
+  OPERATING: 'Operating',
+  CLOSED: 'Closed',
+};
+
+/** The planning year (next year): the only one the Chairman configures. */
+export function FiscalYearConfig() {
+  const years = useCurrentFiscalYears();
+  if (years.isLoading) return <p className="text-sm text-text-muted">Loading fiscal year…</p>;
+  if (years.isError) return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">Could not load the fiscal year.</p>;
+  const fy = years.data?.planning;
+  if (!fy) return <p className="text-sm text-text-muted">The next fiscal year has not been created yet (it is created automatically on January 1st).</p>;
+  return <FiscalYearConfigForm key={fy.id + fy.updatedAt} fiscalYear={fy} />;
+}
 
 
 
@@ -38,19 +68,17 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [numpadOpen, setNumpadOpen] = useState(false);
 
-  const saveDraft = useSaveDraftFiscalYear(fiscalYear.id);
-  const publish = usePublishFiscalYear(fiscalYear.id);
-  const update = useUpdateFiscalYear(fiscalYear.id);
+  const { isChairman } = useRole();
+  const publish = usePublishFiscalYear();
+  const update = useUpdateFiscalYear();
+  const saveDraft = update;
 
-  const locked = fiscalYear.status === 'PUBLISHED';
-  const now = new Date();
-  const startedDate = fiscalYear.startedDate ? new Date(fiscalYear.startedDate) : null;
-  const isFullyLocked = startedDate ? now >= startedDate : false;
-  
-  const oldOpenDate = fiscalYear.submissionOpenDate ? new Date(fiscalYear.submissionOpenDate) : null;
-  const isOpenDateLocked = isFullyLocked || (locked && oldOpenDate ? oldOpenDate <= now : false);
+  // Published: only the deadline can still be extended. Operating / closed: read-only. FC: read-only.
+  const locked = fiscalYear.status !== 'DRAFT';
+  const isFullyLocked = !isChairman || fiscalYear.status === 'OPERATING' || fiscalYear.status === 'CLOSED';
+  const isOpenDateLocked = isFullyLocked || locked;
   const isDeadlineLocked = isFullyLocked;
-  const isPoolLocked = isFullyLocked;
+  const isPoolLocked = isFullyLocked || locked;
 
   const {
     register,
@@ -64,8 +92,8 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
     resolver: zodResolver(formSchema),
     defaultValues: {
 
-      openDate: toLocalInput(fiscalYear.submissionOpenDate),
-      deadline: toLocalInput(fiscalYear.submissionDeadlineDate),
+      openDate: fiscalYear.planningOpenDate ?? '',
+      deadline: fiscalYear.planningDeadlineDate ?? '',
       pool: fiscalYear.targetBudgetPool ? String(fiscalYear.targetBudgetPool) : '',
     },
   });
@@ -75,7 +103,7 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
   const poolValue = watch('pool');
   const poolString = poolValue.replace(/[^\d]/g, '');
   const poolNumber = Number(poolString);
-  const poolBigInt = poolString ? BigInt(poolString) : 0n;
+  const poolBigInt = poolString || '0';
 
   const handleNumpadInput = (val: string) => {
     const current = poolValue.replace(/[^\d]/g, '');
@@ -91,28 +119,27 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
   const onSaveDraft = (data: FormValues) => {
     saveDraft.mutate(
       {
-        submissionOpenDate: toIso(data.openDate),
-        submissionDeadlineDate: toIso(data.deadline),
-        targetBudgetPool: Number(data.pool.replace(/[^\d]/g, '')),
+        id: fiscalYear.id,
+        body: {
+          planningOpenDate: data.openDate,
+          planningDeadlineDate: data.deadline,
+          targetBudgetPool: Number(data.pool.replace(/[^\d]/g, '')),
+        },
       },
       {
         onSuccess: () => toast.success('Draft saved'),
-        onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to save draft'),
-      }
+        onError: (err) => toast.error(apiErrorMessage(err, 'Failed to save draft')),
+      },
     );
   };
 
   const onUpdate = (data: FormValues) => {
     update.mutate(
+      { id: fiscalYear.id, body: { planningDeadlineDate: data.deadline } },
       {
-        submissionOpenDate: toIso(data.openDate),
-        submissionDeadlineDate: toIso(data.deadline),
-        targetBudgetPool: Number(data.pool.replace(/[^\d]/g, '')),
+        onSuccess: () => toast.success('Deadline updated'),
+        onError: (err) => toast.error(apiErrorMessage(err, 'Failed to update')),
       },
-      {
-        onSuccess: () => toast.success('Fiscal year updated'),
-        onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to update'),
-      }
     );
   };
 
@@ -124,12 +151,12 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
   };
 
   const handlePublish = () => {
-    publish.mutate(undefined, {
+    publish.mutate(fiscalYear.id, {
       onSuccess: () => {
         toast.success(`Fiscal year ${fiscalYear.year} published`);
         setConfirmOpen(false);
       },
-      onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to publish'),
+      onError: (err) => toast.error(apiErrorMessage(err, 'Failed to publish')),
     });
   };
 
@@ -138,6 +165,9 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-text-primary">Fiscal year {fiscalYear.year}</h2>
+          <p className="text-sm text-text-muted">
+            Clubs plan their FY{fiscalYear.year} budget now; the events happen from 01/01/{fiscalYear.year} to 31/12/{fiscalYear.year}.
+          </p>
         </div>
         <span
           className={cn(
@@ -145,30 +175,30 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
             STATUS_STYLE[fiscalYear.status],
           )}
         >
-          {fiscalYear.status}
+          {STATUS_LABEL[fiscalYear.status]}
         </span>
       </div>
 
       {isFullyLocked && (
         <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          <Lock size={14} /> This fiscal year has already started and can no longer be edited.
+          <Lock size={14} /> {isChairman ? 'This fiscal year is running and can no longer be edited.' : 'Only the Chairman can change the fiscal year.'}
         </div>
       )}
 
       <section className="rounded-xl border border-border-default bg-white p-6 shadow-sm">
         <h3 className="mb-5 text-base font-bold text-text-primary">Timeline configuration</h3>
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <Field label="Submission opens" required error={errors.openDate?.message}>
+          <Field label="Planning opens" required error={errors.openDate?.message}>
             <Input
-              type="datetime-local"
+              type="date"
               {...register('openDate')}
               disabled={isOpenDateLocked}
             />
           </Field>
 
-          <Field label="Submission deadline" required error={errors.deadline?.message}>
+          <Field label="Submission deadline" required error={errors.deadline?.message} hint={locked && !isFullyLocked ? 'Published: the deadline can only be extended' : undefined}>
             <Input
-              type="datetime-local"
+              type="date"
               {...register('deadline')}
               disabled={isDeadlineLocked}
             />
@@ -202,7 +232,7 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
                       ref={field.ref}
                       onBlur={field.onBlur}
                       readOnly
-                      value={field.value ? formatVnd(field.value.replace(/[^\d]/g, '') ? BigInt(field.value.replace(/[^\d]/g, '')) : 0n) : ''}
+                      value={field.value ? formatVnd(field.value.replace(/[^\d]/g, '') || '0') : ''}
                       className="flex-1 cursor-default rounded-none border-0 px-3 text-right text-base tabular-nums shadow-none focus-visible:ring-0"
                     />
                   )}
@@ -250,7 +280,7 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
           <DialogHeader className="mb-2">
             <DialogTitle className="text-xl">Publish fiscal year {fiscalYear.year}?</DialogTitle>
             <DialogDescription className="text-base">
-              Once published, the configuration is locked and clubs can start submitting plans.
+              Once published, clubs can submit their plans in the window below. Only the deadline can be extended afterwards.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm">
@@ -259,7 +289,7 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
                 <CalendarDays size={16} /> Submission phase:
               </span>
               <span className="font-semibold text-slate-900">
-                {formatDisplay(openDateValue)} <span className="font-normal text-slate-400 px-1">→</span> {formatDisplay(deadlineValue)}
+                {formatDate(openDateValue)} <span className="font-normal text-slate-400 px-1">→</span> {formatDate(deadlineValue)}
               </span>
             </div>
             <div className="grid grid-cols-[160px_1fr] items-start gap-2">
@@ -267,7 +297,7 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
                 <CalendarDays size={16} /> Fiscal year phase:
               </span>
               <span className="font-semibold text-slate-900">
-                {formatDisplay(fiscalYear.startedDate as any)} <span className="font-normal text-slate-400 px-1">→</span> {formatDisplay(fiscalYear.endedDate as any)}
+                01/01/{fiscalYear.year} <span className="font-normal text-slate-400 px-1">→</span> 31/12/{fiscalYear.year}
               </span>
             </div>
             <div className="grid grid-cols-[160px_1fr] items-start gap-2">

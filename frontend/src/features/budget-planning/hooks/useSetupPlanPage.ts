@@ -1,54 +1,18 @@
 import { useEffect, useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { useTargetedFiscalYear } from '@/features/fiscal-year';
 import { toast } from 'sonner';
-import { useAuthStore } from '@/stores/useAuthStore';
-import { getApiErrorMessages } from '@/utils/api-error';
-import { useActiveBudgetPlan } from './useActiveBudgetPlan';
-import { getEventBudgetSummaryApi } from '../api/items.api';
-import { getEventSessionsApi } from '../api/events.api';
-import {
-  eventKeys,
-  useCreateAnnualPurchase,
-  useCreateVendor,
-  useDeleteAnnualPurchase,
-  useDeleteVendor,
-  useGetVendors,
-  useUpdateVendor,
-  useGetAnnualPurchases,
-  useGetEvents,
-  useGetRecurrenceRules,
-  useSubmitBudgetPlanVersion,
-} from './useBudgetPlanning';
+import { getApiErrorMessage } from '@/utils/api-error';
+import { planningApi, planningKeys, type AnnualInput, type EventBudgetSummary } from '../api/planningApi';
+import { useAnnual, useEvents, useOccurrences, usePlanningMutation, usePlanSummary, useVendors } from '../api/usePlanning';
 import { buildSetupPlan } from '../utils/buildSetupPlan';
-import type { AnnualPurchaseInput } from '../api/budget-planning.api';
-import type { VendorInput } from '../api/vendors.api';
-import type { SetupPlan } from '../types';
+import { useCurrentPlan } from './useCurrentPlan';
 
 /** Everything the "Setup Plan" screen needs: the plan view model plus its actions. */
 export function useSetupPlanPage() {
-  const user = useAuthStore((s) => s.user);
-  // The fiscal year picked in the header (?fiscalYearId=<uuid>)
-  const { fiscalYearId: targetedFiscalYearId, setFiscalYearId } = useTargetedFiscalYear();
-  const {
-    plan,
-    fiscalYear,
-    noPlanForRequestedYear,
-    hasSubmittedVersion,
-    version,
-    draftVersion,
-    isLoading: isLoadingPlan,
-    isError,
-  } = useActiveBudgetPlan(user?.clubId, { fiscalYearId: targetedFiscalYearId });
+  const current = useCurrentPlan();
+  const plan = current.plan;
 
-  // No year in the URL yet: the plan shown is the club's newest published one, so make the header say so
-  // (it would otherwise default to the newest year overall, which may have no plan).
-  useEffect(() => {
-    if (targetedFiscalYearId == null && fiscalYear) setFiscalYearId(fiscalYear.id);
-  }, [targetedFiscalYearId, fiscalYear, setFiscalYearId]);
-
-  const versionId = version?.id;
   // Page of the events list, kept in the URL (?eventsPage=2) so it survives a reload.
   const [searchParams, setSearchParams] = useSearchParams();
   const eventsPage = Math.max(1, Number(searchParams.get('eventsPage')) || 1);
@@ -63,11 +27,11 @@ export function useSetupPlanPage() {
       { replace: true },
     );
 
-  const eventsQuery = useGetEvents(versionId, eventsPage);
-  const events = useMemo(() => eventsQuery.data?.items ?? [], [eventsQuery.data]);
+  const eventsQuery = useEvents(plan?.id, eventsPage);
+  const events = useMemo(() => eventsQuery.data?.rows ?? [], [eventsQuery.data]);
   const eventsPagination = eventsQuery.data?.pagination;
 
-  // The page no longer exists (e.g. the last event of it was deleted): go to the last one.
+  // The page no longer exists (e.g. its last event was deleted): go to the last one.
   useEffect(() => {
     if (eventsPagination && eventsPagination.totalPages > 0 && eventsPage > eventsPagination.totalPages) {
       setEventsPage(eventsPagination.totalPages);
@@ -75,162 +39,78 @@ export function useSetupPlanPage() {
   }, [eventsPagination?.totalPages, eventsPage]);
 
   const eventIds = useMemo(() => events.map((e) => e.id), [events]);
-  const rulesQuery = useGetRecurrenceRules(eventIds);
-  const annualQuery = useGetAnnualPurchases(versionId);
-  const vendorsQuery = useGetVendors(versionId);
-  const createVendor = useCreateVendor();
-  const updateVendor = useUpdateVendor();
-  const deleteVendor = useDeleteVendor();
-  // One summary per event: item count and money per event (server-side calculation).
-  const summaryQueries = useQueries({
-    queries: eventIds.map((id) => ({
-      queryKey: eventKeys.budgetSummary(id),
-      queryFn: () => getEventBudgetSummaryApi(id),
-    })),
+  const occurrences = useOccurrences(eventIds);
+  const annual = useAnnual(plan?.id);
+  const vendors = useVendors();
+  const summary = usePlanSummary(plan?.id);
+  // One budget summary per event: total, per date and item counts (server-side calculation).
+  const budgetQueries = useQueries({
+    queries: eventIds.map((id) => ({ queryKey: planningKeys.eventBudget(id), queryFn: () => planningApi.eventBudget(id) })),
   });
-  // Sessions of each event, to list a repeating event month by month.
-  const sessionQueries = useQueries({
-    queries: eventIds.map((id) => ({
-      queryKey: [...eventKeys.sessions(id), undefined] as const,
-      queryFn: () => getEventSessionsApi(id),
-    })),
-  });
-  const sessionsByEvent = useMemo(
-    () => new Map(eventIds.map((id, i) => [id, sessionQueries[i]?.data ?? []])),
-    [eventIds, sessionQueries.map((q) => q.dataUpdatedAt).join(',')],
-  );
+  const budgetStamp = budgetQueries.map((q) => q.dataUpdatedAt).join(',');
   const summaries = useMemo(
-    () => summaryQueries.flatMap((q) => (q.data ? [q.data] : [])),
-    [summaryQueries.map((q) => q.dataUpdatedAt).join(',')],
+    () => new Map(budgetQueries.flatMap((q): Array<[string, EventBudgetSummary]> => (q.data ? [[q.data.eventId, q.data]] : []))),
+    [budgetStamp],
   );
 
-  const submitMutation = useSubmitBudgetPlanVersion();
-  const createAnnual = useCreateAnnualPurchase();
-  const deleteAnnual = useDeleteAnnualPurchase();
-
-  const setupPlan: SetupPlan = useMemo(
+  const setupPlan = useMemo(
     () =>
       buildSetupPlan({
-        planId: plan?.id ?? '',
-        year: fiscalYear?.year,
-        deadline: fiscalYear?.submissionDeadlineDate,
-        version,
+        plan,
+        fiscalYear: current.fiscalYear,
         events,
-        rules: rulesQuery.data ?? [],
-        annualPurchases: annualQuery.data?.items ?? [],
+        occurrences: occurrences.data ?? [],
         summaries,
-        sessionsByEvent,
-        fiscalYearStatus: fiscalYear?.status,
-        hasSubmittedVersion,
+        annualPurchases: annual.data ?? [],
+        total: summary.data?.grandTotal ?? 0,
+        canEdit: current.canEdit,
+        submitBlocker: current.submitBlocker,
+        submitKind: current.submitKind,
       }),
-    [plan?.id, fiscalYear, version, events, rulesQuery.data, annualQuery.data, summaries, sessionsByEvent, hasSubmittedVersion],
+    [plan, current.fiscalYear, events, occurrences.data, summaries, annual.data, summary.data, current.canEdit, current.submitBlocker, current.submitKind],
   );
 
-  const submit = async () => {
-    if (!draftVersion) {
-      toast.error('There is no draft version to submit.');
-      return;
-    }
+  const createAnnual = usePlanningMutation((body: AnnualInput) => planningApi.createAnnual(plan!.id, body));
+  const updateAnnual = usePlanningMutation(({ id, body }: { id: string; body: Partial<AnnualInput> }) => planningApi.updateAnnual(id, body));
+  const deleteAnnual = usePlanningMutation((id: string) => planningApi.deleteAnnual(id));
+
+  const saveAnnualPurchase = async (item: { id?: string; name: string; description?: string; vendorId?: string; quantity: number; unitPrice: number }) => {
+    if (!plan) return;
+    const body = {
+      name: item.name,
+      description: item.description || null,
+      vendorId: item.vendorId || null,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+    };
     try {
-      await submitMutation.mutateAsync(draftVersion.id);
-      toast.success('Budget plan submitted successfully!');
+      if (item.id) await updateAnnual.mutateAsync({ id: item.id, body });
+      else await createAnnual.mutateAsync({ ...body, code: null, unit: null, expectedMonth: null });
+      toast.success(item.id ? 'Annual purchase item updated.' : 'Annual purchase item added.');
     } catch (error) {
-      // 422 lists every problem (event without schedule, agenda outside the session, …)
-      const messages = getApiErrorMessages(error, 'Could not submit the plan.');
-      toast.error(messages[0], {
-        description: messages.length > 1 ? messages.slice(1, 4).join('\n') : undefined,
-      });
+      toast.error(getApiErrorMessage(error, 'Could not save the purchase item.'));
+      throw error;
     }
   };
 
-  const saveAnnualPurchase = async (item: AnnualPurchaseInput) => {
-    if (!draftVersion) return;
+  const removeAnnualPurchase = async (id: string) => {
     try {
-      await createAnnual.mutateAsync({
-        versionId: draftVersion.id,
-        body: {
-          name: item.name,
-          description: item.description || null,
-          vendorId: item.vendorId || null,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-        },
-      });
-      toast.success('Annual purchase item added successfully!');
+      await deleteAnnual.mutateAsync(id);
+      toast.success('Annual purchase item deleted.');
     } catch (error) {
-      toast.error(getApiErrorMessages(error, 'Failed to create purchase item.')[0]);
-    }
-  };
-
-  const removeAnnualPurchase = async (itemId: string) => {
-    if (!draftVersion) return;
-    try {
-      await deleteAnnual.mutateAsync({ versionId: draftVersion.id, itemId });
-      toast.success('Annual purchase item deleted successfully!');
-    } catch (error) {
-      toast.error(getApiErrorMessages(error, 'Failed to delete purchase item.')[0]);
-    }
-  };
-
-  // Vendors: true when the change went through (the form stays open otherwise)
-  const saveVendor = async (body: VendorInput): Promise<boolean> => {
-    if (!draftVersion) return false;
-    try {
-      await createVendor.mutateAsync({ versionId: draftVersion.id, body });
-      toast.success('Vendor added.');
-      return true;
-    } catch (error) {
-      toast.error(getApiErrorMessages(error, 'Could not add the vendor.')[0]);
-      return false;
-    }
-  };
-
-  const editVendor = async (id: string, body: VendorInput): Promise<boolean> => {
-    if (!draftVersion) return false;
-    try {
-      await updateVendor.mutateAsync({ versionId: draftVersion.id, id, body });
-      toast.success('Vendor updated.');
-      return true;
-    } catch (error) {
-      toast.error(getApiErrorMessages(error, 'Could not update the vendor.')[0]);
-      return false;
-    }
-  };
-
-  const removeVendor = async (id: string) => {
-    if (!draftVersion) return;
-    try {
-      await deleteVendor.mutateAsync({ versionId: draftVersion.id, id });
-      toast.success('Vendor deleted.');
-    } catch (error) {
-      // 409: an event item or an annual purchase still uses it
-      toast.error(getApiErrorMessages(error, 'Could not delete the vendor.')[0]);
+      toast.error(getApiErrorMessage(error, 'Could not delete the purchase item.'));
     }
   };
 
   return {
     plan,
-    fiscalYear,
-    vendors: vendorsQuery.data ?? [],
-    saveVendor,
-    editVendor,
-    removeVendor,
-    /** The selected fiscal year exists but the club has no plan for it (not published yet). */
-    noPlanForRequestedYear,
+    fiscalYear: current.fiscalYear,
+    vendors: vendors.data ?? [],
     setupPlan,
-    /** Pagination of the events list and how to change page. */
     eventsPagination,
     setEventsPage,
-    /** The DRAFT version (editable). Undefined when the plan only has submitted versions. */
-    draftVersionId: draftVersion?.id,
-    fiscalYearId: plan?.fiscalYearId,
-    isLoading:
-      isLoadingPlan ||
-      (Boolean(versionId) && (eventsQuery.isLoading || annualQuery.isLoading)) ||
-      (eventIds.length > 0 && (rulesQuery.isLoading || summaryQueries.some((q) => q.isLoading))),
-    isError: isError || eventsQuery.isError,
-    isSubmitting: submitMutation.isPending,
-    submit,
+    noPlan: !current.isLoading && !plan,
+    isLoading: current.isLoading || (Boolean(plan) && (eventsQuery.isLoading || annual.isLoading)),
     saveAnnualPurchase,
     removeAnnualPurchase,
   };
