@@ -66,7 +66,7 @@ const NAV: NavSection[] = [
   { section: 'Event Operation', items: [{ label: 'Events', to: '/events', icon: <CalendarDays size={16} />, roles: CLUB }] },
   {
     section: 'Expense Tracking',
-    items: [{ label: 'Expenses', to: '/expenses', icon: <Receipt size={16} />, roles: [...CLUB, 'FINANCIAL_CONTROLLER'] }],
+    items: [{ label: 'Expenses', to: '/expenses', icon: <Receipt size={16} />, roles: [...CLUB, ...BOARD] }],
   },
   { section: 'Reporting', items: [{ label: 'Reports', to: '/reports', icon: <BarChart3 size={16} />, roles: [...BOARD, 'CLUB_OWNER'] }] },
 ];
