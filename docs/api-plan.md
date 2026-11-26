@@ -67,8 +67,8 @@ Không có POST/DELETE. Plan được tạo tự động:
 | API | Ghi chú |
 |---|---|
 | `GET /vendors` (`ids, createdById, q, name, ...`) | Vendor dùng chung toàn hệ thống: dropdown chọn vendor ở item / annual purchase, trang Vendors. Mọi user đã đăng nhập đều xem được |
-| `POST /vendors` `{ name, contactName?, phone?, email?, taxCode?, note? }` | Club owner / Chairman / FC (nút + ngay ở dropdown). 409 nếu trùng tên (không phân biệt hoa thường) |
-| `PATCH /vendors/:id`, `DELETE /vendors/:id` | Chỉ người tạo hoặc Chairman. Xóa → 409 nếu đang được item / annual purchase dùng |
+| `POST /vendors` `{ name, contactName?, phone?, email?, note? }` (club_id = club của người tạo) | Club owner / Chairman / FC (nút + ngay ở dropdown). 409 nếu trùng tên (không phân biệt hoa thường) |
+| `PATCH /vendors/:id`, `DELETE /vendors/:id` | Chairman hoặc người thuộc club đã tạo vendor. Xóa → 409 nếu đang được item / annual purchase dùng |
 
 ### 4.2 Item category – "Create breakdown" bằng cách gõ tên (thuộc event)
 | API | Ghi chú |

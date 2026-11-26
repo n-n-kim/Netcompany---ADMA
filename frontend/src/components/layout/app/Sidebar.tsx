@@ -37,12 +37,18 @@ const BOARD: RoleName[] = ['CHAIRMAN', 'FINANCIAL_CONTROLLER'];
 
 /* ── Navigation config (filtered by role) ───────────────── */
 const NAV: NavSection[] = [
-  { section: '', items: [{ label: 'Overview', to: '/', icon: <LayoutGrid size={16} /> }] },
+  {
+    section: '',
+    items: [
+      { label: 'Overview', to: '/', icon: <LayoutGrid size={16} /> },
+      // Shared by the whole system, not part of one plan
+      { label: 'Vendors', to: '/vendors', icon: <Truck size={16} /> },
+    ],
+  },
   {
     section: 'Budget Planning',
     items: [
       { label: 'Setup Plan', to: '/planning/budget', icon: <ClipboardCheck size={16} />, roles: CLUB },
-      { label: 'Vendors', to: '/planning/vendors', icon: <Truck size={16} /> },
       { label: 'Fiscal Year Config', to: '/planning/fiscal-year-config', icon: <Settings2 size={16} />, roles: BOARD },
     ],
   },
@@ -129,7 +135,8 @@ function NavSectionGroup({ group, onClose }: { group: NavSection; onClose?: () =
       : location.pathname.startsWith(item.to),
   );
 
-  const [isOpen, setIsOpen] = useState(hasActiveChild || !hasMultiple);
+  // A group without a label (Overview, Vendors) has nothing to click on: it is always open.
+  const [isOpen, setIsOpen] = useState(hasActiveChild || !hasMultiple || !group.section);
 
   return (
     <div className="mb-1">

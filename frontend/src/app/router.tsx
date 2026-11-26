@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { createBrowserRouter, Outlet } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet } from 'react-router';
 import ErrorPage from '@/pages/ErrorPage';
 import { ProtectedRoute, RoleRoute } from '@/features/auth';
 import { AppLayout } from '@/components/layout/app/AppLayout';
@@ -29,7 +29,8 @@ export const router = createBrowserRouter([
             children: [
               { path: '/', lazy: page(() => import('@/pages/HomePage')) },
               // Vendors are shared by the whole system: every role can see them
-              { path: '/planning/vendors', lazy: page(() => import('@/pages/planning/VendorsPage')) },
+              { path: '/vendors', lazy: page(() => import('@/pages/planning/VendorsPage')) },
+              { path: '/planning/vendors', element: <Navigate to="/vendors" replace /> },
 
               // Chairman: fiscal year configuration (FC may look)
               {

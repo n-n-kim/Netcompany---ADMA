@@ -36,7 +36,7 @@ export function VendorsView() {
   return (
     <div className="flex flex-col gap-4 -m-6 min-h-[calc(100vh-56px)]">
       <div className="px-6 pt-5 pb-3 bg-white border-b border-[#EDF2F7]">
-        <p className="text-[11px] text-text-muted tracking-wide">Budget Planning › Vendors</p>
+        <p className="text-[11px] text-text-muted tracking-wide">Vendors · shared by every club</p>
         <div className="flex items-end justify-between mt-1 gap-3">
           <h1 className="text-[22px] font-bold tracking-tight text-text-primary">
             Vendors <span className="text-[16px] font-medium text-text-muted">({vendors.data?.length ?? 0})</span>

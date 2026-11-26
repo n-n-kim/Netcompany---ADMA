@@ -175,18 +175,18 @@ export function VendorsTab({
                     <button
                       type="button"
                       onClick={() => open(vendor)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-[#718096] hover:text-[#103633] rounded transition-all"
+                      className="p-1.5 rounded text-[#718096] hover:text-[#103633] hover:bg-[#EEF5F4]"
                       title="Edit vendor"
                     >
-                      <Pencil size={12} />
+                      <Pencil size={13} />
                     </button>
                     <button
                       type="button"
                       onClick={() => onDelete(vendor.id)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-[#A0AEC0] hover:text-red-500 rounded transition-all"
+                      className="p-1.5 rounded text-[#A0AEC0] hover:text-red-500 hover:bg-red-50"
                       title="Delete vendor"
                     >
-                      <Trash2 size={12} />
+                      <Trash2 size={13} />
                     </button>
                   </>
                 )}
