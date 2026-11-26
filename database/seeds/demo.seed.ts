@@ -1,5 +1,6 @@
 import type { DataSource } from "typeorm";
 import { hashSync } from "bcryptjs";
+import { seedReviewDemo } from "./review-demo.seed";
 
 /**
  * Demo data for the new planning model. WIPES every club / user / fiscal year / planning row first.
@@ -8,7 +9,8 @@ import { hashSync } from "bcryptjs";
  * - accounts for every role: 1 CHAIRMAN, 1 FINANCIAL_CONTROLLER, per club 1 CLUB_OWNER + 2 CONTRIBUTOR
  * - 2 fiscal years: current year = OPERATING, next year = PLANNING (published)
  *   (FY<N> is the budget of year N, planned during N-1)
- * - an empty DRAFT budget plan per club for the planning year
+ * - five complete planning-year plans covering pending, in-review, change-requested,
+ *   approved and adjustment-review cases
  *
  * Every account uses DEMO_PASSWORD.
  */
@@ -69,7 +71,7 @@ export async function seedDemo(dataSource: DataSource): Promise<DemoAccount[]> {
       [next, `${current}-10-01`, `${current}-12-15`, chairman.id],
     );
 
-    for (const club of CLUBS) {
+    for (const [clubIndex, club] of CLUBS.entries()) {
       const [row] = await m.query(`INSERT INTO club (name, status) VALUES ($1, 'ACTIVE') RETURNING id`, [club.name]);
       const prefix = club.code.toLowerCase();
       const members = [
@@ -77,17 +79,30 @@ export async function seedDemo(dataSource: DataSource): Promise<DemoAccount[]> {
         { name: `${club.name} Contributor 1`, email: `${prefix}.con1@net.com`, role: "CONTRIBUTOR" },
         { name: `${club.name} Contributor 2`, email: `${prefix}.con2@net.com`, role: "CONTRIBUTOR" },
       ];
+      let ownerId = "";
       for (const member of members) {
-        await m.query(
-          `INSERT INTO "user" (name, email, password, role_name, club_id) VALUES ($1, $2, $3, $4, $5)`,
+        const [createdMember] = await m.query(
+          `INSERT INTO "user" (name, email, password, role_name, club_id) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
           [member.name, member.email, password, member.role, row.id],
         );
+        if (member.role === "CLUB_OWNER") ownerId = createdMember.id;
         accounts.push({ email: member.email, role: member.role, club: club.name });
       }
-      await m.query(
-        `INSERT INTO budget_plan (code, club_id, fiscal_year_id, status) VALUES ($1, $2, $3, 'DRAFT')`,
+      const [planningPlan] = await m.query(
+        `INSERT INTO budget_plan (code, club_id, fiscal_year_id, status) VALUES ($1, $2, $3, 'DRAFT') RETURNING id`,
         [`BP-${next}-${club.code}`, row.id, planningYear.id],
       );
+      await seedReviewDemo(m, {
+        planId: planningPlan.id,
+        fiscalYearId: planningYear.id,
+        clubId: row.id,
+        clubCode: club.code,
+        clubName: club.name,
+        clubIndex,
+        ownerId,
+        chairmanId: chairman.id,
+        fiscalYear: next,
+      });
     }
   });
 

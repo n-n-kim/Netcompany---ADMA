@@ -8,6 +8,14 @@ async function run(): Promise<void> {
     const accounts = await seedDemo(dataSource);
     console.table(accounts);
     console.log(`Seeded ${accounts.length} accounts (password: ${DEMO_PASSWORD}).`);
+    console.table([
+      { club: "BAD", workflow: "Original submission", state: "Pending review" },
+      { club: "FBL", workflow: "Original submission", state: "Partially reviewed" },
+      { club: "MUS", workflow: "Approved plan adjustment", state: "In review" },
+      { club: "PHO", workflow: "Requested changes", state: "Ready to revise and resubmit" },
+      { club: "GAM", workflow: "Approved baseline", state: "Ready to create an adjustment" },
+    ]);
+    console.log("Seeded the complete Budget Approval & Adjustment demo workflow for FY planning.");
   } finally {
     await dataSource.destroy();
   }
