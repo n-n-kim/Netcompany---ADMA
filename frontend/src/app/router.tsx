@@ -61,6 +61,22 @@ export const router = createBrowserRouter([
                   { path: '/submissions', lazy: page(() => import('@/pages/approval-queue/SubmissionsPage')) },
                 ],
               },
+
+              // Expense execution: every relevant role can inspect; club members record, FC reviews.
+              {
+                element: <RoleRoute roles={['CHAIRMAN', 'FINANCIAL_CONTROLLER', 'CLUB_OWNER', 'CONTRIBUTOR']} />,
+                children: [
+                  { path: '/expenses', lazy: page(() => import('@/pages/expenses/ExpenseOverviewPage')) },
+                  { path: '/expenses/:id', lazy: page(() => import('@/pages/expenses/ExpenseDetailPage')) },
+                ],
+              },
+              {
+                element: <RoleRoute roles={['CLUB_OWNER', 'CONTRIBUTOR']} />,
+                children: [
+                  { path: '/expenses/new', lazy: page(() => import('@/pages/expenses/RecordExpensePage')) },
+                  { path: '/expenses/:id/edit', lazy: page(() => import('@/pages/expenses/RecordExpensePage')) },
+                ],
+              },
             ],
           },
         ],

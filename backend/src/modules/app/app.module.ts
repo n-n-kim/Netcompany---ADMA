@@ -24,6 +24,7 @@ import { ItemSelectionModule } from "../item-selection/item-selection.module";
 import { AnnualPurchaseItemModule } from "../annual-purchase/annual-purchase-item.module";
 import { ReviewModule } from "../review/review.module";
 import { JobsModule } from "../jobs/jobs.module";
+import { ExpenseModule } from "../expense/expense.module";
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { JobsModule } from "../jobs/jobs.module";
     AnnualPurchaseItemModule,
     ReviewModule,
     JobsModule,
+    ExpenseModule,
   ],
 
   providers: [
