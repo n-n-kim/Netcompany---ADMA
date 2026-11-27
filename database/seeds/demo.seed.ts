@@ -5,7 +5,7 @@ import { hashSync } from "bcryptjs";
  * Demo data for the new planning model. WIPES every club / user / fiscal year / planning row first.
  *
  * - 5 clubs
- * - accounts for every role: 1 CHAIRMAN, 1 FINANCIAL_CONTROLLER, per club 1 CLUB_OWNER + 2 CONTRIBUTOR
+ * - accounts for every role: 1 SYSTEM_ADMIN, 1 CHAIRMAN, 1 FINANCIAL_CONTROLLER, per club 1 CLUB_OWNER + 2 CONTRIBUTOR
  * - 2 fiscal years: current year = OPERATING, next year = PLANNING (published)
  *   (FY<N> is the budget of year N, planned during N-1)
  * - an OPERATING current-year plan with approved events/items and expense invoices
@@ -46,6 +46,12 @@ export async function seedDemo(dataSource: DataSource): Promise<DemoAccount[]> {
         assignment, agenda_item, occurrence, event, item_category, vendor, budget_plan, fiscal_year, "user", club
       CASCADE;
     `);
+
+    await m.query(
+      `INSERT INTO "user" (name, email, password, role_name) VALUES ($1, $2, $3, 'SYSTEM_ADMIN')`,
+      ["System Administrator", "admin@net.com", password],
+    );
+    accounts.push({ email: "admin@net.com", role: "SYSTEM_ADMIN", club: null });
 
     const [chairman] = await m.query(
       `INSERT INTO "user" (name, email, password, role_name) VALUES ($1, $2, $3, 'CHAIRMAN') RETURNING id`,

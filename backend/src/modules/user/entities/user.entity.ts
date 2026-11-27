@@ -14,6 +14,18 @@ export class User extends BaseEntity {
   @Column({ type: 'varchar' })
   password: string;
 
+  @Column({ type: 'boolean', name: 'is_active', default: true })
+  isActive: boolean;
+
+  @Column({ type: 'varchar', name: 'google_subject', nullable: true, unique: true })
+  googleSubject: string | null;
+
+  @Column({ type: 'varchar', name: 'password_reset_hash', nullable: true })
+  passwordResetHash: string | null;
+
+  @Column({ type: 'timestamptz', name: 'password_reset_expires_at', nullable: true })
+  passwordResetExpiresAt: Date | null;
+
   @Column({ type: 'varchar', name: 'role_name', nullable: true })
   roleName: RoleName;
 

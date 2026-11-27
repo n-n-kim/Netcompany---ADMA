@@ -19,31 +19,33 @@ export class UserService {
     response.email = entity.email;
     response.roleName = entity.roleName;
     response.clubId = entity.clubId;
+    response.clubName = entity.club?.name ?? null;
+    response.isActive = entity.isActive;
+    response.googleLinked = Boolean(entity.googleSubject);
     return response;
   }
 
   async getUserList(query: UserListQueryDto): Promise<PaginationResult<UserItemResponseDto>> {
     const { page, limit, search, clubId } = query;
 
-    const result = await this.userRepository.findWithPagination({
-      page,
-      limit,
-      where: {
-        ...(search ? { name: ILike(`%${search}%`) } : {}),
-        ...(clubId ? { clubId } : {}),
-      },
-      order: { createdAt: 'DESC' } as any,
+    const where = { ...(search ? { name: ILike(`%${search}%`) } : {}), ...(clubId ? { clubId } : {}) };
+    const [users, total] = await this.userRepository.findAndCount({
+      where,
+      relations: { club: true },
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
     });
 
     return {
-      data: result.data.map((user) => this.mapToItemResponse(user)),
-      pagination: result.pagination,
+      data: users.map((user) => this.mapToItemResponse(user)),
+      pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
     };
   }
 
 
   async getUserById(id: string): Promise<UserItemResponseDto> {
-    const user = await this.userRepository.findOne({ where: { id } as any });
+    const user = await this.userRepository.findOne({ where: { id } as any, relations: { club: true } });
     if (!user) {
       throw new NotFoundException(`User with id ${id} not found`);
     }

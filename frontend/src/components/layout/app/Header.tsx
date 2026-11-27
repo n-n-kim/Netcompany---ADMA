@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Bell, ChevronDown, LogOut, User, Menu } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { Bell, ChevronDown, KeyRound, LogOut, User, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useLogout } from '@/features/auth';
@@ -48,7 +49,8 @@ interface HeaderProps {
 /* ── Component ───────────────────────────────────────── */
 export function Header({ onMenuToggle }: HeaderProps) {
   const user = useAuthStore((s) => s.user);
-  const logout = useAuthStore((s) => s.logout);
+  const navigate = useNavigate();
+  const { signOut, isPending: signingOut } = useLogout();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const notifCount = 3;
 
@@ -146,6 +148,14 @@ export function Header({ onMenuToggle }: HeaderProps) {
               </div>
 
               <DropdownItem icon={<User size={14} />} label="Profile Settings" />
+              <DropdownItem
+                icon={<KeyRound size={14} />}
+                label="Account Security"
+                onClick={() => {
+                  navigate('/account/security');
+                  setIsUserMenuOpen(false);
+                }}
+              />
 
               <div className="mt-0.5 pt-0.5 border-t border-border-subtle">
                 <DropdownItem
@@ -153,7 +163,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
                   label="Sign Out"
                   danger
                   onClick={() => {
-                    logout();
+                    if (!signingOut) signOut();
                     setIsUserMenuOpen(false);
                   }}
                 />

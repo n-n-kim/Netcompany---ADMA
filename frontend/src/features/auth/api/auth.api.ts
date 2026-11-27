@@ -32,3 +32,21 @@ export async function getProfileApi(): Promise<LoginResponse['data']['user']> {
   );
   return data.data.user;
 }
+
+export async function googleLoginApi(credential: string): Promise<LoginResponse> {
+  const { data } = await http.post<LoginResponse>('/auth/google', { credential });
+  return data;
+}
+
+export async function forgotPasswordApi(email: string): Promise<{ resetToken?: string }> {
+  const { data } = await http.post<{ data: { resetToken?: string } }>('/auth/forgot-password', { email });
+  return data.data;
+}
+
+export async function resetPasswordApi(token: string, password: string): Promise<void> {
+  await http.post('/auth/reset-password', { token, password });
+}
+
+export async function changePasswordApi(currentPassword: string, newPassword: string): Promise<void> {
+  await http.post('/auth/change-password', { currentPassword, newPassword });
+}

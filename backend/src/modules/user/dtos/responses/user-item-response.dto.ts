@@ -9,5 +9,11 @@ export class UserItemResponseDto extends ItemResponse {
   roleName: RoleName;
 
   clubId: string | null;
+
+  clubName: string | null;
+
+  isActive: boolean;
+
+  googleLinked: boolean;
 }
 
