@@ -103,6 +103,23 @@ export function toBudgetEvent(
       participants: event.expectedParticipants,
     },
     monthGroups: event.frequency === 'ONCE' ? [] : buildMonthGroups(event, occurrences, summary, status),
+    approvalState: event.approvalState,
+    participants: event.expectedParticipants,
+    sessions: [...occurrences]
+      .sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate))
+      .map((o) => {
+        const skipped = o.status === 'EXCLUDED' || o.status === 'CANCELLED';
+        return {
+          id: o.id,
+          date: o.occurrenceDate,
+          startTime: hhmm(o.startTime ?? event.startTime),
+          endTime: hhmm(o.endTime ?? event.endTime),
+          budget: skipped ? 0 : summary?.byOccurrence[o.id] ?? 0,
+          items: skipped ? 0 : summary?.itemsByOccurrence?.[o.id] ?? 0,
+          skipped,
+          extra: o.source === 'MANUAL',
+        };
+      }),
   };
 }
 

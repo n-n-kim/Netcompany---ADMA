@@ -13,6 +13,7 @@ import type {
   SnapshotEvent,
   SubmissionStatus,
 } from '@/types/planning';
+import { snapshotEventVendorIds } from '@/types/planning';
 import type { DecisionInput, QueueRow } from '../api/reviewApi';
 import {
   useClubs,
@@ -166,7 +167,7 @@ export function buildReviewPlan(input: {
       }))
       .filter((f) => f.items.length > 0);
 
-    const usedVendors = [...new Set(e.items.map((i) => i.vendorId).filter((v): v is string => Boolean(v)))];
+    const usedVendors = snapshotEventVendorIds(e);
     return {
       id: e.id,
       code: `EV-${String(index + 1).padStart(2, '0')}`,

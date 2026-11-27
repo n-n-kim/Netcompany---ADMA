@@ -63,9 +63,9 @@ function SubmissionsTab({ rows, onWithdraw, withdrawing }: { rows: ReviewSubmiss
               <span className="text-[12px] font-semibold text-text-secondary">{TYPE_LABEL[s.submitType]}</span>
               <span className="text-[12px] text-text-secondary">{formatDateTime(s.submittedAt)}</span>
               <span>
-                <span className="font-mono font-semibold">{formatVnd(s.snapshotTotal)} ₫</span>
+                <span className="tabular-nums font-semibold">{formatVnd(s.snapshotTotal)} ₫</span>
                 {s.deltaTotal !== null && Number(s.deltaTotal) !== 0 && (
-                  <span className={cn('block text-[11px] font-mono', Number(s.deltaTotal) > 0 ? 'text-[#C05621]' : 'text-[#276749]')}>
+                  <span className={cn('block text-[11px] tabular-nums', Number(s.deltaTotal) > 0 ? 'text-[#C05621]' : 'text-[#276749]')}>
                     {Number(s.deltaTotal) > 0 ? '+' : ''}
                     {formatVnd(s.deltaTotal)}
                   </span>

@@ -1,3 +1,4 @@
+import type { ApprovalState } from '@/types/planning';
 // ─── Status enums ─────────────────────────────────────────────────────────────
 
 export type PlanStatus =
@@ -75,6 +76,21 @@ export type EventSummary = FixedActivitySummary | TournamentSummary;
 
 // ─── Event ────────────────────────────────────────────────────────────────────
 
+/** One date of an event, for the calendar of the Setup Plan list. */
+export interface CalendarSession {
+  id: string;
+  /** ISO date (YYYY-MM-DD) */
+  date: string;
+  startTime: string;
+  endTime: string;
+  budget: number;
+  items: number;
+  /** excluded / cancelled: shown crossed out, costs nothing */
+  skipped: boolean;
+  /** added by hand (not from the recurrence rule) */
+  extra: boolean;
+}
+
 export interface BudgetEvent {
   id: string;
   name: string;
@@ -88,6 +104,12 @@ export interface BudgetEvent {
   items: number;
   summary?: EventSummary;
   monthGroups: MonthGroup[];
+  /** Approval of the event in the plan baseline */
+  approvalState: ApprovalState;
+  /** Expected participants per session */
+  participants: number;
+  /** Every date of the event (planned and skipped), sorted */
+  sessions: CalendarSession[];
 }
 
 // ─── Annual Purchase (top-level unallocated item) ─────────────────────────────

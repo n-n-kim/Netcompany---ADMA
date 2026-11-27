@@ -9,6 +9,8 @@ import { Item } from '../item/entities/item.entity';
 import { ItemSelection } from '../item-selection/entities/item-selection.entity';
 import { ItemCategory } from '../item-category/entities/item-category.entity';
 import { AnnualPurchaseItem } from '../annual-purchase/entities/annual-purchase-item.entity';
+import { EventVendor } from '../event-vendor/entities/event-vendor.entity';
+import { eventVendorIds } from 'src/common/access/plan-data.service';
 
 /**
  * Puts the live plan back to a snapshot (an ADDITION was rejected):
@@ -44,6 +46,7 @@ export async function restoreFromSnapshot(manager: EntityManager, planId: string
       .delete(keepCategories.length ? { eventId: In(liveEventIds), id: Not(In(keepCategories)) } : { eventId: In(liveEventIds) });
     await manager.getRepository(AgendaItem).delete({ eventId: In(liveEventIds) });
     await manager.getRepository(Assignment).delete({ eventId: In(liveEventIds) });
+    await manager.getRepository(EventVendor).delete({ eventId: In(liveEventIds) });
   }
   await deleteMissing(manager, AnnualPurchaseItem, planId, snapshot.annualPurchases.map((a) => a.id));
 
@@ -51,11 +54,13 @@ export async function restoreFromSnapshot(manager: EntityManager, planId: string
   // Vendors are shared by every plan: a rejected adjustment does not touch them.
   // The baseline is approved: its rows are APPROVED whatever the snapshot (taken before approval) says.
   const approved = { approvalState: ApprovalState.APPROVED };
-  await upsert(manager, Event, events.map((e) => ({ ...pick(e, ['occurrences', 'agendaItems', 'assignments', 'items', 'total']), ...approved })));
+  await upsert(manager, Event, events.map((e) => ({ ...pick(e, ['occurrences', 'agendaItems', 'assignments', 'vendorIds', 'items', 'total']), ...approved })));
   await upsert(manager, ItemCategory, snapshot.categories); // after events: a category belongs to one
   await upsert(manager, Occurrence, events.flatMap((e) => e.occurrences));
   await upsert(manager, AgendaItem, events.flatMap((e) => e.agendaItems));
   await upsert(manager, Assignment, events.flatMap((e) => e.assignments));
+  const eventVendors = events.flatMap((e) => eventVendorIds(e).map((vendorId) => ({ eventId: e.id, vendorId })));
+  if (eventVendors.length) await manager.getRepository(EventVendor).insert(eventVendors);
   await upsert(manager, Item, items.map((i) => ({ ...pick(i, ['selections', 'lineTotal', 'sessionCount']), ...approved })));
   if (items.length) await manager.getRepository(ItemSelection).delete({ itemId: In(items.map((i) => i.id)) });
   await upsert(manager, ItemSelection, items.flatMap((i) => i.selections));

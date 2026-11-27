@@ -1,11 +1,13 @@
-import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from 'src/common/entities/base.entity';
 import { User } from '../../user/entities/user.entity';
 import { Club } from '../../club/entities/club.entity';
 
-/** Supplier shared by the whole system. Event items and annual purchases of every plan pick from it. */
+/**
+ * Supplier of one club (club_id): only that club sees and changes it. Vendors added by the board
+ * (club_id NULL) are shared by every club. The name is unique per club (index ux_vendor_club_name).
+ */
 @Entity('vendor')
-@Unique(['name'])
 export class Vendor extends BaseEntity {
   @Column({ type: 'varchar', length: 200 })
   name: string;
@@ -22,7 +24,7 @@ export class Vendor extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   note: string | null;
 
-  /** Club of the person who added it: anyone of that club (and the Chairman) can edit or delete it. */
+  /** Owner club: only its members see and change the vendor. NULL = added by the board, shared by every club. */
   @Column({ type: 'uuid', name: 'club_id', nullable: true })
   clubId: string | null;
 

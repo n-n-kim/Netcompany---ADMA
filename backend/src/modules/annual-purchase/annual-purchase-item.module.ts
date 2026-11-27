@@ -30,6 +30,7 @@ import { paginationQueryShape } from 'src/common/zod/pagination.zod';
 import { buildWhere, timestampFilterShape } from 'src/common/zod/list.zod';
 import { AnnualPurchaseItem } from './entities/annual-purchase-item.entity';
 import { Vendor } from '../vendor/entities/vendor.entity';
+import { canSeeVendor } from '../vendor/vendor.service';
 
 // ─── DTOs ───────────────────────────────────────────────────────────────────
 
@@ -97,8 +98,8 @@ export class AnnualPurchaseItemService {
   }
 
   async create(body: CreateAnnualBody, user: UserPayload): Promise<AnnualPurchaseItem> {
-    await this.access.getWritablePlan(body.budgetPlanId, user);
-    await this.checkVendor(body.budgetPlanId, body.vendorId);
+    const { plan } = await this.access.getWritablePlan(body.budgetPlanId, user);
+    await this.checkVendor(plan.clubId, body.vendorId);
     return this.annualRepository.save(
       this.annualRepository.create({
         budgetPlanId: body.budgetPlanId,
@@ -118,8 +119,8 @@ export class AnnualPurchaseItemService {
   async update(id: string, body: PatchAnnualBody, user: UserPayload): Promise<AnnualPurchaseItem> {
     const row = await this.annualRepository.findOneBy({ id });
     if (!row) throw new NotFoundException('Annual purchase item not found');
-    await this.access.getWritablePlan(row.budgetPlanId, user);
-    await this.checkVendor(row.budgetPlanId, body.vendorId === undefined ? row.vendorId : body.vendorId);
+    const { plan } = await this.access.getWritablePlan(row.budgetPlanId, user);
+    if (body.vendorId !== undefined) await this.checkVendor(plan.clubId, body.vendorId);
     for (const [key, value] of Object.entries(body)) {
       if (value !== undefined) (row as any)[key] = value;
     }
@@ -135,10 +136,11 @@ export class AnnualPurchaseItemService {
     else await this.annualRepository.softDelete({ id });
   }
 
-  private async checkVendor(planId: string, vendorId?: string | null): Promise<void> {
-    if (vendorId && !(await this.vendorRepository.exists({ where: { id: vendorId, deletedAt: IsNull() } }))) {
-      throw new UnprocessableEntityException('Vendor not found');
-    }
+  /** A vendor of the plan's club or a shared one (club_id NULL). */
+  private async checkVendor(clubId: string, vendorId?: string | null): Promise<void> {
+    if (!vendorId) return;
+    const vendor = await this.vendorRepository.findOneBy({ id: vendorId, deletedAt: IsNull() });
+    if (!vendor || !canSeeVendor(vendor, clubId)) throw new UnprocessableEntityException('Vendor not found');
   }
 }
 

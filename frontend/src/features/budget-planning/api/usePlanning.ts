@@ -40,6 +40,8 @@ export const useAgenda = (eventId?: string) =>
 
 export const useAssignments = (eventId?: string) =>
   useQuery({ queryKey: planningKeys.assignments(eventId ?? ''), queryFn: () => planningApi.assignments(eventId!), enabled: Boolean(eventId) });
+export const useEventVendors = (eventId?: string) =>
+  useQuery({ queryKey: planningKeys.eventVendors(eventId ?? ''), queryFn: () => planningApi.eventVendors(eventId!), enabled: Boolean(eventId) });
 
 export const useClubMembers = (clubId?: string | null) =>
   useQuery({ queryKey: planningKeys.members(clubId ?? ''), queryFn: () => planningApi.members(clubId!), enabled: Boolean(clubId), staleTime: 300_000 });

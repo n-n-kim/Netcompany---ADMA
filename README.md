@@ -21,7 +21,7 @@ ADMA/
 5. Start the API: `npm run dev:backend`.
 6. In another terminal, start React: `npm run dev:frontend`.
 
-The demo seed recreates local demo data. All demo accounts use password `123456`; the System Administrator is `admin@net.com`.
+The demo seed recreates local demo data. All demo accounts use password `12345678`; the System Administrator is `admin@net.com`.
 
 ## Authentication and administration
 

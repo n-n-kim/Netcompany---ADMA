@@ -11,7 +11,7 @@ export function VndAmount({ amount, className, size = 'md' }: Props) {
   return (
     <span
       className={cn(
-        'font-mono font-semibold tabular-nums',
+        'font-semibold tabular-nums',
         size === 'sm' && 'text-[12px]',
         size === 'md' && 'text-[13px]',
         size === 'lg' && 'text-[16px]',

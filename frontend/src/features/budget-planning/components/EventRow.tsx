@@ -1,207 +1,170 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ChevronDown, MapPin, Pencil, Users } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { BudgetEvent, MonthGroup } from '../types';
-import { StatusBadge } from './StatusBadge';
+import type { ApprovalState } from '@/types/planning';
+import type { BudgetEvent, CalendarSession } from '../types';
 import { VndAmount } from './VndAmount';
 
-// Expand | Name | Frequency | Start date | End date | Total budget | Actions
-export const EVENT_GRID = 'grid-cols-[32px_1fr_160px_110px_110px_150px_60px]';
+// Expand | Name | Frequency | Participants | Start date | End date | Status | Total budget | Actions
+export const EVENT_GRID = 'grid-cols-[32px_minmax(140px,1fr)_150px_110px_105px_105px_130px_140px_60px]';
 
-// ─── Month Group Row ──────────────────────────────────────────────────────────
+const APPROVAL: Record<ApprovalState, { label: string; className: string }> = {
+  DRAFT: { label: 'Not approved', className: 'bg-[#EDF2F7] text-[#4A5568] border-[#CBD5E0]' },
+  APPROVED: { label: 'Approved', className: 'bg-[#F0FFF4] text-[#276749] border-[#9AE6B4]' },
+  MODIFIED: { label: 'Changed', className: 'bg-[#FFFAF0] text-[#C05621] border-[#FBD38D]' },
+};
 
-// Date | Start | End | Items | Budget | Edit
-const SESSION_GRID = 'grid-cols-[1fr_100px_100px_70px_140px_60px]';
+export function ApprovalBadge({ state }: { state: ApprovalState }) {
+  const s = APPROVAL[state];
+  return (
+    <span
+      className={cn('inline-flex px-2 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wider whitespace-nowrap', s.className)}
+      title={state === 'MODIFIED' ? 'Approved before, edited since: goes into the next adjustment request' : undefined}
+    >
+      {s.label}
+    </span>
+  );
+}
 
-function MonthGroupRow({ group }: { group: MonthGroup }) {
-  const [expanded, setExpanded] = useState(true);
+// ─── Calendar of the event's sessions ────────────────────────────────────────
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const monthKey = (iso: string) => iso.slice(0, 7);
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Month calendar of the event: each session sits on its date with its time and budget. */
+function EventCalendar({ event }: { event: BudgetEvent }) {
+  const navigate = useNavigate();
+  const byDate = useMemo(() => {
+    const map = new Map<string, CalendarSession[]>();
+    for (const s of event.sessions) map.set(s.date, [...(map.get(s.date) ?? []), s]);
+    return map;
+  }, [event.sessions]);
+  const months = useMemo(() => [...new Set(event.sessions.map((s) => monthKey(s.date)))], [event.sessions]);
+  const [month, setMonth] = useState(months[0] ?? monthKey(event.dateStart));
+
+  const [y, m] = month.split('-').map(Number);
+  const first = new Date(y, m - 1, 1);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const cells: Array<number | null> = [...Array(first.getDay()).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+
+  const inMonth = event.sessions.filter((s) => monthKey(s.date) === month);
+  const planned = inMonth.filter((s) => !s.skipped);
+  const monthBudget = planned.reduce((sum, s) => sum + s.budget, 0);
+  const idx = months.indexOf(month);
+  const go = (step: number) => {
+    // jump between months that have sessions; plain month step when there is none
+    if (idx >= 0 && months[idx + step]) return setMonth(months[idx + step]);
+    const d = new Date(y, m - 1 + step, 1);
+    setMonth(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+  };
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   return (
-    <div>
-      {/* Month header */}
-      <div
-        className="flex items-center gap-2 px-4 py-2.5 bg-[#E2ECEB] border-b border-[#D3E1DF] cursor-pointer select-none hover:bg-[#D8E6E4] transition-colors"
-        onClick={() => setExpanded((v) => !v)}
-      >
-        <ChevronDown
-          size={14}
-          className={cn(
-            'text-text-muted transition-transform duration-200 shrink-0',
-            !expanded && '-rotate-90',
-          )}
-        />
-        <span className="text-[11px] font-bold tracking-wider text-text-secondary uppercase">
-          {group.month}
-        </span>
-        <span className="text-[11px] text-text-muted ml-1">· {group.label}</span>
-        <span className="ml-auto text-[11px] text-text-muted font-medium">
-          Monthly Budget:{' '}
-          <span className="text-[#103633] font-bold">
-            <VndAmount amount={group.monthlyBudget} size="sm" />
-          </span>
-        </span>
-      </div>
-
-      {/* Sessions */}
-      {expanded && (
-        <div>
-          <div className={`grid ${SESSION_GRID} gap-0 px-4 py-1.5 bg-[#EDF3F2] border-b border-[#D3E1DF]`}>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Date</span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Start</span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">End</span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-center">Items</span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-right">Budget</span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-right">Edit</span>
+    <div className="bg-[#EAF1F0] px-4 pt-3 pb-4 pl-12">
+      <div className="rounded-md border border-[#D3E1DF] bg-white overflow-hidden">
+        {/* Toolbar */}
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-[#EDF2F7] bg-[#FAFCFC]">
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => go(-1)} className="p-1 rounded border border-[#E2E8F0] hover:bg-white" title="Previous month">
+              <ChevronLeft size={14} />
+            </button>
+            <span className="min-w-[130px] text-center text-[13px] font-bold text-text-primary">
+              {first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+            </span>
+            <button type="button" onClick={() => go(1)} className="p-1 rounded border border-[#E2E8F0] hover:bg-white" title="Next month">
+              <ChevronRight size={14} />
+            </button>
+            <span className="ml-2 text-[12px] text-text-muted">
+              {planned.length} session{planned.length === 1 ? '' : 's'}
+              {inMonth.length > planned.length && ` · ${inMonth.length - planned.length} excluded`}
+            </span>
           </div>
-
-          {group.sessions.map((session, idx) => (
-            <div
-              key={session.id}
-              className={cn(
-                `grid ${SESSION_GRID} gap-0 px-4 py-2.5 border-b border-[#F0F4F4] items-center`,
-                'hover:bg-[#F7FAFA] transition-colors',
-                idx % 2 === 0 ? 'bg-white' : 'bg-[#FAFCFC]',
-                session.skipped && 'opacity-50',
-              )}
+          <div className="flex items-center gap-3">
+            <span className="text-[12px] text-text-muted">
+              Month budget: <VndAmount amount={monthBudget} size="sm" className="text-[#103633]" />
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate(`/planning/events/${event.id}/edit`)}
+              className="flex items-center gap-1.5 h-7 px-2.5 rounded border border-[#103633] text-[11px] font-semibold text-[#103633] hover:bg-[#EEF5F4]"
+              title="Move, add or exclude sessions on the event's schedule"
             >
-              <span className={cn('text-[13px] text-text-primary', session.skipped && 'line-through')}>
-                {session.date}
-                {session.skipped && (
-                  <span className="ml-2 text-[10px] font-semibold uppercase text-text-muted no-underline">
-                    Skipped
-                  </span>
-                )}
-              </span>
-              <span className="text-[13px] text-text-secondary font-mono">{session.startTime}</span>
-              <span className="text-[13px] text-text-secondary font-mono">{session.endTime}</span>
-              <span className="text-center text-[13px] text-text-secondary">{session.items}</span>
-              <span className="text-right">
-                <VndAmount amount={session.budget} size="sm" className="text-text-primary" />
-              </span>
-              <span className="flex justify-end">
-                <button
-                  type="button"
-                  title="Edit session"
-                  className="p-1.5 rounded text-text-muted hover:bg-[#EEF5F4] hover:text-[#103633] transition-colors"
-                >
-                  <Pencil size={13} />
-                </button>
-              </span>
-            </div>
+              <CalendarDays size={12} /> Edit sessions
+            </button>
+          </div>
+        </div>
+
+        {/* Weekdays */}
+        <div className="grid grid-cols-7 border-b border-[#EDF2F7] bg-[#F7FAFA]">
+          {WEEKDAYS.map((d) => (
+            <span key={d} className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-text-muted">
+              {d}
+            </span>
           ))}
         </div>
-      )}
-    </div>
-  );
-}
 
-// ─── Small labelled value (same look for every stat) ─────────────────────────
+        {/* Days */}
+        <div className="grid grid-cols-7">
+          {cells.map((day, i) => {
+            const iso = day ? `${month}-${pad(day)}` : '';
+            const list = day ? byDate.get(iso) ?? [] : [];
+            return (
+              <div
+                key={i}
+                className={cn(
+                  'min-h-[76px] border-b border-r border-[#F1F5F5] p-1.5 flex flex-col gap-1',
+                  (i + 1) % 7 === 0 && 'border-r-0',
+                  !day && 'bg-[#FAFCFC]',
+                )}
+              >
+                {day && (
+                  <span className={cn('text-[11px] font-semibold', iso === todayIso ? 'text-white bg-[#103633] rounded-full size-5 flex items-center justify-center' : 'text-text-muted')}>
+                    {day}
+                  </span>
+                )}
+                {list.map((s) => (
+                  <div
+                    key={s.id}
+                    title={
+                      s.skipped
+                        ? 'Excluded: not held, costs nothing'
+                        : `${s.startTime} – ${s.endTime} · ${s.items} item${s.items === 1 ? '' : 's'}${s.extra ? ' · extra session' : ''}`
+                    }
+                    className={cn(
+                      'rounded px-1.5 py-1 text-[10px] leading-tight',
+                      s.skipped
+                        ? 'border border-dashed border-[#CBD5E0] text-[#A0AEC0] line-through'
+                        : s.extra
+                          ? 'bg-[#3182CE] text-white'
+                          : 'bg-[#103633] text-white',
+                    )}
+                  >
+                    <span className="block font-semibold">
+                      {s.startTime} – {s.endTime}
+                    </span>
+                    {!s.skipped && <VndAmount amount={s.budget} size="sm" className="!text-[10px] !font-medium opacity-90" />}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
 
-function Stat({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-[10px] text-text-muted font-medium uppercase tracking-wider mb-1">{label}</p>
-      {children}
-    </div>
-  );
-}
-
-// ─── Event Summary Panel (Fixed Activity) ────────────────────────────────────
-
-function FixedActivityPanel({ event }: { event: BudgetEvent }) {
-  const summary = event.summary;
-  if (!summary || summary.type !== 'FIXED') return null;
-
-  return (
-    <div className="border-b border-[#D3E1DF] bg-[#EAF1F0] p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#103633] uppercase tracking-wider">
-          <span className="w-4 h-4 rounded-sm bg-[#103633] flex items-center justify-center">
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="white">
-              <rect x="1" y="1" width="3" height="3" />
-              <rect x="6" y="1" width="3" height="3" />
-              <rect x="1" y="6" width="3" height="3" />
-              <rect x="6" y="6" width="3" height="3" />
-            </svg>
+        {/* Legend */}
+        <div className="flex items-center gap-4 px-4 py-2 border-t border-[#EDF2F7] text-[11px] text-text-muted">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-sm bg-[#103633]" /> Session from the rule
           </span>
-          Regular Club Activity Overview
+          <span className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-sm bg-[#3182CE]" /> Extra session
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-sm border border-dashed border-[#A0AEC0]" /> Excluded
+          </span>
         </div>
-        <StatusBadge status={summary.status} />
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
-        <Stat label="Frequency & Time Slot">
-          <p className="text-[13px] font-semibold text-text-primary">{summary.frequency}</p>
-          <p className="text-[12px] text-text-muted">{summary.timeRange}</p>
-        </Stat>
-        <Stat label="Budget per Session">
-          <VndAmount amount={summary.budgetPerSession} size="lg" className="text-text-primary block" />
-          <p className="text-[12px] text-text-muted mt-0.5">{summary.sessionsPerYear} sessions / year</p>
-        </Stat>
-        <Stat label="Annual Budget Estimate">
-          <VndAmount amount={summary.annualBudget} size="lg" className="text-[#103633] block" />
-          <p className="text-[12px] text-text-muted mt-0.5">{summary.sessionsPerYear} sessions / year</p>
-        </Stat>
-        {summary.venue && (
-          <Stat label="Location">
-            <p className="text-[13px] font-semibold text-text-primary flex items-start gap-1.5 break-words">
-              <MapPin size={13} className="shrink-0 mt-0.5 text-[#103633]" />
-              {summary.venue.address || summary.venue.name}
-            </p>
-          </Stat>
-        )}
-        {summary.participants != null && (
-          <Stat label="Participants">
-            <p className="text-[13px] font-semibold text-text-primary flex items-center gap-1.5">
-              <Users size={13} className="text-[#103633]" />
-              {summary.participants.toLocaleString('vi-VN')}
-            </p>
-            <p className="text-[12px] text-text-muted">expected per session</p>
-          </Stat>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ─── Event Summary Panel (Tournament) ────────────────────────────────────────
-
-function TournamentPanel({ event }: { event: BudgetEvent }) {
-  const summary = event.summary;
-  if (!summary || summary.type !== 'TOURNAMENT') return null;
-
-  return (
-    <div className="border-b border-[#D3E1DF] bg-[#EAF1F0] p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#103633] uppercase tracking-wider">
-          <MapPin size={12} className="text-[#103633]" />
-          Tournament Overview
-        </div>
-        <StatusBadge status={summary.status} />
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
-        <Stat label="Duration & Scope">
-          <p className="text-[13px] font-semibold text-text-primary">{summary.duration}</p>
-          <p className="text-[12px] text-text-muted">{summary.categories} competition categories</p>
-        </Stat>
-        <Stat label="Daily Budget Rate">
-          <VndAmount amount={summary.budgetPerDay} size="lg" className="text-text-primary block" />
-          <p className="text-[12px] text-text-muted mt-0.5">Venue &amp; operations fee / day</p>
-        </Stat>
-        <Stat label="Total Tournament Budget">
-          <VndAmount amount={summary.annualBudget} size="lg" className="text-[#103633] block" />
-          <p className="text-[12px] text-text-muted mt-0.5">{summary.categories} cost items</p>
-        </Stat>
-        {summary.venue && (
-          <Stat label="Location">
-            <p className="text-[13px] font-semibold text-text-primary flex items-start gap-1.5 break-words">
-              <MapPin size={13} className="shrink-0 mt-0.5 text-[#103633]" />
-              {summary.venue.address || summary.venue.name}
-            </p>
-          </Stat>
-        )}
       </div>
     </div>
   );
@@ -217,39 +180,35 @@ export function EventRow({ event }: { event: BudgetEvent }) {
     <div className="border-b border-[#EDF2F7] last:border-b-0">
       {/* Main event row */}
       <div
-        className={cn(
-          `grid ${EVENT_GRID} gap-0 px-4 py-3 items-center cursor-pointer`,
-          'hover:bg-[#F7FAFA] transition-colors',
-          expanded && 'bg-[#EAF1F0]',
-        )}
+        className={cn(`grid ${EVENT_GRID} gap-0 px-4 py-3 items-center cursor-pointer`, 'hover:bg-[#F7FAFA] transition-colors', expanded && 'bg-[#EAF1F0]')}
         onClick={() => setExpanded((v) => !v)}
       >
-        {/* Expand toggle */}
         <span className="flex items-center">
-          <ChevronDown
-            size={16}
-            className={cn('text-text-muted transition-transform duration-200', !expanded && '-rotate-90')}
-          />
+          <ChevronDown size={16} className={cn('text-text-muted transition-transform duration-200', !expanded && '-rotate-90')} />
         </span>
 
-        {/* Event name */}
-        <div>
-          <p className="text-[14px] font-semibold text-text-primary">{event.name}</p>
-        </div>
+        <p className="min-w-0 truncate pr-2 text-[14px] font-semibold text-text-primary" title={event.name}>
+          {event.name}
+        </p>
 
-        {/* Frequency */}
         <span className="text-[13px] text-text-secondary">{event.frequencyLabel}</span>
 
-        {/* Start / end date */}
+        <span className="flex items-center gap-1.5 text-[13px] text-text-secondary">
+          <Users size={13} className="text-[#103633]" />
+          {event.participants.toLocaleString('vi-VN')}
+        </span>
+
         <span className="text-[13px] text-text-secondary">{event.dateStart}</span>
         <span className="text-[13px] text-text-secondary">{event.dateEnd}</span>
 
-        {/* Total budget of the whole event */}
+        <span>
+          <ApprovalBadge state={event.approvalState} />
+        </span>
+
         <span className="text-right pr-2">
           <VndAmount amount={event.summary?.annualBudget ?? 0} size="sm" className="text-text-primary" />
         </span>
 
-        {/* Actions */}
         <span className="text-right" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
@@ -261,25 +220,10 @@ export function EventRow({ event }: { event: BudgetEvent }) {
         </span>
       </div>
 
-      {/* Expanded detail */}
+      {/* Expanded: the sessions on a calendar */}
       {expanded && (
         <div className="border-t border-[#EDF2F7]">
-          {event.summary?.type === 'FIXED' && <FixedActivityPanel event={event} />}
-          {event.summary?.type === 'TOURNAMENT' && <TournamentPanel event={event} />}
-
-          {/* Repeating events: sessions grouped by month */}
-          {event.monthGroups.length > 0 && (
-            <div className="bg-[#EAF1F0] pt-3 pb-4 pl-12 pr-4 flex flex-col gap-2">
-              {event.monthGroups.map((group) => (
-                <div
-                  key={group.month}
-                  className="rounded-md border border-[#D3E1DF] bg-white overflow-hidden border-l-4 border-l-[#103633]/40"
-                >
-                  <MonthGroupRow group={group} />
-                </div>
-              ))}
-            </div>
-          )}
+          <EventCalendar event={event} />
         </div>
       )}
     </div>

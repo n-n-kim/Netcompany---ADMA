@@ -230,7 +230,7 @@ export function ApprovalQueueList() {
                   <span className="text-[12px] text-text-secondary">{sub ? formatDateTime(sub.submittedAt) : '—'}</span>
                   <span className="text-center text-text-secondary">{row.eventCount}</span>
                   <span className="text-center text-text-secondary">{row.annualPurchaseCount}</span>
-                  <span className="text-right font-mono font-semibold text-text-primary">{sub ? `${formatVnd(Number(sub.snapshotTotal))} ₫` : '—'}</span>
+                  <span className="text-right tabular-nums font-semibold text-text-primary">{sub ? `${formatVnd(Number(sub.snapshotTotal))} ₫` : '—'}</span>
                   <div>
                     {submitted && row.progress ? (
                       <>

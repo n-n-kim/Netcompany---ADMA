@@ -43,10 +43,6 @@ function EventsTab({
           Events Schedule
         </h2>
         <div className="flex items-center gap-2">
-          <button className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-text-secondary border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA] transition-colors">
-            <ListFilter size={13} />
-            Filter Status
-          </button>
           <button
             id="create-event-btn"
             disabled={!canCreate}
@@ -69,8 +65,10 @@ function EventsTab({
         <span />
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Event Name</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Frequency</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Participants</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Start Date</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">End Date</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Status</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-right pr-2">Total Budget</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted text-right">Actions</span>
       </div>
@@ -469,7 +467,7 @@ function PlanHeader({
           )}
         >
           <MessageSquareText size={14} />
-          View Feedback &amp; Adjustment
+          View Feedback
         </button>
 
         <button

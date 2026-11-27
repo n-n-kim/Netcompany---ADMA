@@ -1,4 +1,4 @@
-import type { AgendaItem, Assignment } from '@/types/planning';
+import type { AgendaItem, Assignment, EventVendor } from '@/types/planning';
 import { planningApi, type EventInput } from '../api/planningApi';
 import { usePlanningMutation } from '../api/usePlanning';
 
@@ -9,13 +9,15 @@ export interface EventInfoDraft {
   event: EventInput;
   agenda: AgendaDraft[];
   assignments: AssignmentDraft[];
+  /** Vendors chosen for the event (section 5) */
+  vendorIds: string[];
 }
 
 const t = (v: string) => (v ? (v.length === 5 ? `${v}:00` : v) : null);
 
 /**
  * Saves step 1 of the event editor: the event with its dates (frontend state), then the agenda and
- * contributors as a diff against what the server has. Returns the event id.
+ * contributors as a diff against what the server has, then the vendor list. Returns the event id.
  */
 export function useSaveEventInfo(planId: string | undefined) {
   return usePlanningMutation(
@@ -26,7 +28,7 @@ export function useSaveEventInfo(planId: string | undefined) {
     }: {
       eventId?: string;
       draft: EventInfoDraft;
-      server: { agenda: AgendaItem[]; assignments: Assignment[] };
+      server: { agenda: AgendaItem[]; assignments: Assignment[]; eventVendors: EventVendor[] };
     }): Promise<string> => {
       const saved = eventId ? await planningApi.updateEvent(eventId, draft.event) : await planningApi.createEvent(planId!, draft.event);
       const id = saved.id;
@@ -55,6 +57,10 @@ export function useSaveEventInfo(planId: string | undefined) {
           await planningApi.updateAssignment(a.id, a.responsibility.trim());
         }
       }
+
+      // vendors: the whole list is replaced when it changed
+      const before = server.eventVendors.map((v) => v.vendorId).sort().join(',');
+      if (before !== [...new Set(draft.vendorIds)].sort().join(',')) await planningApi.setEventVendors(id, draft.vendorIds);
       return id;
     },
   );

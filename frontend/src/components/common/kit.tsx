@@ -279,7 +279,7 @@ export function PaginationBar({
 /** Amount in VND with the ₫ sign, monospaced. */
 export function Vnd({ amount, className }: { amount: number | null | undefined; className?: string }) {
   return (
-    <span className={cn('font-mono tabular-nums', className)}>
+    <span className={cn('tabular-nums', className)}>
       {new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(Number(amount ?? 0))} ₫
     </span>
   );

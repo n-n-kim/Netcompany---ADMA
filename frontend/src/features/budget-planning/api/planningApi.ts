@@ -3,6 +3,7 @@ import type {
   AgendaItem,
   AnnualPurchaseItem,
   Assignment,
+  EventVendor,
   BudgetPlan,
   ClubMember,
   EventFrequency,
@@ -119,6 +120,11 @@ export const planningApi = {
   updateAssignment: (id: string, responsibility: string) =>
     http.patch(`/assignments/${id}`, { responsibility }).then((r) => r.data.data.assignment as Assignment),
   deleteAssignment: (id: string) => http.delete(`/assignments/${id}`),
+  eventVendors: (eventId: string) =>
+    http.get('/event-vendors', { params: { eventId } }).then((r) => r.data.data.eventVendors as EventVendor[]),
+  /** Replaces the whole vendor list of the event. */
+  setEventVendors: (eventId: string, vendorIds: string[]) =>
+    http.put('/event-vendors', { eventId, vendorIds }).then((r) => r.data.data.eventVendors as EventVendor[]),
 
   members: (clubId: string) =>
     http.get('/users', { params: { clubId, limit: 50 } }).then((r) => r.data.data.userList as ClubMember[]),
@@ -173,6 +179,7 @@ export const planningKeys = {
   occurrences: (eventIds: string[]) => [...planningKeys.all, 'occurrences', eventIds.join(',')] as const,
   agenda: (eventId: string) => [...planningKeys.all, 'agenda', eventId] as const,
   assignments: (eventId: string) => [...planningKeys.all, 'assignments', eventId] as const,
+  eventVendors: (eventId: string) => [...planningKeys.all, 'event-vendors', eventId] as const,
   members: (clubId: string) => [...planningKeys.all, 'members', clubId] as const,
   vendors: () => [...planningKeys.all, 'vendors'] as const,
   categories: (eventId: string) => [...planningKeys.all, 'categories', eventId] as const,

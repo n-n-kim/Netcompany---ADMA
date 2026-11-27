@@ -1,4 +1,4 @@
-import type { PlanSnapshot } from './plan-data.service';
+import { eventVendorIds, type PlanSnapshot } from './plan-data.service';
 
 /**
  * Pure diff of two plan snapshots, by row id (ids never change).
@@ -87,6 +87,7 @@ export function eventChangedFields(before: SnapshotEvent, after: SnapshotEvent):
   if (!same(scheduleOf(before), scheduleOf(after))) fields.push('occurrences');
   if (!same(agendaOf(before), agendaOf(after))) fields.push('agendaItems');
   if (!same(assignmentsOf(before), assignmentsOf(after))) fields.push('assignments');
+  if (!same([...eventVendorIds(before)].sort(), [...eventVendorIds(after)].sort())) fields.push('vendors');
   return fields;
 }
 

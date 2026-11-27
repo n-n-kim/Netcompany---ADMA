@@ -118,14 +118,14 @@ function ItemRow({
           {item.dependsOnParticipant ? 'Per participant' : 'Fixed'}
         </span>,
       )}
-      {f('unitPrice', 'Unit price', 'text-right font-mono', formatVnd(item.unitPrice))}
+      {f('unitPrice', 'Unit price', 'text-right tabular-nums', formatVnd(item.unitPrice))}
       {f('quantity', 'Quantity', 'text-center font-mono', item.quantity)}
       <span className="text-center">
         <span className="rounded bg-[#EDF2F7] px-2 py-0.5 font-mono text-[11px] text-text-secondary">
           {item.sessionsIncluded}/{event.sessionCount}
         </span>
       </span>
-      <span className="text-right font-mono font-semibold">{formatVnd(lineTotal(item))}</span>
+      <span className="text-right tabular-nums font-semibold">{formatVnd(lineTotal(item))}</span>
       <span className="flex items-center justify-end gap-2">
         {locked ? (
           <span className="text-[11px] text-text-muted">{item.decision === 'APPROVED' ? 'Approved' : 'Review closed'}</span>
@@ -212,7 +212,7 @@ export function EventBudgetReview({ planId, eventId }: { planId: string; eventId
 
       <div className="flex items-center justify-end">
         <span className="flex items-center gap-1.5 text-[12px] text-text-muted">
-          <Info size={13} /> Total budgeted: <span className="font-mono font-bold text-text-primary">{formatVnd(stats.total)} VND</span>
+          <Info size={13} /> Total budgeted: <span className="tabular-nums font-bold text-text-primary">{formatVnd(stats.total)} VND</span>
         </span>
       </div>
 
@@ -271,7 +271,7 @@ export function EventBudgetReview({ planId, eventId }: { planId: string; eventId
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="text-[12px] text-text-muted">
-                    <span className="font-mono font-bold text-text-primary">{formatVnd(fStats.subtotal)} VND</span>
+                    <span className="tabular-nums font-bold text-text-primary">{formatVnd(fStats.subtotal)} VND</span>
                   </span>
                   <span className="flex items-center gap-1">
                     <button
