@@ -14,7 +14,9 @@ export interface EnvConfig {
   readonly jwt: {
     readonly secret: string;
     readonly expiresIn: string;
+    readonly refreshExpiresIn: string;
   };
+  readonly google: { readonly clientId: string | null };
 }
 
 export const envSchema = z.object({
@@ -24,8 +26,10 @@ export const envSchema = z.object({
   DATABASE_SSL: z.preprocess((val) => val === "true" || val === true, z.boolean()),
   DATABASE_LOGGING: z.preprocess((val) => val === "true" || val === true, z.boolean()),
   CORS_ORIGINS: z.string(),
-  JWT_SECRET: z.string().min(1),
-  JWT_EXPIRES_IN: z.string().default('7d'),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must contain at least 32 characters'),
+  JWT_EXPIRES_IN: z.string().default('15m'),
+  JWT_REFRESH_EXPIRES_IN: z.string().default('30d'),
+  GOOGLE_CLIENT_ID: z.string().optional().default(''),
 });
 
 export function validate(config: Record<string, unknown>) {
@@ -56,7 +60,9 @@ export const envConfig = (): EnvConfig => ({
   },
   jwt: {
     secret: process.env.JWT_SECRET || 'default_secret_change_me',
-    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+    expiresIn: process.env.JWT_EXPIRES_IN || '15m',
+    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '30d',
   },
+  google: { clientId: process.env.GOOGLE_CLIENT_ID || null },
 });
 

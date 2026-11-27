@@ -17,7 +17,11 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <AuthLayout />,
-        children: [{ path: '/auth/login', lazy: page(() => import('@/pages/auth/LoginPage')) }],
+        children: [
+          { path: '/auth/login', lazy: page(() => import('@/pages/auth/LoginPage')) },
+          { path: '/auth/forgot-password', lazy: page(() => import('@/pages/auth/ForgotPasswordPage')) },
+          { path: '/auth/reset-password', lazy: page(() => import('@/pages/auth/ResetPasswordPage')) },
+        ],
       },
 
       // Protected pages — authentication required
@@ -28,6 +32,12 @@ export const router = createBrowserRouter([
             element: <AppLayout />,
             children: [
               { path: '/', lazy: page(() => import('@/pages/HomePage')) },
+              { path: '/account/security', lazy: page(() => import('@/pages/auth/ChangePasswordPage')) },
+
+              {
+                element: <RoleRoute roles={['SYSTEM_ADMIN']} />,
+                children: [{ path: '/admin/users', lazy: page(() => import('@/pages/admin/UserManagementPage')) }],
+              },
               // Vendors are shared by the whole system: every role can see them
               { path: '/vendors', lazy: page(() => import('@/pages/planning/VendorsPage')) },
               { path: '/planning/vendors', element: <Navigate to="/vendors" replace /> },
@@ -76,6 +86,10 @@ export const router = createBrowserRouter([
                   { path: '/expenses/new', lazy: page(() => import('@/pages/expenses/RecordExpensePage')) },
                   { path: '/expenses/:id/edit', lazy: page(() => import('@/pages/expenses/RecordExpensePage')) },
                 ],
+              },
+              {
+                element: <RoleRoute roles={['CHAIRMAN', 'FINANCIAL_CONTROLLER', 'CLUB_OWNER', 'CONTRIBUTOR']} />,
+                children: [{ path: '/reports', lazy: page(() => import('@/pages/reports/ReportsPage')) }],
               },
             ],
           },

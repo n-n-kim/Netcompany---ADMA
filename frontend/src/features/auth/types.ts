@@ -3,9 +3,12 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
-  role: string;       // e.g. 'ADMIN', 'MEMBER'
-  roleName: string;   // e.g. 'Administrator'
+  role?: string;
+  roleName: 'SYSTEM_ADMIN' | 'CHAIRMAN' | 'FINANCIAL_CONTROLLER' | 'CLUB_OWNER' | 'CONTRIBUTOR';
   clubId: string | null;
+  clubName: string | null;
+  isActive: boolean;
+  googleLinked: boolean;
   createdAt: string;
   updatedAt: string;
 }
