@@ -598,15 +598,15 @@ export function BudgetBreakdownView({
               onClick={() => setOccurrencePickerKey(null)}
             >
               <div
-                className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-[#EDF2F7] bg-white shadow-2xl"
+                className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#EDF2F7] bg-white shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center justify-between gap-3 border-b border-[#EDF2F7] bg-[#FAFCFC] px-4 py-3">
+                <div className="flex items-center justify-between gap-3 border-b border-[#EDF2F7] bg-[#FAFCFC] px-6 py-4">
                   <div className="min-w-0">
-                    <p className="truncate text-[14px] font-bold text-[#181c1e]">
+                    <p className="truncate text-[16px] font-bold text-[#181c1e]">
                       Sessions · {item.title}
                     </p>
-                    <p className="text-[11px] text-[#718096]">
+                    <p className="text-[12px] text-[#718096]">
                       {sessionsOf(item, occurrences)}/{occurrences.length} dates · usual quantity{' '}
                       {base} per session
                     </p>
@@ -621,7 +621,7 @@ export function BudgetBreakdownView({
                   </button>
                 </div>
                 {!readOnly && (
-                  <div className="flex items-center justify-end gap-1.5 border-b border-[#EDF2F7] px-4 py-2">
+                  <div className="flex items-center justify-end gap-1.5 border-b border-[#EDF2F7] px-6 py-2.5">
                     <button
                       type="button"
                       onClick={() => handleSelectAllOccurrences(breakdownId, item.id)}
@@ -638,7 +638,7 @@ export function BudgetBreakdownView({
                     </button>
                   </div>
                 )}
-                <div className="grid grid-cols-[1fr_52px_80px] gap-2 bg-[#F7FAFA] px-4 py-1.5 text-[9px] font-bold tracking-wider text-[#718096] uppercase">
+                <div className="grid grid-cols-[1fr_80px_110px] gap-3 bg-[#F7FAFA] px-6 py-2 text-[10px] font-bold tracking-wider text-[#718096] uppercase">
                   <span>Date</span>
                   <span className="text-center">Override</span>
                   <span className="text-center">Quantity</span>
@@ -648,9 +648,9 @@ export function BudgetBreakdownView({
                     const picked = g.list.filter((o) => selected.has(o.id)).length;
                     const all = picked === g.list.length;
                     return (
-                      <div key={g.month}>
-                        <div className="sticky top-0 z-[1] flex items-center justify-between gap-2 border-y border-[#E2EEEC] bg-[#EEF5F4] px-4 py-1.5">
-                          <label className="flex cursor-pointer items-center gap-2 text-[11px] font-bold tracking-wider text-[#103633] uppercase">
+                      <div key={g.month} className="pb-2">
+                        <div className="sticky top-0 z-[1] flex items-center justify-between gap-2 border-y border-[#E2EEEC] bg-[#EEF5F4] px-6 py-2">
+                          <label className="flex cursor-pointer items-center gap-2 text-[12px] font-bold tracking-wider text-[#103633] uppercase">
                             <input
                               type="checkbox"
                               disabled={readOnly}
@@ -673,6 +673,7 @@ export function BudgetBreakdownView({
                             {picked}/{g.list.length}
                           </span>
                         </div>
+                        {g.list.length > 0 && <div className="py-1.5" />}
                         {g.list.map((o) => {
                           const on = selected.has(o.id);
                           const overriding =
@@ -683,11 +684,11 @@ export function BudgetBreakdownView({
                             <div
                               key={o.id}
                               className={cn(
-                                'grid grid-cols-[1fr_52px_80px] items-center gap-2 px-4 py-1',
+                                'grid grid-cols-[1fr_80px_110px] items-center gap-3 py-1.5 pr-6 pl-12',
                                 on ? 'hover:bg-[#F7FAFA]' : 'opacity-60',
                               )}
                             >
-                              <label className="flex cursor-pointer items-center gap-2 text-[12px]">
+                              <label className="flex cursor-pointer items-center gap-2.5 text-[13px]">
                                 <input
                                   type="checkbox"
                                   disabled={readOnly}
@@ -757,7 +758,7 @@ export function BudgetBreakdownView({
                     );
                   })}
                 </div>
-                <div className="flex justify-end border-t border-[#EDF2F7] bg-[#FAFCFC] px-4 py-2.5">
+                <div className="flex justify-end border-t border-[#EDF2F7] bg-[#FAFCFC] px-6 py-3">
                   <button
                     type="button"
                     onClick={() => setOccurrencePickerKey(null)}
@@ -1426,7 +1427,7 @@ export function BudgetBreakdownView({
 
             <div className="flex items-center justify-between rounded-lg border border-[#103633]/20 bg-[#F0F6F5] p-4">
               <div>
-                <span className="block text-[11px] font-bold tracking-wider text-[#103633] uppercase">
+                <span className="block text-[12px] font-bold tracking-wider text-[#103633] uppercase">
                   Total Planned Budget
                 </span>
                 <span className="text-[24px] font-extrabold text-[#103633]">

@@ -28,7 +28,7 @@ import { ReviewItem } from './entities/review-item.entity';
 import { ReviewDecision, SubmissionStatus, SubmitType } from './enums/review.enum';
 import { carriableApprovals, reviewState } from './review-state';
 import { restoreFromSnapshot } from './restore-snapshot';
-import { CreateSubmissionBody, DecisionNoteBody, RejectBody, SubmissionListQuery } from './review.dto';
+import { CreateSubmissionBody, RejectBody, SubmissionListQuery } from './review.dto';
 
 export class ReviewSubmissionRepository extends BaseRepository<ReviewSubmission> {}
 
@@ -220,7 +220,7 @@ export class ReviewSubmissionService {
    * Finish the review. Every target must be decided.
    * Any change request -> CHANGES_REQUESTED (club fixes and resubmits); all approved -> APPROVED.
    */
-  async complete(id: string, body: DecisionNoteBody, user: UserPayload): Promise<ReviewSubmission> {
+  async complete(id: string, user: UserPayload): Promise<ReviewSubmission> {
     if (!isApprover(user)) throw new ForbiddenException('Only the Chairman reviews plans');
     const submission = await this.findOne(id, user);
     const state = await this.diff(id, user);
@@ -239,7 +239,8 @@ export class ReviewSubmissionService {
       submission.status = hasRequests ? SubmissionStatus.CHANGES_REQUESTED : SubmissionStatus.APPROVED;
       submission.reviewedById = user.userId;
       submission.reviewedAt = new Date();
-      submission.decisionNote = body.decisionNote ?? null;
+      // Approving or sending change requests carries no note: only a rejection has a reason (reject()).
+      submission.decisionNote = null;
       await manager.getRepository(ReviewSubmission).save(submission);
 
       if (submission.submitType === SubmitType.ADDITION) {

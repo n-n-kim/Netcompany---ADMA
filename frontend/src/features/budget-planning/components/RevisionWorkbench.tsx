@@ -451,7 +451,6 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
               className={cn('flex items-center gap-2 py-3 text-[13px] font-bold border-b-2 -mb-px', tab === 'info' ? 'border-[#103633] text-[#103633]' : 'border-transparent text-text-muted')}
             >
               <ClipboardList size={15} /> Event Info
-              <span className="rounded bg-[#EDF2F7] px-1.5 text-[10px] font-bold text-text-muted">5 sub-sections</span>
             </button>
             <button
               type="button"
@@ -496,7 +495,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
                 </div>
                 <div className="flex items-center justify-between px-4 py-3 bg-[#F0FFF4] border-l border-[#EDF2F7]">
                   <span className="flex items-center gap-2 text-[14px] font-bold text-text-primary">
-                    <Pencil size={14} /> Revised Proposal (Draft)
+                    <Pencil size={14} /> Proposal
                   </span>
                   <span className="text-[11px] font-mono text-[#276749]">Current plan</span>
                 </div>

@@ -6,8 +6,9 @@ import type { ApprovalState } from '@/types/planning';
 import type { BudgetEvent, CalendarSession } from '../types';
 import { VndAmount } from './VndAmount';
 
-// Expand | Name | Frequency | Participants | Start date | End date | Status | Total budget | Actions
-export const EVENT_GRID = 'grid-cols-[32px_minmax(140px,1fr)_150px_110px_105px_105px_130px_140px_60px]';
+// Expand | Name | Frequency | Participants | Occurrences | Start date | End date | Status | Total budget | Actions
+// The name takes a share like the other columns and wraps when long.
+export const EVENT_GRID = 'grid-cols-[32px_minmax(120px,1.3fr)_minmax(120px,1.1fr)_minmax(90px,0.8fr)_minmax(90px,0.8fr)_minmax(95px,0.9fr)_minmax(95px,0.9fr)_minmax(115px,1fr)_minmax(120px,1.1fr)_60px]';
 
 const APPROVAL: Record<ApprovalState, { label: string; className: string }> = {
   DRAFT: { label: 'Not approved', className: 'bg-[#EDF2F7] text-[#4A5568] border-[#CBD5E0]' },
@@ -187,7 +188,7 @@ export function EventRow({ event }: { event: BudgetEvent }) {
           <ChevronDown size={16} className={cn('text-text-muted transition-transform duration-200', !expanded && '-rotate-90')} />
         </span>
 
-        <p className="min-w-0 truncate pr-2 text-[14px] font-semibold text-text-primary" title={event.name}>
+        <p className="min-w-0 break-words pr-3 text-[14px] font-semibold leading-snug text-text-primary">
           {event.name}
         </p>
 
@@ -196,6 +197,11 @@ export function EventRow({ event }: { event: BudgetEvent }) {
         <span className="flex items-center gap-1.5 text-[13px] text-text-secondary">
           <Users size={13} className="text-[#103633]" />
           {event.participants.toLocaleString('vi-VN')}
+        </span>
+
+        <span className="flex items-center gap-1.5 text-[13px] text-text-secondary" title="Sessions held (excluded dates not counted)">
+          <CalendarDays size={13} className="text-[#103633]" />
+          {event.sessions.filter((s) => !s.skipped).length}
         </span>
 
         <span className="text-[13px] text-text-secondary">{event.dateStart}</span>

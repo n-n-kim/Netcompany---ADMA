@@ -66,6 +66,7 @@ function EventsTab({
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Event Name</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Frequency</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Participants</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Occurrences</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Start Date</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">End Date</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Status</span>

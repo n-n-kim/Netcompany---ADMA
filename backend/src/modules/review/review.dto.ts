@@ -36,9 +36,6 @@ export const createSubmissionSchema = z.object({
 export type CreateSubmissionBody = z.infer<typeof createSubmissionSchema>;
 export class CreateSubmissionBodyDto extends createZodDto(createSubmissionSchema) {}
 
-export const decisionNoteSchema = z.object({ decisionNote: z.string().trim().max(4000).nullish() });
-export type DecisionNoteBody = z.infer<typeof decisionNoteSchema>;
-export class DecisionNoteBodyDto extends createZodDto(decisionNoteSchema) {}
 
 export const rejectSchema = z.object({ decisionNote: z.string().trim().min(1).max(4000) });
 export type RejectBody = z.infer<typeof rejectSchema>;

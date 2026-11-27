@@ -380,8 +380,8 @@ export function useReviewPlan(submissionId?: string) {
           .catch(onError);
       } else run();
     },
-    complete: (note: string | undefined, onDone?: () => void) =>
-      submissionId && complete.mutate({ id: submissionId, note }, { onSuccess: () => onDone?.(), onError }),
+    /** Approve / send the change requests: no note (only a rejection carries a reason). */
+    complete: (onDone?: () => void) => submissionId && complete.mutate({ id: submissionId }, { onSuccess: () => onDone?.(), onError }),
     reject: (note: string, onDone?: () => void) =>
       submissionId && reject.mutate({ id: submissionId, note }, { onSuccess: () => onDone?.(), onError }),
   };

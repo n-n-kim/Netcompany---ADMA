@@ -42,7 +42,7 @@ function useReviewMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>
 export const useSubmitPlan = () => useReviewMutation(({ planId }: { planId: string }) => reviewApi.submit(planId));
 export const useWithdraw = () => useReviewMutation((id: string) => reviewApi.withdraw(id));
 export const useStartReview = () => useReviewMutation((id: string) => reviewApi.startReview(id));
-export const useCompleteReview = () => useReviewMutation(({ id, note }: { id: string; note?: string }) => reviewApi.complete(id, note));
+export const useCompleteReview = () => useReviewMutation(({ id }: { id: string }) => reviewApi.complete(id));
 export const useRejectSubmission = () => useReviewMutation(({ id, note }: { id: string; note: string }) => reviewApi.reject(id, note));
 export const useDecide = () =>
   useReviewMutation(({ submissionId, input }: { submissionId: string; input: DecisionInput }) => reviewApi.decide(submissionId, input));

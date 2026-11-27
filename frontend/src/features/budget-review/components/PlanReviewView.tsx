@@ -529,7 +529,12 @@ export function PlanReviewView({ planId }: { planId: string }) {
           </button>
           <button
             type="button"
-            disabled={locked}
+            disabled={locked || stats.changeRequests > 0}
+            title={
+              stats.changeRequests > 0
+                ? `${stats.changeRequests} change request(s) open: send them to the club or undo them before approving`
+                : undefined
+            }
             onClick={() => setConfirm('approve')}
             className="flex items-center gap-1.5 px-3.5 py-2 text-[12px] font-bold rounded-md bg-[#103633] text-white hover:bg-[#164844] disabled:opacity-40 disabled:cursor-not-allowed"
           >
@@ -685,23 +690,14 @@ export function PlanReviewView({ planId }: { planId: string }) {
           title="Send change requests"
           confirmLabel={store.busy ? 'Sending…' : 'Send to club'}
           message={
-            <div className="flex flex-col gap-2">
-              <span>
-                Send <strong>{stats.changeRequests}</strong> change request(s) to <strong>{plan.club.name}</strong>? Everything you did not
-                ask to change is approved and stays approved in the next round.
-              </span>
-              <textarea
-                rows={3}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Message to the club (optional)"
-                className="w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-[13px] focus:outline-none focus:border-[#103633] resize-none"
-              />
-            </div>
+            <span>
+              Send <strong>{stats.changeRequests}</strong> change request(s) to <strong>{plan.club.name}</strong>? Everything you did not ask
+              to change is approved and stays approved in the next round.
+            </span>
           }
           onCancel={() => setConfirm(null)}
           onConfirm={() =>
-            store.approveAllPending(false, () => store.complete(note.trim() || undefined, finish(`Change requests sent to ${plan.club.name}.`)))
+            store.approveAllPending(false, () => store.complete(finish(`Change requests sent to ${plan.club.name}.`)))
           }
         />
       )}
@@ -714,12 +710,11 @@ export function PlanReviewView({ planId }: { planId: string }) {
             <>
               Approve every event and annual purchase of <strong>{plan.club.name}</strong> (
               {formatVnd(stats.eventsTotal + stats.annualTotal)}₫)?
-              {stats.changeRequests > 0 && ` The ${stats.changeRequests} open change request(s) will be dropped.`}
             </>
           }
           onCancel={() => setConfirm(null)}
           onConfirm={() =>
-            store.approveAllPending(true, () => store.complete(undefined, finish(`${plan.club.name} plan approved.`)))
+            store.approveAllPending(false, () => store.complete(finish(`${plan.club.name} plan approved.`)))
           }
         />
       )}
