@@ -7,6 +7,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronDown,
+  Check,
   ClipboardCheck,
   ListChecks,
   ListTodo,
@@ -14,6 +15,7 @@ import {
   RotateCcw,
   XCircle,
 } from 'lucide-react';
+import { ReqField } from './EventBudgetReview';
 import { cn } from '@/lib/utils';
 import { useReviewPlan } from '../hooks/useReviewPlans';
 import { FIELD_LABELS, REVIEWABLE_FIELDS } from '@/types/planning';
@@ -185,7 +187,21 @@ function ChecklistModal({
 
 // ─── Events tab ───────────────────────────────────────────────────────────────
 
-function EventsTab({ stats, onReviewEvent }: { stats: Stats; onReviewEvent: (id: string) => void }) {
+function EventsTab({
+  stats,
+  onReviewEvent,
+  onApproveEvent,
+  onUndoEvent,
+  busy = false,
+}: {
+  /** set while the Chairman can decide: takes back an event's approval */
+  onUndoEvent?: (id: string) => void;
+  stats: Stats;
+  onReviewEvent: (id: string) => void;
+  /** set while the Chairman can decide: approves an event that has no change request */
+  onApproveEvent?: (id: string) => void;
+  busy?: boolean;
+}) {
   const [showApproved, setShowApproved] = useState(true);
   const pending = stats.events.filter((e) => e.decision === 'PENDING');
   const changes = stats.events.filter((e) => e.decision === 'CHANGE_REQUESTED');
@@ -227,6 +243,16 @@ function EventsTab({ stats, onReviewEvent }: { stats: Stats; onReviewEvent: (id:
             <p className="text-[10px] text-text-muted">Estimated budget</p>
             <p className="font-mono text-[16px] font-bold text-text-primary">{formatVnd(e.total)}₫</p>
           </div>
+          {tone === 'pending' && onApproveEvent && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onApproveEvent(e.event.id)}
+              className="flex items-center gap-1.5 px-3.5 py-2 text-[12px] font-bold text-[#276749] bg-white border border-[#68D391] rounded-md hover:bg-[#F0FFF4] disabled:opacity-50"
+            >
+              <Check size={13} /> Approve
+            </button>
+          )}
           <button type="button" onClick={() => onReviewEvent(e.event.id)} className="flex items-center gap-1.5 px-3.5 py-2 text-[12px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844]">
             Review Event <ArrowRight size={13} />
           </button>
@@ -250,10 +276,6 @@ function EventsTab({ stats, onReviewEvent }: { stats: Stats; onReviewEvent: (id:
       <div className="p-4 flex flex-col gap-4">
         {pending.length > 0 && (
           <div className="rounded-lg border border-[#F6E05E]/70 bg-[#FFFDF2] p-3 flex flex-col gap-2">
-            <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#B7791F] px-1">
-              <span className="size-2 rounded-full bg-[#D69E2E]" />
-              Pending action ({pending.length} {pending.length === 1 ? 'item' : 'items'})
-            </p>
             {pending.map((e) => actionCard(e, 'pending'))}
           </div>
         )}
@@ -289,7 +311,7 @@ function EventsTab({ stats, onReviewEvent }: { stats: Stats; onReviewEvent: (id:
             </button>
             {showApproved && (
               <div>
-                <div className="grid grid-cols-[1fr_110px_160px_110px_140px] gap-3 px-4 py-2 border-y border-[#EDF2F7] text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                <div className="grid grid-cols-[1fr_110px_160px_110px_200px] gap-3 px-4 py-2 border-y border-[#EDF2F7] text-[10px] font-semibold uppercase tracking-wider text-text-muted">
                   <span>Event name</span>
                   <span>Items</span>
                   <span className="text-right">Estimated budget</span>
@@ -297,7 +319,7 @@ function EventsTab({ stats, onReviewEvent }: { stats: Stats; onReviewEvent: (id:
                   <span className="text-right">Action</span>
                 </div>
                 {approved.map((e) => (
-                  <div key={e.event.id} className="grid grid-cols-[1fr_110px_160px_110px_140px] gap-3 px-4 py-2.5 border-b border-[#F1F5F5] last:border-b-0 items-center text-[13px]">
+                  <div key={e.event.id} className="grid grid-cols-[1fr_110px_160px_110px_200px] gap-3 px-4 py-2.5 border-b border-[#F1F5F5] last:border-b-0 items-center text-[13px]">
                     <span className="flex items-center gap-2 text-text-primary">
                       <span className="size-1.5 rounded-full bg-[#A0AEC0]" />
                       {e.event.title}
@@ -307,7 +329,17 @@ function EventsTab({ stats, onReviewEvent }: { stats: Stats; onReviewEvent: (id:
                     <span className="text-center">
                       <DecisionBadge decision="APPROVED" />
                     </span>
-                    <span className="text-right">
+                    <span className="flex items-center justify-end gap-1.5">
+                      {onUndoEvent && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onUndoEvent(e.event.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#4A5568] border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA] disabled:opacity-50"
+                        >
+                          <RotateCcw size={12} /> Undo
+                        </button>
+                      )}
                       <button type="button" onClick={() => onReviewEvent(e.event.id)} className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA]">
                         Review Event <ArrowRight size={12} />
                       </button>
@@ -332,7 +364,8 @@ function AnnualTab({
   total,
   locked,
   onApprove,
-  onRequestChange,
+  onRequestField,
+  onCancelRequest,
   onUndo,
   onComments,
 }: {
@@ -340,14 +373,16 @@ function AnnualTab({
   total: number;
   locked: boolean;
   onApprove: (item: ReviewAnnualItem) => void;
-  onRequestChange: (item: ReviewAnnualItem) => void;
+  /** hover a value -> ask the club to change that field */
+  onRequestField: (item: ReviewAnnualItem, field: string, label: string) => void;
+  onCancelRequest: (reviewItemId: string) => void;
   onUndo: (item: ReviewAnnualItem) => void;
   onComments: (item: ReviewAnnualItem) => void;
 }) {
-  const GRID = 'grid-cols-[1fr_70px_150px_100px_150px_220px]';
+  const GRID = 'grid-cols-[minmax(160px,1.6fr)_minmax(130px,1fr)_64px_110px_130px_90px_130px]';
   return (
-    <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 bg-[#F7FAFA] border-b border-[#EDF2F7]">
+    <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm">
+      <div className="flex items-center justify-between px-4 py-3 bg-[#F7FAFA] border-b border-[#EDF2F7] rounded-t-lg">
         <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-text-secondary">
           <Package size={14} />
           Club equipment ({items.length} items)
@@ -358,68 +393,73 @@ function AnnualTab({
       </div>
       <div className={`grid ${GRID} gap-3 px-4 py-2.5 border-b border-[#EDF2F7] text-[10px] font-semibold uppercase tracking-wider text-text-muted`}>
         <span>Budget item</span>
+        <span>Vendor</span>
         <span className="text-center">Qty</span>
+        <span className="text-right">Unit price</span>
         <span className="text-right">Total (VND)</span>
         <span className="text-center">Comments</span>
-        <span className="text-center">Status</span>
         <span className="text-right">Chairman action</span>
       </div>
-      {items.map((item) => (
-        <div
-          key={item.id}
-          className={cn(
-            `grid ${GRID} gap-3 px-4 py-3 border-b border-[#F1F5F5] last:border-b-0 items-center text-[13px]`,
-            item.decision === 'PENDING' && 'bg-[#FFFDF2]',
-            item.decision === 'CHANGE_REQUESTED' && 'bg-[#FFF8F8]',
-          )}
-        >
-          <div>
-            <p className="flex items-center gap-1.5 font-bold text-text-primary">
-              {item.name}
-              {item.change && (
-                <span className="rounded border border-[#90CDF4] bg-[#EBF8FF] px-1.5 py-px text-[9px] font-bold uppercase text-[#2B6CB0]">
-                  {item.change === 'ADDED' ? 'New' : 'Changed'}
-                </span>
-              )}
-            </p>
-            <p className="text-[11px] text-text-muted">
-              <span className="font-mono">{item.code}</span>
-              {item.vendor && ` · ${item.vendor}`}
-            </p>
-            {item.requests.map((r) => (
-              <p key={r.reviewItemId} className="mt-1 rounded border border-[#FBD38D] bg-[#FFFAF0] px-2 py-1 text-[11px] text-[#744210]">
-                <strong>{r.field ? FIELD_LABELS[r.field] ?? r.field : 'Item'}:</strong> {r.comment}
-              </p>
-            ))}
-          </div>
-          <span className="text-center font-mono">{item.quantity}</span>
-          <span className="text-right font-mono font-semibold">{formatVnd(annualTotal(item))}</span>
-          <span className="text-center">
-            <CommentCount count={item.comments.length} onClick={() => onComments(item)} />
-          </span>
-          <span className="text-center">
-            <DecisionBadge decision={item.decision} />
-          </span>
-          <span className="flex items-center justify-end gap-2">
-            {locked ? (
-              <span className="text-[11px] text-text-muted">Review closed</span>
-            ) : item.decision === 'PENDING' ? (
-              <>
-                <button type="button" onClick={() => onRequestChange(item)} className="px-2.5 py-1.5 text-[11px] font-semibold text-[#9C4221] border border-[#FBD38D] bg-[#FFFAF0] rounded-md hover:bg-[#FEEBC8]">
-                  Request Change
-                </button>
-                <button type="button" onClick={() => onApprove(item)} className="flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844]">
-                  Approve <ArrowRight size={12} />
-                </button>
-              </>
-            ) : (
-              <button type="button" onClick={() => onUndo(item)} className="flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA]">
-                <RotateCcw size={12} /> Undo
-              </button>
+      {items.map((item) => {
+        const req = (field: string) => item.requests.find((r) => r.field === field || (field === 'name' && r.field === null));
+        const f = (field: string, label: string, className: string, children: React.ReactNode) => (
+          <ReqField
+            request={req(field)}
+            canRequest={!locked}
+            onRequest={() => onRequestField(item, field, label)}
+            onCancel={onCancelRequest}
+            className={className}
+          >
+            {children}
+          </ReqField>
+        );
+        return (
+          <div
+            key={item.id}
+            className={cn(
+              `grid ${GRID} gap-3 px-4 py-3 border-b border-[#F1F5F5] last:border-b-0 items-center text-[13px]`,
+              item.decision === 'CHANGE_REQUESTED' && 'bg-[#FFF8F8]',
             )}
-          </span>
-        </div>
-      ))}
+          >
+            <div className="min-w-0 flex flex-col gap-0.5">
+              {f(
+                'name',
+                'Title',
+                '',
+                <p className="flex items-center gap-1.5 font-bold text-text-primary truncate">
+                  {item.name}
+                  {item.change && (
+                    <span className="rounded border border-[#90CDF4] bg-[#EBF8FF] px-1.5 py-px text-[9px] font-bold uppercase text-[#2B6CB0]">
+                      {item.change === 'ADDED' ? 'New' : 'Changed'}
+                    </span>
+                  )}
+                </p>,
+              )}
+              {f('description', 'Description', 'text-[11px] text-text-muted', <span className="block truncate">{item.description || '—'}</span>)}
+            </div>
+            {f('vendorId', 'Vendor', 'text-[12px] text-text-secondary', <span className="block truncate" title={item.vendor}>{item.vendor ?? '—'}</span>)}
+            {f('quantity', 'Quantity', 'text-center font-mono', item.quantity)}
+            {f('unitPrice', 'Unit price', 'text-right font-mono', formatVnd(item.unitPrice))}
+            <span className="text-right font-mono font-semibold">{formatVnd(annualTotal(item))}</span>
+            <span className="text-center">
+              <CommentCount count={item.comments.length} onClick={() => onComments(item)} />
+            </span>
+            <span className="flex items-center justify-end gap-2">
+              {locked ? (
+                <span className="text-[11px] text-text-muted">Review closed</span>
+              ) : item.decision === 'PENDING' ? (
+                <button type="button" onClick={() => onApprove(item)} className="flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844]">
+                  <Check size={12} /> Approve
+                </button>
+              ) : (
+                <button type="button" onClick={() => onUndo(item)} className="flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA]">
+                  <RotateCcw size={12} /> Undo
+                </button>
+              )}
+            </span>
+          </div>
+        );
+      })}
       {items.length === 0 && <p className="py-8 text-center text-[13px] text-text-muted">No annual purchase in this plan.</p>}
     </div>
   );
@@ -433,7 +473,7 @@ export function PlanReviewView({ planId }: { planId: string }) {
   const [tab, setTab] = useState<Tab>('events');
   const [showChecklist, setShowChecklist] = useState(false);
   const [confirm, setConfirm] = useState<'approve' | 'reject' | 'send' | null>(null);
-  const [changeFor, setChangeFor] = useState<ReviewAnnualItem | null>(null);
+  const [changeFor, setChangeFor] = useState<{ item: ReviewAnnualItem; field: string; label: string } | null>(null);
   const [commentsFor, setCommentsFor] = useState<ReviewAnnualItem | null>(null);
   const [note, setNote] = useState('');
 
@@ -535,12 +575,6 @@ export function PlanReviewView({ planId }: { planId: string }) {
         </div>
       </div>
 
-      {plan.clubNote && (
-        <div className="rounded-md px-4 py-3 text-[13px] border bg-[#F7FAFA] border-[#E2E8F0] text-[#2D3748]">
-          <strong>Club note:</strong> {plan.clubNote}
-        </div>
-      )}
-
       {locked && (
         <div
           className={cn(
@@ -597,14 +631,15 @@ export function PlanReviewView({ planId }: { planId: string }) {
       </div>
 
       {tab === 'events' ? (
-        <EventsTab stats={stats} onReviewEvent={reviewEvent} />
+        <EventsTab stats={stats} onReviewEvent={reviewEvent} onApproveEvent={store.canDecide ? store.approveEvent : undefined} onUndoEvent={store.canDecide ? store.undoEvent : undefined} busy={store.busy} />
       ) : (
         <AnnualTab
           items={plan.annualPurchases}
           total={stats.annualTotal}
           locked={locked}
           onApprove={(item) => store.decide(item.id, 'APPROVED')}
-          onRequestChange={setChangeFor}
+          onRequestField={(item, field, label) => setChangeFor({ item, field, label })}
+          onCancelRequest={(reviewItemId) => store.undoRequest(reviewItemId)}
           onUndo={(item) => store.decide(item.id, 'PENDING')}
           onComments={setCommentsFor}
         />
@@ -625,11 +660,11 @@ export function PlanReviewView({ planId }: { planId: string }) {
 
       {changeFor && (
         <RequestChangeDialog
-          subject={changeFor.name}
-          fields={[{ value: '', label: 'Whole item' }, ...REVIEWABLE_FIELDS.ANNUAL_PURCHASE_ITEM.map((f) => ({ value: f, label: FIELD_LABELS[f] ?? f }))]}
+          subject={`${changeFor.item.name} · ${changeFor.label}`}
+          defaultField={changeFor.field}
           onCancel={() => setChangeFor(null)}
-          onSubmit={(message, field) => {
-            store.requestChange(changeFor.id, message, field);
+          onSubmit={(message) => {
+            store.requestChange(changeFor.item.id, message, changeFor.field);
             setChangeFor(null);
           }}
         />

@@ -32,7 +32,6 @@ export class SubmissionListQueryDto extends createZodDto(submissionListQuerySche
 
 export const createSubmissionSchema = z.object({
   budgetPlanId: z.uuid(),
-  clubNote: z.string().trim().max(4000).nullish(),
 });
 export type CreateSubmissionBody = z.infer<typeof createSubmissionSchema>;
 export class CreateSubmissionBodyDto extends createZodDto(createSubmissionSchema) {}
@@ -92,6 +91,10 @@ export const bulkReviewItemsSchema = z.object({
 export type BulkReviewItemsBody = z.infer<typeof bulkReviewItemsSchema>;
 export class BulkReviewItemsBodyDto extends createZodDto(bulkReviewItemsSchema) {}
 
+export const clubResolutionSchema = z.object({ resolved: z.boolean() });
+export type ClubResolutionBody = z.infer<typeof clubResolutionSchema>;
+export class ClubResolutionBodyDto extends createZodDto(clubResolutionSchema) {}
+
 // ─── Comments ───────────────────────────────────────────────────────────────
 
 export const commentListQuerySchema = z.object({
@@ -101,6 +104,7 @@ export const commentListQuerySchema = z.object({
   submissionId: uuidList.optional(),
   reviewItemId: uuidList.optional(),
   authorId: uuidList.optional(),
+  replyToId: uuidList.optional(),
   body: z.string().optional(),
   ...timestampFilterShape,
 });
@@ -110,6 +114,8 @@ export class CommentListQueryDto extends createZodDto(commentListQuerySchema) {}
 export const createCommentSchema = z.object({
   submissionId: z.uuid(),
   reviewItemId: z.uuid().nullish(),
+  /** answer to one earlier message of the same thread */
+  replyToId: z.uuid().nullish(),
   body: z.string().trim().min(1).max(4000),
 });
 export type CreateCommentBody = z.infer<typeof createCommentSchema>;

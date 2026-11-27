@@ -31,4 +31,12 @@ export class ReviewComment extends BaseEntity {
 
   @Column({ type: 'text' })
   body: string;
+
+  /** The earlier message of the same thread this one answers (null = a new message). */
+  @Column({ type: 'uuid', name: 'reply_to_id', nullable: true })
+  replyToId: string | null;
+
+  @ManyToOne(() => ReviewComment, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'reply_to_id' })
+  replyTo?: ReviewComment | null;
 }

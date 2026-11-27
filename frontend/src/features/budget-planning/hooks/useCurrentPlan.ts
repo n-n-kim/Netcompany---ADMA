@@ -38,6 +38,7 @@ export function useCurrentPlan() {
   const submitKind = status === 'CHANGES_REQUESTED' ? 'RESUBMIT' : approvedLike ? 'ADDITION' : 'ORIGIN';
 
   return {
+    isClubMember,
     fiscalYear,
     plan,
     isLoading: years.isLoading || plans.isLoading,

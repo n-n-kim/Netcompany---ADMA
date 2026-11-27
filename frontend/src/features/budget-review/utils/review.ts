@@ -5,11 +5,16 @@ export const SECTION_KEYS: EventSectionKey[] = ['basic', 'recurrence', 'agenda',
 /** Event fields the Chairman can request a change on, by section (backend REVIEWABLE_FIELDS.EVENT). */
 export const SECTION_FIELDS: Record<EventSectionKey, readonly string[]> = {
   basic: ['title', 'description', 'location', 'expectedParticipants'],
-  recurrence: ['schedule', 'startTime'],
+  recurrence: ['schedule', 'startDate', 'endDate', 'startTime'],
+  // record fields: agendaItems:<id>, assignments:<id>, vendors:<id>
   agenda: ['agendaItems'],
   contributors: ['assignments'],
-  vendors: [],
+  vendors: ['vendors'],
 };
+
+/** The request is about this section (a field of it, or one of its records). */
+export const inSection = (section: EventSectionKey, field: string | null) =>
+  field !== null && SECTION_FIELDS[section].some((f) => field === f || field.startsWith(`${f}:`));
 
 export const sectionKey = (eventId: string, section: EventSectionKey) => `${eventId}:${section}`;
 

@@ -60,4 +60,15 @@ export class ReviewItem extends BaseTimestampEntity {
 
   @Column({ type: 'timestamptz', name: 'decided_at', nullable: true })
   decidedAt: Date | null;
+
+  /** The club marked this change request as fixed on its side (bookkeeping only, not a decision). */
+  @Column({ type: 'timestamptz', name: 'club_resolved_at', nullable: true })
+  clubResolvedAt: Date | null;
+
+  @Column({ type: 'uuid', name: 'club_resolved_by', nullable: true })
+  clubResolvedById: string | null;
+
+  @ManyToOne(() => User, { nullable: true })
+  @JoinColumn({ name: 'club_resolved_by' })
+  clubResolvedBy?: User | null;
 }

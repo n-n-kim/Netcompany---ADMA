@@ -248,6 +248,9 @@ export interface ReviewItem {
   resolvedInSubmissionId: string | null;
   decidedById: string | null;
   decidedAt: string | null;
+  /** the club marked the request as fixed on its side */
+  clubResolvedAt: string | null;
+  clubResolvedById: string | null;
   createdAt: string;
 }
 
@@ -255,6 +258,8 @@ export interface ReviewComment {
   id: string;
   submissionId: string;
   reviewItemId: string | null;
+  /** the earlier message of the same thread this one answers */
+  replyToId: string | null;
   authorId: string;
   body: string;
   createdAt: string;
@@ -307,17 +312,27 @@ export interface ValidationIssue {
 
 /** Fields the Chairman can request a change on (hover menu). Must match the backend REVIEWABLE_FIELDS. */
 export const REVIEWABLE_FIELDS = {
-  EVENT: ['title', 'description', 'location', 'expectedParticipants', 'schedule', 'startTime', 'agendaItems', 'assignments'],
-  ITEM: ['name', 'description', 'categoryId', 'vendorId', 'unitPrice', 'quantity', 'selections'],
+  EVENT: ['title', 'description', 'location', 'expectedParticipants', 'schedule', 'startDate', 'endDate', 'startTime', 'agendaItems', 'assignments'],
+  ITEM: ['name', 'description', 'categoryId', 'vendorId', 'unitPrice', 'quantityMode', 'quantity', 'selections'],
   ANNUAL_PURCHASE_ITEM: ['name', 'description', 'vendorId', 'unitPrice', 'quantity', 'expectedMonth'],
 } as const;
 
+/** A request on one record of an event: agendaItems:<id>, assignments:<id>, vendors:<id>. */
+export const recordFieldOf = (field: string | null) => {
+  const m = field ? /^(agendaItems|assignments|vendors):(.+)$/.exec(field) : null;
+  return m ? { kind: m[1] as 'agendaItems' | 'assignments' | 'vendors', id: m[2] } : null;
+};
+
+/** The field (or the record kind of a record field) a request is about: 'agendaItems:abc' -> 'agendaItems'. */
+export const fieldGroupOf = (field: string | null) => recordFieldOf(field)?.kind ?? field;
+
 export const FIELD_LABELS: Record<string, string> = {
+  vendors: 'Vendor',
   title: 'Title',
   description: 'Description',
   location: 'Location',
   expectedParticipants: 'Participants',
-  schedule: 'Schedule & dates',
+  schedule: 'Recurrence rule',
   startTime: 'Time',
   agendaItems: 'Agenda',
   assignments: 'Contributors',
@@ -337,7 +352,7 @@ export const FIELD_LABELS: Record<string, string> = {
   timezone: 'Timezone',
   code: 'Code',
   unit: 'Unit',
-  quantityMode: 'Quantity mode',
+  quantityMode: 'Quantity type',
   contactName: 'Contact',
   phone: 'Phone',
   email: 'Email',

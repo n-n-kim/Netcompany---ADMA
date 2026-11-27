@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { cn } from '@/lib/utils';
 import { useRole } from '@/features/auth';
-import { useReviewQueue } from '@/features/budget-review';
 import type { RoleName } from '@/types/planning';
 import {
   LayoutGrid,
@@ -77,16 +76,13 @@ const NAV: NavSection[] = [
   { section: 'Reporting', items: [{ label: 'Reports', to: '/reports', icon: <BarChart3 size={16} />, roles: [...BOARD, ...CLUB] }] },
 ];
 
-/** Sections and items the current role may see, with live badges. */
+/** Sections and items the current role may see. */
 function useNav(): NavSection[] {
-  const { role, isReviewer } = useRole();
-  const queue = useReviewQueue({}, isReviewer);
-  const waiting = isReviewer ? (queue.data?.counts.PENDING ?? 0) + (queue.data?.counts.IN_REVIEW ?? 0) : 0;
+  const { role } = useRole();
   return NAV.map((group) => ({
     ...group,
     items: group.items
-      .filter((item) => !item.roles || (role !== null && item.roles.includes(role)))
-      .map((item) => (item.to === '/approval-queue' && waiting ? { ...item, badge: waiting } : item)),
+      .filter((item) => !item.roles || (role !== null && item.roles.includes(role))),
   })).filter((group) => group.items.length > 0);
 }
 

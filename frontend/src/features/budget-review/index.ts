@@ -15,6 +15,7 @@ export {
   fieldLabel,
   useUserNames,
 } from './components/ReviewUi';
+export { ReviewChatModal, ChatButton, ResolveToggle, useChatCount } from './components/ReviewChat';
 export { DecisionBadge, CommentsDialog, Breadcrumbs as ReviewBreadcrumbs } from './components/ReviewParts';
 export {
   useSubmissions,
@@ -26,6 +27,7 @@ export {
   useSubmitPlan,
   useWithdraw,
   useReviewQueue,
+  useClubResolution,
 } from './api/useReview';
 export { reviewKeys } from './api/reviewApi';
 export { useReviewQueueRows } from './hooks/useReviewPlans';

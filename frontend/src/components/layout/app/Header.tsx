@@ -4,7 +4,6 @@ import { Bell, ChevronDown, KeyRound, LogOut, User, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useLogout } from '@/features/auth';
-import { useCurrentFiscalYears } from '@/features/fiscal-year';
 
 /* ── Helpers ─────────────────────────────────────────── */
 function getInitials(name: string) {
@@ -50,7 +49,6 @@ interface HeaderProps {
 /* ── Component ───────────────────────────────────────── */
 export function Header({ onMenuToggle }: HeaderProps) {
   const user = useAuthStore((s) => s.user);
-  const years = useCurrentFiscalYears();
   const navigate = useNavigate();
   const { signOut, isPending: signingOut } = useLogout();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -79,22 +77,6 @@ export function Header({ onMenuToggle }: HeaderProps) {
 
       {/* ── Spacer ── */}
       <div className="flex-1" />
-
-      {/* ── Current years (no picker: planning = next year, operation = this year) ── */}
-      {years.data && (
-        <div className="hidden sm:flex items-center gap-2 text-[12px] text-text-secondary">
-          {years.data.planning && (
-            <span className="rounded-md border border-border-default px-2.5 py-1">
-              Planning <b className="text-text-primary">FY{years.data.planning.year}</b> · {years.data.planning.status.toLowerCase()}
-            </span>
-          )}
-          {years.data.operating && (
-            <span className="rounded-md border border-border-default px-2.5 py-1">
-              Operating <b className="text-text-primary">FY{years.data.operating.year}</b>
-            </span>
-          )}
-        </div>
-      )}
 
       {/* ── Notification Bell ── */}
       <button
