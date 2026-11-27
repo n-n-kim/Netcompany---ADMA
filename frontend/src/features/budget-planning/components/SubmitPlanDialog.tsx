@@ -28,7 +28,6 @@ export function SubmitPlanDialog({
   onClose: () => void;
   onSubmitted?: () => void;
 }) {
-  const [note, setNote] = useState('');
   const validation = usePlanValidation(plan.id);
   const summary = usePlanSummary(plan.id);
   const diff = usePlanDiff(plan.id, kind === 'ADDITION' ? 'approved' : 'latest', kind !== 'ORIGIN');
@@ -38,11 +37,11 @@ export function SubmitPlanDialog({
   const errors = validation.data?.errors ?? [];
   const changes = diff.data?.changes ?? [];
   const blocked =
-    validation.isLoading || errors.length > 0 || (kind === 'ADDITION' && (!note.trim() || changes.length === 0)) || submit.isPending;
+    validation.isLoading || errors.length > 0 || (kind === 'ADDITION' && changes.length === 0) || submit.isPending;
 
   const send = () =>
     submit.mutate(
-      { planId: plan.id, note: note.trim() || undefined },
+      { planId: plan.id },
       {
         onSuccess: () => {
           toast.success(kind === 'ADDITION' ? 'Adjustment request sent' : 'Plan submitted');
@@ -122,19 +121,6 @@ export function SubmitPlanDialog({
             )}
           </div>
         )}
-
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-            {kind === 'ADDITION' ? 'Reason of the adjustment *' : 'Note to the Chairman (optional)'}
-          </span>
-          <textarea
-            rows={3}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={kind === 'ADDITION' ? 'Why does the approved budget need to change?' : 'Anything the Chairman should know'}
-            className="rounded-md border border-[#E2E8F0] px-3 py-2 focus:outline-none focus:border-[#103633] resize-none"
-          />
-        </label>
 
         {serverErrors.length > 0 && (
           <ul className="rounded-md border border-[#FEB2B2] bg-[#FFF5F5] p-3 list-disc pl-6 text-[12px] text-[#742A2A]">

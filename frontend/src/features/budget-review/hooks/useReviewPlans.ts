@@ -30,7 +30,7 @@ import {
   useUndoDecision,
   useUsers,
 } from '../api/useReview';
-import { planStats, SECTION_FIELDS, SECTION_KEYS, sectionKey } from '../utils/review';
+import { inSection, planStats, SECTION_KEYS } from '../utils/review';
 import type {
   EventSectionKey,
   FieldRequest,
@@ -134,8 +134,7 @@ export function buildReviewPlan(input: {
     const objectDecision = toDecision(target?.decision);
     const sections = Object.fromEntries(
       SECTION_KEYS.map((k) => {
-        const fields = SECTION_FIELDS[k] as readonly string[];
-        const asked = requests.some((r) => r.field === null || fields.includes(r.field));
+        const asked = requests.some((r) => r.field === null || inSection(k, r.field));
         return [k, asked ? 'CHANGE_REQUESTED' : objectDecision === 'APPROVED' ? 'APPROVED' : 'PENDING'];
       }),
     ) as Record<EventSectionKey, ReviewDecision>;
@@ -317,9 +316,10 @@ export function useReviewPlan(submissionId?: string) {
         return;
       }
       if (decision === 'PENDING') {
-        const fields = t.section && SECTION_FIELDS[t.section].length ? (SECTION_FIELDS[t.section] as readonly string[]) : null;
+        // 'vendors' is the last section: its undo takes back every decision on the event
+        const section = t.section && t.section !== 'vendors' ? t.section : null;
         const own = reviewItemsOf(t.targetType, t.targetId).filter(
-          (i) => !fields || i.fieldName === null || fields.includes(i.fieldName),
+          (i) => !section || i.fieldName === null || inSection(section, i.fieldName),
         );
         own.forEach((i) => undo.mutate(i.id, { onError }));
       }
@@ -336,6 +336,30 @@ export function useReviewPlan(submissionId?: string) {
     undoRequest: (reviewItemId: string) => undo.mutate(reviewItemId, { onError }),
     comment: (body: string, reviewItemId: string | null) =>
       submissionId && postComment.mutate({ submissionId, body, reviewItemId }, { onError }),
+    /** Approve an event without change requests at once: its information and every pending item. */
+    approveEvent: (eventId: string) => {
+      const event = submission.data?.snapshot?.events.find((e) => e.id === eventId);
+      if (!submissionId || !event) return;
+      const itemIds = new Set(event.items.map((i) => i.id));
+      const pending = (state.data?.targets ?? []).filter(
+        (t) => t.decision === 'PENDING' && ((t.targetType === 'EVENT' && t.targetId === eventId) || (t.targetType === 'ITEM' && itemIds.has(t.targetId))),
+      );
+      if (!pending.length) return;
+      decideMany.mutate(
+        { submissionId, items: pending.map((t) => ({ targetType: t.targetType, targetId: t.targetId, decision: 'APPROVED' as const })) },
+        { onSuccess: () => toast.success(`${event.title} approved.`), onError },
+      );
+    },
+    /** Take back the approval of an event: its information and its items go back to pending. */
+    undoEvent: (eventId: string) => {
+      const event = submission.data?.snapshot?.events.find((e) => e.id === eventId);
+      if (!submissionId || !event) return;
+      const own = [...reviewItemsOf('EVENT', eventId), ...event.items.flatMap((i) => reviewItemsOf('ITEM', i.id))].filter((i) => i.decision === 'APPROVED');
+      if (!own.length) return;
+      Promise.all(own.map((i) => undo.mutateAsync(i.id)))
+        .then(() => toast.success(`${event.title} is back to pending.`))
+        .catch(onError);
+    },
     /** Approve every target that has no decision yet (optionally also drop the change requests). */
     approveAllPending: (dropRequests: boolean, onDone: () => void) => {
       if (!submissionId) return;

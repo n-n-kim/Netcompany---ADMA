@@ -65,8 +65,8 @@ export const reviewApi = {
       .then((r) => ({ rows: r.data.data.reviewSubmissions as ReviewSubmission[], pagination: r.data.data.pagination as Pagination })),
   submission: (id: string) => http.get(`/review-submissions/${id}`).then((r) => r.data.data.reviewSubmission as ReviewSubmission),
   reviewState: (id: string) => http.get(`/review-submissions/${id}/diff`).then((r) => r.data.data.reviewState as ReviewState),
-  submit: (budgetPlanId: string, clubNote?: string) =>
-    http.post('/review-submissions', { budgetPlanId, clubNote: clubNote || null }).then((r) => r.data.data.reviewSubmission as ReviewSubmission),
+  submit: (budgetPlanId: string) =>
+    http.post('/review-submissions', { budgetPlanId }).then((r) => r.data.data.reviewSubmission as ReviewSubmission),
   withdraw: (id: string) => http.post(`/review-submissions/${id}/withdraw`).then((r) => r.data.data.reviewSubmission as ReviewSubmission),
   startReview: (id: string) => http.post(`/review-submissions/${id}/start-review`).then((r) => r.data.data.reviewSubmission as ReviewSubmission),
   complete: (id: string, decisionNote?: string) =>
@@ -81,11 +81,13 @@ export const reviewApi = {
   decideMany: (submissionId: string, items: DecisionInput[]) =>
     http.put('/review-items/bulk', { submissionId, items }).then((r) => r.data.data.reviewItems as ReviewItem[]),
   undo: (reviewItemId: string) => http.delete(`/review-items/${reviewItemId}`),
+  setClubResolution: (reviewItemId: string, resolved: boolean) =>
+    http.patch(`/review-items/${reviewItemId}/club-resolution`, { resolved }).then((r) => r.data.data.reviewItem as ReviewItem),
 
   comments: (submissionId: string) =>
     http.get('/review-comments', { params: { submissionId } }).then((r) => r.data.data.reviewComments as ReviewComment[]),
-  comment: (submissionId: string, body: string, reviewItemId?: string | null) =>
-    http.post('/review-comments', { submissionId, reviewItemId: reviewItemId ?? null, body }).then((r) => r.data.data.reviewComment as ReviewComment),
+  comment: (submissionId: string, body: string, reviewItemId?: string | null, replyToId?: string | null) =>
+    http.post('/review-comments', { submissionId, reviewItemId: reviewItemId ?? null, replyToId: replyToId ?? null, body }).then((r) => r.data.data.reviewComment as ReviewComment),
 
   clubs: () => http.get('/clubs', { params: { limit: 100 } }).then((r) => r.data.data.clubList as Club[]),
   users: () => http.get('/users', { params: { limit: 50 } }).then((r) => r.data.data.userList as ClubMember[]),

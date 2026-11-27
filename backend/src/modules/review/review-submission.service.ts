@@ -137,9 +137,6 @@ export class ReviewSubmissionService {
       }
 
       const { submitType, baseId } = this.submitTypeOf(plan, fiscalYear);
-      if (submitType === SubmitType.ADDITION && !body.clubNote) {
-        throw new UnprocessableEntityException('Explain the adjustment in clubNote');
-      }
 
       const content = await this.planData.load(plan.id, manager);
       const errors = await this.planService.validate(content);
@@ -163,7 +160,6 @@ export class ReviewSubmissionService {
           snapshot: snapshot as unknown as Record<string, unknown>,
           snapshotTotal: snapshot.totals.grandTotal,
           deltaTotal: base ? snapshot.totals.grandTotal - Number(base.snapshotTotal) : null,
-          clubNote: body.clubNote ?? null,
           submittedById: user.userId,
         }),
       );

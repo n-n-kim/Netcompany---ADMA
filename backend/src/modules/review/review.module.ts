@@ -24,6 +24,7 @@ import {
   CreateSubmissionBodyDto,
   DecisionNoteBodyDto,
   PatchCommentBodyDto,
+  ClubResolutionBodyDto,
   RejectBodyDto,
   ReviewItemListQueryDto,
   ReviewQueueQueryDto,
@@ -104,6 +105,16 @@ export class ReviewItemController {
   @Put()
   async upsert(@Body() body: UpsertReviewItemBodyDto, @CurrentUser() user: UserPayload): Promise<CoreResponse> {
     return { message: 'Save review decision successfully', data: { reviewItem: await this.service.upsert(body, user) } };
+  }
+
+  /** The club marks a change request as fixed / not fixed on its side. */
+  @Patch(':id/club-resolution')
+  async clubResolution(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: ClubResolutionBodyDto,
+    @CurrentUser() user: UserPayload,
+  ): Promise<CoreResponse> {
+    return { message: 'Review item updated successfully', data: { reviewItem: await this.service.setClubResolution(id, body.resolved, user) } };
   }
 
   @Delete(':id')

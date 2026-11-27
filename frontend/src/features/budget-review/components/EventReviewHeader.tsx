@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { ReviewDecision, ReviewEvent, ReviewPlan } from '../types';
+import type { ReviewEvent, ReviewPlan } from '../types';
 import { eventStats, percent } from '../utils/review';
 import { Breadcrumbs, DecisionBadge, ProgressBar } from './ReviewParts';
 
@@ -15,13 +15,10 @@ function StepDot({ n, state }: { n: number; state: 'done' | 'active' | 'todo' })
         state === 'todo' && 'bg-white border-[#CBD5E0] text-[#A0AEC0]',
       )}
     >
-      {state === 'done' ? <Check size={16} strokeWidth={3} /> : n}
+      {n}
     </span>
   );
 }
-
-const stepLabel = (d: ReviewDecision, progress?: string) =>
-  d === 'APPROVED' ? 'Approved' : d === 'CHANGE_REQUESTED' ? 'Change requested' : progress ? `In review (${progress})` : 'In review';
 
 /** Title, breadcrumbs and the 3-step progress (Event info → Detail budget → Done) of one event. */
 export function EventReviewHeader({
@@ -40,7 +37,7 @@ export function EventReviewHeader({
   const done = stats.decision === 'APPROVED';
   const budgetProgress = percent(stats.itemsApproved, stats.itemCount);
 
-  const s1 = stats.infoDecision === 'APPROVED' ? 'done' : step === 1 ? 'active' : 'todo';
+  // Step 1 (event info) is always shown green, with its line.
   const s2 = stats.budgetDecision === 'APPROVED' ? 'done' : step === 2 ? 'active' : 'todo';
 
   return (
@@ -61,9 +58,6 @@ export function EventReviewHeader({
             <h1 className="text-[24px] font-bold tracking-tight text-text-primary">{event.title}</h1>
             <DecisionBadge decision={stats.decision} label={done ? 'Approved' : stats.decision === 'PENDING' ? 'In review' : undefined} />
           </div>
-          <p className="text-[12px] text-text-muted mt-0.5">
-            {plan.club.name} · Round #{plan.versionNo} · {plan.submitType === 'ORIGIN' ? 'First submission' : plan.submitType === 'RESUBMIT' ? 'Resubmission' : 'Adjustment request'}
-          </p>
         </div>
         <button
           type="button"
@@ -77,19 +71,13 @@ export function EventReviewHeader({
       {/* Stepper */}
       <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm px-8 py-4 flex items-center gap-4">
         <button type="button" onClick={() => navigate(`/approval-queue/${plan.id}/events/${event.id}`)} className="flex flex-col items-center gap-1 min-w-28">
-          <StepDot n={1} state={s1} />
+          <StepDot n={1} state='done' />
           <span className="text-[12px] font-semibold text-text-primary">Event Info</span>
-          <span className={cn('text-[10px] font-bold uppercase', stats.infoDecision === 'APPROVED' ? 'text-[#2F855A]' : 'text-text-muted')}>
-            {stepLabel(stats.infoDecision)}
-          </span>
         </button>
-        <div className={cn('flex-1 h-0.5', stats.infoDecision === 'APPROVED' ? 'bg-[#2F855A]' : 'bg-[#E2E8F0]')} />
+        <div className="flex-1 h-0.5 bg-[#2F855A]" />
         <button type="button" onClick={() => navigate(`/approval-queue/${plan.id}/events/${event.id}/budget`)} className="flex flex-col items-center gap-1 min-w-28">
           <StepDot n={2} state={s2} />
           <span className="text-[12px] font-semibold text-text-primary">Detail Budget</span>
-          <span className={cn('text-[10px] font-bold uppercase', stats.budgetDecision === 'APPROVED' ? 'text-[#2F855A]' : 'text-text-muted')}>
-            {stepLabel(stats.budgetDecision, `${stats.itemsApproved}/${stats.itemCount}`)}
-          </span>
         </button>
         <div className="flex-1 flex flex-col gap-1">
           <div className="flex items-center justify-between text-[10px] text-text-muted">
@@ -99,11 +87,6 @@ export function EventReviewHeader({
             <span className="font-bold text-[#2F855A]">{budgetProgress}% approved</span>
           </div>
           <ProgressBar value={budgetProgress} />
-        </div>
-        <div className="flex flex-col items-center gap-1 min-w-28">
-          <StepDot n={3} state={done ? 'done' : 'todo'} />
-          <span className={cn('text-[12px] font-semibold', done ? 'text-text-primary' : 'text-text-muted')}>Done</span>
-          <span className="text-[10px] font-bold uppercase text-text-muted">{done ? 'Event approved' : 'Pending 100%'}</span>
         </div>
       </div>
     </div>

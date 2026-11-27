@@ -130,6 +130,23 @@ export function carriableApprovals(
   });
 }
 
+/**
+ * Change request on one record of an event: `agendaItems:<agendaItemId>`, `assignments:<assignmentId>`
+ * or `vendors:<vendorId>` (a vendor used by the event's items). Stored as a field of the EVENT target
+ * so the round logic (pending / carried / resolved) stays the same.
+ */
+export const RECORD_FIELD = /^(agendaItems|assignments|vendors):([0-9a-f-]{36})$/i;
+
+export function isRecordFieldOf(snapshot: PlanSnapshot, eventId: string, fieldName: string): boolean {
+  const m = RECORD_FIELD.exec(fieldName);
+  const event = m && snapshot.events.find((e) => e.id === eventId);
+  if (!m || !event) return false;
+  const [, kind, id] = m;
+  if (kind === 'agendaItems') return event.agendaItems.some((a) => a.id === id);
+  if (kind === 'assignments') return event.assignments.some((a) => a.id === id);
+  return event.items.some((i) => i.vendorId === id);
+}
+
 /** Which fields can carry a field-level change request, per target type. */
 export const REVIEWABLE_FIELDS: Record<string, string[]> = {
   [ReviewTargetType.EVENT]: [
@@ -138,10 +155,12 @@ export const REVIEWABLE_FIELDS: Record<string, string[]> = {
     'location',
     'expectedParticipants',
     'schedule',
+    'startDate',
+    'endDate',
     'startTime',
     'agendaItems',
     'assignments',
   ],
-  [ReviewTargetType.ITEM]: ['name', 'description', 'categoryId', 'vendorId', 'unitPrice', 'quantity', 'selections'],
+  [ReviewTargetType.ITEM]: ['name', 'description', 'categoryId', 'vendorId', 'unitPrice', 'quantityMode', 'quantity', 'selections'],
   [ReviewTargetType.ANNUAL_PURCHASE_ITEM]: ['name', 'description', 'vendorId', 'unitPrice', 'quantity', 'expectedMonth'],
 };

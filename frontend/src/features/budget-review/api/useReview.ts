@@ -39,7 +39,7 @@ function useReviewMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>
   });
 }
 
-export const useSubmitPlan = () => useReviewMutation(({ planId, note }: { planId: string; note?: string }) => reviewApi.submit(planId, note));
+export const useSubmitPlan = () => useReviewMutation(({ planId }: { planId: string }) => reviewApi.submit(planId));
 export const useWithdraw = () => useReviewMutation((id: string) => reviewApi.withdraw(id));
 export const useStartReview = () => useReviewMutation((id: string) => reviewApi.startReview(id));
 export const useCompleteReview = () => useReviewMutation(({ id, note }: { id: string; note?: string }) => reviewApi.complete(id, note));
@@ -48,8 +48,11 @@ export const useDecide = () =>
   useReviewMutation(({ submissionId, input }: { submissionId: string; input: DecisionInput }) => reviewApi.decide(submissionId, input));
 export const useDecideMany = () =>
   useReviewMutation(({ submissionId, items }: { submissionId: string; items: DecisionInput[] }) => reviewApi.decideMany(submissionId, items));
+export const useClubResolution = () =>
+  useReviewMutation(({ id, resolved }: { id: string; resolved: boolean }) => reviewApi.setClubResolution(id, resolved));
 export const useUndoDecision = () => useReviewMutation((reviewItemId: string) => reviewApi.undo(reviewItemId));
 export const usePostComment = () =>
-  useReviewMutation(({ submissionId, body, reviewItemId }: { submissionId: string; body: string; reviewItemId?: string | null }) =>
-    reviewApi.comment(submissionId, body, reviewItemId),
+  useReviewMutation(
+    ({ submissionId, body, reviewItemId, replyToId }: { submissionId: string; body: string; reviewItemId?: string | null; replyToId?: string | null }) =>
+      reviewApi.comment(submissionId, body, reviewItemId, replyToId),
   );

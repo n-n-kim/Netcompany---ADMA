@@ -1,20 +1,22 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { ArrowRight, ChevronRight, FilePenLine, MessageSquare, ScrollText, Send, Undo2 } from 'lucide-react';
+import { ArrowRight, ChevronRight, FilePenLine, Lock, MessageSquare, ScrollText, Send, Undo2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { apiErrorMessage } from '@/utils/api-error';
 import { formatDateTime, formatVnd } from '@/utils/format';
 import {
-  CommentThread,
+  ResolveToggle,
+  ReviewChatModal,
   describeTarget,
+  useComments,
   fieldLabel,
   useReviewItems,
   useSubmission,
   useSubmissions,
   useWithdraw,
 } from '@/features/budget-review';
-import type { ReviewSubmission, SubmissionStatus } from '@/types/planning';
+import type { ReviewItem, ReviewSubmission, SubmissionStatus } from '@/types/planning';
 import { useCurrentPlan } from '../hooks/useCurrentPlan';
 import { StatusBadge } from './StatusBadge';
 import { SubmitPlanDialog } from './SubmitPlanDialog';
@@ -35,21 +37,20 @@ function SubmissionBadge({ status }: { status: SubmissionStatus }) {
   return <span className={cn('inline-flex px-2 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wider whitespace-nowrap', s.className)}>{s.label}</span>;
 }
 
-const GRID = 'grid-cols-[70px_120px_150px_150px_130px_minmax(160px,1fr)_120px]';
+const GRID = 'grid-cols-[0.6fr_1fr_1.3fr_1.1fr_1.4fr_1fr]';
 
 function SubmissionsTab({ rows, onWithdraw, withdrawing }: { rows: ReviewSubmission[]; onWithdraw: (id: string) => void; withdrawing: boolean }) {
   const navigate = useNavigate();
   return (
-    <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm overflow-hidden">
-      <div className="overflow-x-auto">
-        <div className="min-w-[900px]">
+    <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm">
+      <div>
+        <div>
           <div className={`grid ${GRID} gap-3 px-4 py-2.5 bg-[#F7FAFA] border-b border-[#EDF2F7] text-[10px] font-semibold uppercase tracking-wider text-text-muted`}>
             <span>Round</span>
             <span>Type</span>
             <span>Submitted</span>
-            <span className="text-right">Total</span>
+            <span>Total</span>
             <span>Status</span>
-            <span>Note / decision</span>
             <span className="text-right">Action</span>
           </div>
           {rows.map((s) => (
@@ -61,7 +62,7 @@ function SubmissionsTab({ rows, onWithdraw, withdrawing }: { rows: ReviewSubmiss
               <span className="font-mono font-semibold">#{s.sequenceNo}</span>
               <span className="text-[12px] font-semibold text-text-secondary">{TYPE_LABEL[s.submitType]}</span>
               <span className="text-[12px] text-text-secondary">{formatDateTime(s.submittedAt)}</span>
-              <span className="text-right">
+              <span>
                 <span className="font-mono font-semibold">{formatVnd(s.snapshotTotal)} ₫</span>
                 {s.deltaTotal !== null && Number(s.deltaTotal) !== 0 && (
                   <span className={cn('block text-[11px] font-mono', Number(s.deltaTotal) > 0 ? 'text-[#C05621]' : 'text-[#276749]')}>
@@ -70,10 +71,21 @@ function SubmissionsTab({ rows, onWithdraw, withdrawing }: { rows: ReviewSubmiss
                   </span>
                 )}
               </span>
-              <span>
+              <span className="flex items-center gap-1.5">
                 <SubmissionBadge status={s.status} />
+                {/* The note (Chairman decision, else the club note) only on hover */}
+                {s.decisionNote && (
+                  <span className="group/note relative" onClick={(e) => e.stopPropagation()}>
+                    <MessageSquare size={14} className="text-[#A0AEC0] group-hover/note:text-[#103633]" />
+                    <span className="invisible group-hover/note:visible absolute left-1/2 top-full z-30 mt-1.5 w-72 -translate-x-1/2 rounded-md border border-[#E2E8F0] bg-white p-3 text-[12px] text-[#2D3748] shadow-xl whitespace-pre-wrap">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-[#718096]">
+                        Chairman note
+                      </span>
+                      {s.decisionNote}
+                    </span>
+                  </span>
+                )}
               </span>
-              <span className="text-[12px] text-text-muted line-clamp-2">{s.decisionNote || s.clubNote || '—'}</span>
               <span className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                 {s.status === 'PENDING' && (
                   <button
@@ -98,11 +110,17 @@ function SubmissionsTab({ rows, onWithdraw, withdrawing }: { rows: ReviewSubmiss
   );
 }
 
-/** Every change request of a submission with its discussion; the club replies here. */
-function CommentsTab({ submission }: { submission: ReviewSubmission | undefined }) {
+const REQ_GRID = 'grid-cols-[minmax(160px,1.3fr)_120px_minmax(160px,2fr)_90px_150px]';
+
+/** The change requests of a submission as a list; a row opens its discussion in a dialog where the club replies. */
+function CommentsTab({ submission, writable }: { submission: ReviewSubmission | undefined; /** latest round still waiting for the club's fix */ writable: boolean }) {
   const detail = useSubmission(submission?.id);
   const items = useReviewItems(submission?.id);
   const requests = (items.data ?? []).filter((i) => i.decision === 'CHANGE_REQUESTED' || i.decision === 'REJECTED');
+  const comments = useComments(submission?.id);
+  const [open, setOpen] = useState<ReviewItem | null>(null);
+  // Only the latest round, still waiting for the club's fix, can be marked resolved or answered
+  const latest = writable;
 
   if (!submission) return <div className="bg-white rounded-lg border border-[#EDF2F7] py-12 text-center text-[13px] text-text-muted">No submission yet.</div>;
   return (
@@ -121,30 +139,60 @@ function CommentsTab({ submission }: { submission: ReviewSubmission | undefined 
       {requests.length === 0 && (
         <div className="bg-white rounded-lg border border-[#EDF2F7] py-10 text-center text-[13px] text-text-muted">No change request on this round.</div>
       )}
-      {requests.map((r) => {
-        const target = describeTarget(detail.data?.snapshot, r.targetType, r.targetId);
-        return (
-          <div key={r.id} className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-[#EDF2F7] bg-[#FAFCFC]">
-              <span className="flex items-center gap-2 min-w-0">
-                <span className="rounded border border-[#F6AD55] bg-[#FEEBC8] px-1.5 py-px text-[9px] font-bold uppercase text-[#9C4221]">Chairman change request</span>
-                <span className="text-[13px] font-bold text-text-primary truncate">{target.label}</span>
-                <span className="text-[12px] text-text-muted">· {fieldLabel(r.fieldName)}</span>
-              </span>
-              <span className="text-[11px] text-text-muted shrink-0">{target.context}</span>
-            </div>
-            <div className="p-4">
-              <CommentThread submissionId={submission.id} reviewItem={r} />
-            </div>
+      {requests.length > 0 && (
+        <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm">
+          <div className="flex items-center justify-between px-4 py-2.5 bg-[#F7FAFA] border-b border-[#EDF2F7] rounded-t-lg">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Chairman change requests ({requests.length})</span>
+            <span className="text-[11px] text-text-muted">{requests.filter((r) => r.clubResolvedAt).length} / {requests.length} resolved</span>
           </div>
-        );
-      })}
-      <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-[#EDF2F7] bg-[#FAFCFC] text-[11px] font-bold uppercase tracking-wider text-text-secondary">General discussion</div>
-        <div className="p-4">
-          <CommentThread submissionId={submission.id} reviewItem={null} />
+          <div className={`grid ${REQ_GRID} gap-3 px-4 py-2 border-b border-[#EDF2F7] text-[10px] font-semibold uppercase tracking-wider text-text-muted`}>
+            <span>Target</span>
+            <span>Field</span>
+            <span>Reason</span>
+            <span className="text-center">Messages</span>
+            <span className="text-right">Status</span>
+          </div>
+          {requests.map((r) => {
+            const target = describeTarget(detail.data?.snapshot, r.targetType, r.targetId);
+            const count = (comments.data ?? []).filter((c) => c.reviewItemId === r.id).length;
+            return (
+              <div
+                key={r.id}
+                onClick={() => setOpen(r)}
+                className={cn(
+                  `grid ${REQ_GRID} gap-3 px-4 py-3 border-b border-[#F1F5F5] last:border-b-0 items-center text-[13px] cursor-pointer hover:bg-[#F9FCFC]`,
+                  r.clubResolvedAt ? 'border-l-4 border-l-[#68D391]' : 'border-l-4 border-l-[#F6AD55]',
+                )}
+              >
+                <span className="min-w-0">
+                  <span className="block font-bold text-text-primary truncate">{target.label}</span>
+                  <span className="block text-[11px] text-text-muted truncate">{target.context}</span>
+                </span>
+                <span className="text-[12px] text-text-secondary">{fieldLabel(r.fieldName)}</span>
+                <span className="text-[12px] text-text-secondary truncate" title={r.comment ?? ''}>{r.comment || '—'}</span>
+                <span className="flex justify-center">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E0] px-2 py-0.5 text-[11px] font-semibold text-[#103633]">
+                    <MessageSquare size={12} /> {count}
+                  </span>
+                </span>
+                <span className="flex justify-end">
+                  <ResolveToggle item={r} disabled={!latest} />
+                </span>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      )}
+      {open && (
+        <ReviewChatModal
+          submissionId={submission.id}
+          reviewItem={requests.find((r) => r.id === open.id) ?? open}
+          title={describeTarget(detail.data?.snapshot, open.targetType, open.targetId).label}
+          subtitle={`${fieldLabel(open.fieldName)} · ${describeTarget(detail.data?.snapshot, open.targetType, open.targetId).context}`}
+          canWrite={latest}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </div>
   );
 }
@@ -219,6 +267,12 @@ export function FeedbackView() {
             </button>
           </div>
         </div>
+        {current.submitBlocker === 'Waiting for the Chairman' && (
+          <div className="mt-3 flex items-center gap-2 rounded-md border border-[#90CDF4] bg-[#EBF8FF] px-4 py-2.5 text-[12px] text-[#2C5282]">
+            <Lock size={14} /> Round #{rows[0]?.sequenceNo} is waiting for the Chairman. Editing, resubmitting and replying are locked until the
+            Chairman answers; you can still withdraw it while the review has not started.
+          </div>
+        )}
         {current.isAdjusting && !plan?.hasPendingAdjustment && (
           <p className="mt-1 text-[12px] text-text-muted">
             The plan is approved. You can still change it (add an event, fix an item…) and send the changes as an adjustment request, with or
@@ -266,7 +320,10 @@ export function FeedbackView() {
           }
         />
       ) : (
-        <CommentsTab submission={focus} />
+        <CommentsTab
+          submission={focus}
+          writable={Boolean(focus && plan && focus.id === plan.latestSubmissionId && focus.status === 'CHANGES_REQUESTED' && current.isClubMember)}
+        />
       )}
 
       {submitting && plan && <SubmitPlanDialog plan={plan} kind={current.submitKind} onClose={() => setSubmitting(false)} />}

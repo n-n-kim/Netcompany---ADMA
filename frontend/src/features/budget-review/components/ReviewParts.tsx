@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, MessageSquare, X } from 'lucide-react';
+import { ChevronRight, MessageSquare, Pencil, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
 import type { PlanQueueStatus, ReviewDecision } from '../types';
@@ -264,9 +264,9 @@ export function RequestableField({
             <button
               type="button"
               onClick={onRequest}
-              className="opacity-0 group-hover:opacity-100 flex items-center gap-1 rounded border border-[#FBD38D] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#9C4221] hover:bg-[#FEEBC8] transition-opacity"
+              className="opacity-0 group-hover:opacity-100 flex items-center gap-1 rounded-md border border-[#F6E05E] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-semibold text-[#B7791F] hover:bg-[#FEF3C7] transition-opacity"
             >
-              Request change
+              <Pencil size={11} /> Request Change
             </button>
           )}
         </span>
@@ -279,7 +279,7 @@ export function RequestableField({
           </span>
           {canRequest && onUndo && (
             <button type="button" onClick={() => onUndo(request.reviewItemId)} className="shrink-0 text-[11px] font-semibold text-[#718096] hover:text-[#C53030]">
-              Undo
+              Cancel request
             </button>
           )}
         </div>

@@ -6,7 +6,7 @@ import { Pill, type PillTone } from '@/components/common/kit';
 import { formatDateTime } from '@/utils/format';
 import { apiErrorMessage } from '@/utils/api-error';
 import {
-  FIELD_LABELS,
+  FIELD_LABELS, recordFieldOf,
   type BudgetPlanStatus,
   type ChangeKind,
   type PlanSnapshot,
@@ -76,7 +76,12 @@ export function ChangePill({ change }: { change: ChangeKind | null }) {
   return <Pill tone={tone}>{label}</Pill>;
 }
 
-export const fieldLabel = (field: string | null) => (field ? (FIELD_LABELS[field] ?? field) : 'Whole object');
+export const fieldLabel = (field: string | null) => {
+  if (!field) return 'Whole object';
+  const record = recordFieldOf(field);
+  if (record) return record.kind === 'agendaItems' ? 'Agenda item' : record.kind === 'assignments' ? 'Contributor' : 'Vendor';
+  return FIELD_LABELS[field] ?? field;
+};
 
 // ─── snapshot lookups ────────────────────────────────────────────────────────
 

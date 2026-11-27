@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Breadcrumbs, Card, EmptyBlock, ErrorBlock, LoadingBlock, PaginationBar, Vnd } from '@/components/common/kit';
 import { formatDateTime } from '@/utils/format';
@@ -11,7 +11,7 @@ import { SubmissionStatusPill, SubmitTypePill, useUserNames } from './ReviewUi';
 
 const STATUSES: Array<SubmissionStatus | 'ALL'> = ['ALL', 'PENDING', 'IN_REVIEW', 'CHANGES_REQUESTED', 'APPROVED', 'REJECTED', 'WITHDRAWN'];
 const TYPES: Array<SubmitType | 'ALL'> = ['ALL', 'ORIGIN', 'RESUBMIT', 'ADDITION'];
-const GRID = 'grid-cols-[minmax(150px,1.4fr)_56px_110px_140px_130px_130px_minmax(140px,1.2fr)_40px]';
+const GRID = 'grid-cols-[minmax(150px,1.6fr)_56px_110px_minmax(140px,1fr)_130px_minmax(170px,1fr)_40px]';
 
 /** Every submission of every club for the planning year: originals, resubmissions and adjustments. */
 export function SubmissionList() {
@@ -82,7 +82,6 @@ export function SubmissionList() {
                 <span>Submitted</span>
                 <span className="text-right">Total</span>
                 <span>Status</span>
-                <span>Club note / decision</span>
                 <span className="text-right">Action</span>
               </div>
               {data.rows.map((s) => {
@@ -112,8 +111,21 @@ export function SubmissionList() {
                         </p>
                       )}
                     </div>
-                    <SubmissionStatusPill status={s.status} />
-                    <p className="text-[12px] text-text-muted line-clamp-2">{s.decisionNote || s.clubNote || '—'}</p>
+                    <span className="flex items-center gap-1.5">
+                      <SubmissionStatusPill status={s.status} />
+                      {/* Your decision note, only on hover */}
+                      {s.decisionNote && (
+                        <span className="group/note relative" onClick={(e) => e.stopPropagation()}>
+                          <MessageSquare size={14} className="text-[#A0AEC0] group-hover/note:text-[#103633]" />
+                          <span className="invisible group-hover/note:visible absolute right-0 top-full z-30 mt-1.5 w-72 rounded-md border border-[#E2E8F0] bg-white p-3 text-[12px] text-[#2D3748] shadow-xl whitespace-pre-wrap">
+                            <span className="block text-[10px] font-bold uppercase tracking-wider text-[#718096]">
+                              Your decision note
+                            </span>
+                            {s.decisionNote}
+                          </span>
+                        </span>
+                      )}
+                    </span>
                     <span className="text-right">
                       <ArrowRight size={14} className="inline text-text-muted" />
                     </span>

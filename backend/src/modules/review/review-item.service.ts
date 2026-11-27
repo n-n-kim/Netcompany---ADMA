@@ -16,8 +16,8 @@ import { isApprover, isChairmanOrFc, isInClub } from 'src/common/utils/role';
 import { ReviewItem } from './entities/review-item.entity';
 import { ReviewComment } from './entities/review-comment.entity';
 import { ReviewSubmission } from './entities/review-submission.entity';
-import { ReviewDecision, SubmissionStatus } from './enums/review.enum';
-import { listTargets, REVIEWABLE_FIELDS } from './review-state';
+import { ReviewDecision, ReviewTargetType, SubmissionStatus } from './enums/review.enum';
+import { isRecordFieldOf, listTargets, REVIEWABLE_FIELDS } from './review-state';
 import { ReviewSubmissionService } from './review-submission.service';
 import {
   BulkReviewItemsBody,
@@ -45,7 +45,7 @@ export class ReviewItemService {
   async findAll(query: ReviewItemListQuery, user: UserPayload): Promise<PaginationResult<ReviewItem>> {
     this.access.requireParentFilter(Boolean(query.submissionId || query.ids), 'submissionId or ids');
     const where = buildWhere<ReviewItem>(query, {
-      idLists: ['submissionId', 'targetId', 'carriedFromId', 'resolvedInSubmissionId', 'decidedById'],
+      idLists: ['submissionId', 'targetId', 'carriedFromId', 'resolvedInSubmissionId', 'decidedById', 'clubResolvedById'],
       equals: ['targetType', 'fieldName', 'decision', 'comment'],
     });
     if (query.decidedAt) where.decidedAt = new Date(query.decidedAt);
@@ -78,6 +78,23 @@ export class ReviewItemService {
     await this.reviewItemRepository.delete({ id });
   }
 
+  /**
+   * The club marks a change request as fixed (or not) on its side. Only members of the plan's club,
+   * only on the latest round of the plan, only on a change request.
+   */
+  async setClubResolution(id: string, resolved: boolean, user: UserPayload): Promise<ReviewItem> {
+    const item = await this.reviewItemRepository.findOneBy({ id });
+    if (!item) throw new NotFoundException('Review item not found');
+    const submission = await this.submissionService.findOne(item.submissionId, user);
+    const plan = await this.access.getReadablePlan(submission.budgetPlanId, user);
+    if (!user.clubId || user.clubId !== plan.clubId) throw new ForbiddenException('Only the club can mark its fixes');
+    if (plan.latestSubmissionId !== submission.id) throw new ConflictException('Only the latest round can be worked on');
+    if (item.decision !== ReviewDecision.CHANGE_REQUESTED) throw new UnprocessableEntityException('Only a change request can be marked as resolved');
+    item.clubResolvedAt = resolved ? new Date() : null;
+    item.clubResolvedById = resolved ? user.userId : null;
+    return this.reviewItemRepository.save(item);
+  }
+
   private async write(submissionId: string, decisions: DecisionInput[], user: UserPayload): Promise<ReviewItem[]> {
     if (!isApprover(user)) throw new ForbiddenException('Only the Chairman reviews plans');
     const submission = await this.submissionService.findOne(submissionId, user);
@@ -86,7 +103,9 @@ export class ReviewItemService {
       if (!targets.has(`${d.targetType}:${d.targetId}`)) {
         throw new UnprocessableEntityException(`${d.targetType} ${d.targetId} is not in this submission`);
       }
-      if (d.fieldName && !REVIEWABLE_FIELDS[d.targetType]?.includes(d.fieldName)) {
+      const recordField =
+        d.fieldName && d.targetType === ReviewTargetType.EVENT && isRecordFieldOf(submission.snapshot as PlanSnapshot, d.targetId, d.fieldName);
+      if (d.fieldName && !recordField && !REVIEWABLE_FIELDS[d.targetType]?.includes(d.fieldName)) {
         throw new UnprocessableEntityException(`${d.fieldName} is not a reviewable field of ${d.targetType}`);
       }
       if (d.fieldName && d.decision !== ReviewDecision.CHANGE_REQUESTED) {
@@ -142,7 +161,7 @@ export class ReviewCommentService {
 
   async findAll(query: CommentListQuery, user: UserPayload): Promise<PaginationResult<ReviewComment>> {
     this.access.requireParentFilter(Boolean(query.submissionId || query.ids || query.reviewItemId), 'submissionId, reviewItemId or ids');
-    const where = buildWhere<ReviewComment>(query, { idLists: ['submissionId', 'reviewItemId', 'authorId'], equals: ['body'] });
+    const where = buildWhere<ReviewComment>(query, { idLists: ['submissionId', 'reviewItemId', 'authorId', 'replyToId'], equals: ['body'] });
     let submissionIds = query.submissionId;
     if (!submissionIds && query.reviewItemId) {
       submissionIds = (await this.reviewItemRepository.findBy({ id: In(query.reviewItemId) })).map((i) => i.submissionId);
@@ -160,10 +179,17 @@ export class ReviewCommentService {
       const item = await this.reviewItemRepository.findOneBy({ id: body.reviewItemId });
       if (!item || item.submissionId !== submission.id) throw new UnprocessableEntityException('Review item not in this submission');
     }
+    if (body.replyToId) {
+      const parent = await this.commentRepository.findOneBy({ id: body.replyToId });
+      if (!parent || parent.submissionId !== submission.id || (parent.reviewItemId ?? null) !== (body.reviewItemId ?? null)) {
+        throw new UnprocessableEntityException('You can only reply to a message of the same thread');
+      }
+    }
     return this.commentRepository.save(
       this.commentRepository.create({
         submissionId: submission.id,
         reviewItemId: body.reviewItemId ?? null,
+        replyToId: body.replyToId ?? null,
         authorId: user.userId,
         body: body.body,
       }),
