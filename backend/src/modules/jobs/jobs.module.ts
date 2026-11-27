@@ -13,6 +13,8 @@ import { Occurrence } from '../occurrence/entities/occurrence.entity';
 import { OccurrenceStatus } from '../occurrence/enums/occurrence.enum';
 import { ReviewSubmission } from '../review/entities/review-submission.entity';
 import { SubmissionStatus } from '../review/enums/review.enum';
+import { ReportsModule } from '../reports/reports.module';
+import { ReportingJobs } from '../reports/reporting.job';
 
 const TZ = 'Asia/Ho_Chi_Minh';
 
@@ -122,7 +124,8 @@ export class PlanningJobs implements OnApplicationBootstrap {
     ScheduleModule.forRoot(),
     TypeOrmModule.forFeature([FiscalYear, BudgetPlan, Event, Occurrence, ReviewSubmission]),
     BudgetPlanModule,
+    ReportsModule,
   ],
-  providers: [PlanningJobs],
+  providers: [PlanningJobs, ReportingJobs],
 })
 export class JobsModule {}

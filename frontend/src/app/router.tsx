@@ -77,6 +77,10 @@ export const router = createBrowserRouter([
                   { path: '/expenses/:id/edit', lazy: page(() => import('@/pages/expenses/RecordExpensePage')) },
                 ],
               },
+              {
+                element: <RoleRoute roles={['CHAIRMAN', 'FINANCIAL_CONTROLLER', 'CLUB_OWNER', 'CONTRIBUTOR']} />,
+                children: [{ path: '/reports', lazy: page(() => import('@/pages/reports/ReportsPage')) }],
+              },
             ],
           },
         ],
