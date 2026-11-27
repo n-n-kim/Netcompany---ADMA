@@ -17,6 +17,8 @@ import {
   Check,
   RotateCcw,
   Repeat,
+  Store,
+  Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -26,13 +28,14 @@ import {
   regenerateOccurrences,
   useEventEditorData,
   useSaveEventInfo,
+  VendorSelect,
   type EventFrequency,
   type EventSchedule,
   type MonthlyMode,
   type OccurrenceDraft,
   type RecurrenceRule,
 } from '@/features/budget-planning';
-import type { ClubMember } from '@/types/planning';
+import type { ClubMember, Vendor } from '@/types/planning';
 import { getApiErrorMessage } from '@/utils/api-error';
 import { BudgetBreakdownView } from './BudgetBreakdownView';
 
@@ -1430,6 +1433,83 @@ function AgendaSection({
 
 const COLORS = ['#103633', '#416561', '#0070BB', '#d69e2e', '#e53e3e', '#6B46C1'];
 
+// ─── Section 5: Vendors & Suppliers ──────────────────────────────────────────
+
+/** Vendors chosen for the event. The budget items of the event pick their vendor among these. */
+function VendorsSection({
+  vendorIds,
+  onChange,
+  vendors,
+  usedIds,
+  readOnly,
+}: {
+  vendorIds: string[];
+  onChange: (ids: string[]) => void;
+  /** vendors the user can see (own club + shared) */
+  vendors: Vendor[];
+  /** vendors used by a budget item of the event: they cannot be removed here */
+  usedIds: Set<string>;
+  readOnly: boolean;
+}) {
+  const byId = new Map(vendors.map((v) => [v.id, v]));
+  return (
+    <Section number={5} title="Vendors & Suppliers">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {vendorIds.map((id) => {
+            const v = byId.get(id);
+            const used = usedIds.has(id);
+            return (
+              <div key={id} className="group flex items-center gap-2.5 rounded-lg border border-[#EDF2F7] bg-[#F7FAFA] px-3 py-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#EEF5F4] text-[#103633]">
+                  <Store size={14} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block max-w-[220px] truncate text-[13px] font-semibold text-[#181c1e]">{v?.name ?? 'Vendor'}</span>
+                  {(v?.contactName || v?.phone) && (
+                    <span className="block max-w-[220px] truncate text-[11px] text-[#718096]">{[v.contactName, v.phone].filter(Boolean).join(' · ')}</span>
+                  )}
+                </span>
+                {!readOnly &&
+                  (used ? (
+                    <span title="Used by a budget item of this event: change those items first" className="ml-1 text-[#A0AEC0]">
+                      <Lock size={12} />
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onChange(vendorIds.filter((x) => x !== id))}
+                      className="ml-1 text-[#CBD5E0] opacity-0 transition-colors hover:text-red-400 group-hover:opacity-100"
+                      title="Remove from this event"
+                    >
+                      <X size={13} />
+                    </button>
+                  ))}
+              </div>
+            );
+          })}
+          {!readOnly && (
+            <VendorSelect
+              value=""
+              addedIds={vendorIds}
+              allowNone={false}
+              placeholder="+ Add vendor"
+              emptyHint="Your club has no vendor yet: add a new one."
+              onChange={(id) => id && onChange([...vendorIds, id])}
+              className="w-56"
+            />
+          )}
+          {vendorIds.length === 0 && readOnly && <p className="text-[13px] text-[#A0AEC0]">No vendor for this event.</p>}
+        </div>
+        <p className="text-[11px] text-[#718096]">
+          The budget items of this event pick their vendor from this list. Only vendors of your club are shown; a new one can be added from the
+          list.
+        </p>
+      </div>
+    </Section>
+  );
+}
+
 function ContributorsSection({
   contributors,
   onChange,
@@ -1617,6 +1697,9 @@ function CreateEventPage() {
 
   const [pageStep, setPageStep] = useState<'SETUP' | 'BREAKDOWN'>(searchParams.get('step') === 'budget' ? 'BREAKDOWN' : 'SETUP');
   const [hydrated, setHydrated] = useState(!isEdit);
+  // Save of the budget step: the action lives in BudgetBreakdownView, the button in this header.
+  const budgetSave = useRef<(() => Promise<void>) | null>(null);
+  const [budgetSaving, setBudgetSaving] = useState(false);
 
   // Form state (kept while switching steps)
   const [basicInfo, setBasicInfo] = useState<BasicInfo>({ title: '', description: '', location: '', participants: '' });
@@ -1624,6 +1707,7 @@ function CreateEventPage() {
   const [occurrences, setOccurrences] = useState<OccurrenceDraft[]>([]);
   const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
   const [contributors, setContributors] = useState<Contributor[]>([]);
+  const [vendorIds, setVendorIds] = useState<string[]>([]);
 
   // Edit mode: fill the form once everything has loaded.
   useEffect(() => {
@@ -1677,8 +1761,9 @@ function CreateEventPage() {
         };
       }),
     );
+    setVendorIds(data.eventVendors.map((v) => v.vendorId));
     setHydrated(true);
-  }, [isEdit, hydrated, data.loaded, data.event, data.occurrences, data.agenda, data.assignments, data.members]);
+  }, [isEdit, hydrated, data.loaded, data.event, data.occurrences, data.agenda, data.assignments, data.eventVendors, data.members]);
 
   // Override <main> so this page can manage its own scroll
   useEffect(() => {
@@ -1748,12 +1833,14 @@ function CreateEventPage() {
           assignments: contributors
             .filter((c): c is Contributor & { userId: string } => Boolean(c.userId))
             .map((c) => ({ id: c.assignmentId, userId: c.userId, responsibility: c.responsibility })),
+          vendorIds,
         },
-        server: { agenda: data.agenda, assignments: data.assignments },
+        server: { agenda: data.agenda, assignments: data.assignments, eventVendors: data.eventVendors },
       });
-      toast.success('Event information saved! Proceeding to budget breakdown.');
-      if (!isEdit) navigate(`/planning/events/${id}/edit?step=budget`, { replace: true });
-      else setPageStep('BREAKDOWN');
+      toast.success('Event information saved.');
+      // A new event gets its edit URL (still on step 1); an edited one stays where it is.
+      if (!isEdit) navigate(`/planning/events/${id}/edit`, { replace: true });
+      else setHydrated(false); // reload the form from the saved data
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to save event.'));
     }
@@ -1784,6 +1871,25 @@ function CreateEventPage() {
             >
               {pageStep === 'BREAKDOWN' ? 'Back to Setup Plan' : 'Cancel'}
             </button>
+            {pageStep === 'BREAKDOWN' && !isLocked && (
+              <button
+                type="button"
+                id="save-budget-btn"
+                onClick={() => void budgetSave.current?.()}
+                disabled={budgetSaving}
+                className={cn(
+                  'flex items-center gap-2 px-5 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] shadow-xs transition-all cursor-pointer',
+                  budgetSaving && 'opacity-60 cursor-not-allowed',
+                )}
+              >
+                {budgetSaving ? (
+                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Check size={14} />
+                )}
+                Save
+              </button>
+            )}
             {pageStep === 'SETUP' && (
               <button
                 type="button"
@@ -1796,8 +1902,15 @@ function CreateEventPage() {
                 )}
               >
                 {saveInfo.isPending && <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />}
-                {isLocked ? 'View Budget Breakdown' : 'Save & Continue to Budget Breakdown'}
-                <ArrowRight size={14} />
+                {isLocked ? (
+                  <>
+                    View Budget Breakdown <ArrowRight size={14} />
+                  </>
+                ) : (
+                  <>
+                    <Check size={14} /> Save
+                  </>
+                )}
               </button>
             )}
           </div>
@@ -1816,7 +1929,7 @@ function CreateEventPage() {
               type="button"
               onClick={() => {
                 if (s.key === 'BREAKDOWN' && !routeEventId) {
-                  toast.error('Save the event information first (Save & Continue).');
+                  toast.error('Save the event information first.');
                   return;
                 }
                 setPageStep(s.key);
@@ -1870,6 +1983,13 @@ function CreateEventPage() {
             />
             <AgendaSection items={agendaItems} onChange={setAgendaItems} />
             <ContributorsSection contributors={contributors} onChange={setContributors} clubMembers={data.members} />
+            <VendorsSection
+              vendorIds={vendorIds}
+              onChange={setVendorIds}
+              vendors={data.vendors}
+              usedIds={new Set(data.items.map((i) => i.vendorId).filter((id): id is string => Boolean(id)))}
+              readOnly={isLocked}
+            />
           </div>
         )}
       </div>
@@ -1884,6 +2004,8 @@ function CreateEventPage() {
             expectedParticipants={data.event?.expectedParticipants}
             readOnly={isLocked}
             hideHeaderBreadcrumb
+            saveRef={budgetSave}
+            onSavingChange={setBudgetSaving}
           />
         </div>
       )}

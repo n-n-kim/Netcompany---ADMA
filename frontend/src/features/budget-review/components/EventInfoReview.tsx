@@ -142,14 +142,14 @@ function SectionBody({ section, event, ctl }: { section: EventSectionKey; event:
   return (
     <div className="grid grid-cols-2 gap-3">
       {event.vendors.map((v) => (
-        <F key={v.id} ctl={ctl} field={`vendors:${v.id}`} label={`${v.items} budget ${v.items === 1 ? 'item' : 'items'}`} subject={`Vendor ${v.name}`}>
+        <F key={v.id} ctl={ctl} field={`vendors:${v.id}`} label={v.items ? `${v.items} budget ${v.items === 1 ? 'item' : 'items'}` : 'Not used by an item yet'} subject={`Vendor ${v.name}`}>
           <span className="block text-[14px]">{v.name}</span>
           <span className="block text-[12px] font-normal text-text-muted mt-0.5">
             {[v.contactName, v.phone, v.email].filter(Boolean).join(' · ') || 'No contact'}
           </span>
         </F>
       ))}
-      {event.vendors.length === 0 && <p className="text-[12px] text-text-muted">No vendor is used by this event.</p>}
+      {event.vendors.length === 0 && <p className="text-[12px] text-text-muted">No vendor is chosen for this event.</p>}
     </div>
   );
 }

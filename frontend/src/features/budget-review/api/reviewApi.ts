@@ -69,8 +69,8 @@ export const reviewApi = {
     http.post('/review-submissions', { budgetPlanId }).then((r) => r.data.data.reviewSubmission as ReviewSubmission),
   withdraw: (id: string) => http.post(`/review-submissions/${id}/withdraw`).then((r) => r.data.data.reviewSubmission as ReviewSubmission),
   startReview: (id: string) => http.post(`/review-submissions/${id}/start-review`).then((r) => r.data.data.reviewSubmission as ReviewSubmission),
-  complete: (id: string, decisionNote?: string) =>
-    http.post(`/review-submissions/${id}/complete`, { decisionNote: decisionNote || null }).then((r) => r.data.data.reviewSubmission as ReviewSubmission),
+  complete: (id: string) =>
+    http.post(`/review-submissions/${id}/complete`).then((r) => r.data.data.reviewSubmission as ReviewSubmission),
   reject: (id: string, decisionNote: string) =>
     http.post(`/review-submissions/${id}/reject`, { decisionNote }).then((r) => r.data.data.reviewSubmission as ReviewSubmission),
 

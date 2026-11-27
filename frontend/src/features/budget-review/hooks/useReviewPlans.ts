@@ -13,6 +13,7 @@ import type {
   SnapshotEvent,
   SubmissionStatus,
 } from '@/types/planning';
+import { snapshotEventVendorIds } from '@/types/planning';
 import type { DecisionInput, QueueRow } from '../api/reviewApi';
 import {
   useClubs,
@@ -166,7 +167,7 @@ export function buildReviewPlan(input: {
       }))
       .filter((f) => f.items.length > 0);
 
-    const usedVendors = [...new Set(e.items.map((i) => i.vendorId).filter((v): v is string => Boolean(v)))];
+    const usedVendors = snapshotEventVendorIds(e);
     return {
       id: e.id,
       code: `EV-${String(index + 1).padStart(2, '0')}`,
@@ -379,8 +380,8 @@ export function useReviewPlan(submissionId?: string) {
           .catch(onError);
       } else run();
     },
-    complete: (note: string | undefined, onDone?: () => void) =>
-      submissionId && complete.mutate({ id: submissionId, note }, { onSuccess: () => onDone?.(), onError }),
+    /** Approve / send the change requests: no note (only a rejection carries a reason). */
+    complete: (onDone?: () => void) => submissionId && complete.mutate({ id: submissionId }, { onSuccess: () => onDone?.(), onError }),
     reject: (note: string, onDone?: () => void) =>
       submissionId && reject.mutate({ id: submissionId, note }, { onSuccess: () => onDone?.(), onError }),
   };

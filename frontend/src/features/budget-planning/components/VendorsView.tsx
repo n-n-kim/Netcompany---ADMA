@@ -7,9 +7,13 @@ import { planningApi, type VendorInput } from '../api/planningApi';
 import { usePlanningMutation, useVendors } from '../api/usePlanning';
 import { VendorsTab } from './VendorsTab';
 
-/** Vendors page (sidebar): the suppliers shared by every club. Event items and annual purchases pick from it. */
+/**
+ * Vendors page (sidebar). A club sees and manages only its own vendors (plus the shared ones the board added);
+ * the board sees every vendor and manages the shared ones. Event items and annual purchases pick from it.
+ */
 export function VendorsView() {
-  const { user, isChairman, isClubOwner, isReviewer } = useRole();
+  const { user, isClubOwner, isReviewer, isSystemAdmin } = useRole();
+  const isBoard = isReviewer || isSystemAdmin;
   const vendors = useVendors();
   const [q, setQ] = useState('');
   const create = usePlanningMutation((body: VendorInput) => planningApi.createVendor(body));
@@ -36,7 +40,7 @@ export function VendorsView() {
   return (
     <div className="flex flex-col gap-4 -m-6 min-h-[calc(100vh-56px)]">
       <div className="px-6 pt-5 pb-3 bg-white border-b border-[#EDF2F7]">
-        <p className="text-[11px] text-text-muted tracking-wide">Vendors · shared by every club</p>
+        <p className="text-[11px] text-text-muted tracking-wide">{isBoard ? 'Vendors · every club' : 'Vendors · your club'}</p>
         <div className="flex items-end justify-between mt-1 gap-3">
           <h1 className="text-[22px] font-bold tracking-tight text-text-primary">
             Vendors <span className="text-[16px] font-medium text-text-muted">({vendors.data?.length ?? 0})</span>
@@ -59,7 +63,8 @@ export function VendorsView() {
           <VendorsTab
             vendors={rows}
             canAdd={isClubOwner || isReviewer}
-            canChange={(v) => isChairman || (Boolean(user?.id) && v.createdById === user?.id) || (Boolean(v.clubId) && v.clubId === user?.clubId)}
+            // Club vendor: members of that club. Shared vendor (no club): the board. Not based on who created it.
+            canChange={(v) => (v.clubId ? Boolean(user?.clubId) && v.clubId === user?.clubId : isBoard)}
             onCreate={(body) => run(() => create.mutateAsync(body), 'Vendor added.', 'Could not add the vendor.')}
             onUpdate={(id, body) => run(() => update.mutateAsync({ id, body }), 'Vendor updated.', 'Could not update the vendor.')}
             onDelete={async (id) => {

@@ -22,7 +22,6 @@ import {
   CommentListQueryDto,
   CreateCommentBodyDto,
   CreateSubmissionBodyDto,
-  DecisionNoteBodyDto,
   PatchCommentBodyDto,
   ClubResolutionBodyDto,
   RejectBodyDto,
@@ -68,12 +67,8 @@ export class ReviewSubmissionController {
   }
 
   @Post(':id/complete')
-  async complete(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: DecisionNoteBodyDto,
-    @CurrentUser() user: UserPayload,
-  ): Promise<CoreResponse> {
-    return { message: 'Review completed', data: { reviewSubmission: await this.service.complete(id, body, user) } };
+  async complete(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: UserPayload): Promise<CoreResponse> {
+    return { message: 'Review completed', data: { reviewSubmission: await this.service.complete(id, user) } };
   }
 
   @Post(':id/reject')

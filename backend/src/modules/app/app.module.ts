@@ -19,6 +19,7 @@ import { EventModule } from "../event/event.module";
 import { OccurrenceModule } from "../occurrence/occurrence.module";
 import { AgendaItemModule } from "../agenda-item/agenda-item.module";
 import { AssignmentModule } from "../assignment/assignment.module";
+import { EventVendorModule } from "../event-vendor/event-vendor.module";
 import { ItemModule } from "../item/item.module";
 import { ItemSelectionModule } from "../item-selection/item-selection.module";
 import { AnnualPurchaseItemModule } from "../annual-purchase/annual-purchase-item.module";
@@ -54,6 +55,7 @@ import { AdminModule } from "../admin/admin.module";
     OccurrenceModule,
     AgendaItemModule,
     AssignmentModule,
+    EventVendorModule,
     ItemModule,
     ItemSelectionModule,
     AnnualPurchaseItemModule,

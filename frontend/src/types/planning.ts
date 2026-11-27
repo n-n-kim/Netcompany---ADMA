@@ -113,7 +113,14 @@ export interface Assignment {
   responsibility: string;
 }
 
-/** Shared by the whole system (not per plan). */
+/** A vendor chosen for an event (Event Info, section 5); the event's items pick their vendor among these. */
+export interface EventVendor {
+  id: string;
+  eventId: string;
+  vendorId: string;
+}
+
+/** Vendor of one club (clubId), or shared by every club when the board added it (clubId null). */
 export interface Vendor {
   id: string;
   name: string;
@@ -121,7 +128,7 @@ export interface Vendor {
   phone: string | null;
   email: string | null;
   note: string | null;
-  /** club of the person who added it: anyone of that club and the Chairman may edit / delete it */
+  /** owner club: only its members see and change it; null = shared, managed by the board */
   clubId: string | null;
   createdById: string | null;
 }
@@ -205,9 +212,16 @@ export type SnapshotEvent = PlanEvent & {
   occurrences: Occurrence[];
   agendaItems: AgendaItem[];
   assignments: Assignment[];
+  /** Vendors chosen for the event (section 5). Missing in snapshots taken before it existed. */
+  vendorIds?: string[];
   items: SnapshotItem[];
   total: number;
 };
+
+/** Vendors of a snapshot event; old snapshots fall back to the vendors its items use. */
+export function snapshotEventVendorIds(e: { vendorIds?: string[]; items: Array<{ vendorId: string | null }> }): string[] {
+  return e.vendorIds ?? [...new Set(e.items.map((i) => i.vendorId).filter((v): v is string => Boolean(v)))];
+}
 export interface PlanSnapshot {
   plan: { id: string; code: string; clubId: string; fiscalYearId: string };
   vendors: Vendor[];

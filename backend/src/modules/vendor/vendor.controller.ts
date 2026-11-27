@@ -11,13 +11,13 @@ export class VendorController {
 
   @Get()
   async findAll(@Query() query: VendorListQueryDto, @CurrentUser() user: UserPayload): Promise<CoreResponse> {
-    const result = await this.vendorService.findAll(query);
+    const result = await this.vendorService.findAll(query, user);
     return { message: 'Get vendor list successfully', data: { vendors: result.data, pagination: result.pagination } };
   }
 
   @Get(':id')
   async findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: UserPayload): Promise<CoreResponse> {
-    return { message: 'Get vendor successfully', data: { vendor: await this.vendorService.findOne(id) } };
+    return { message: 'Get vendor successfully', data: { vendor: await this.vendorService.findOne(id, user) } };
   }
 
   @Post()

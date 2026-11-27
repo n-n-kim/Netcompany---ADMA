@@ -8,6 +8,7 @@ import {
   useCategories,
   useClubMembers,
   useEvent,
+  useEventVendors,
   useItems,
   useOccurrences,
   usePlanningMutation,
@@ -26,6 +27,7 @@ export function useEventEditorData(eventId: string | undefined) {
   const event = useEvent(eventId);
   const agenda = useAgenda(eventId);
   const assignments = useAssignments(eventId);
+  const eventVendors = useEventVendors(eventId);
   const members = useClubMembers(user?.clubId);
   const eventIds = useMemo(() => (eventId ? [eventId] : []), [eventId]);
   const occurrences = useOccurrences(eventIds);
@@ -37,7 +39,7 @@ export function useEventEditorData(eventId: string | undefined) {
 
   const loaded =
     !eventId ||
-    (event.isSuccess && agenda.isSuccess && assignments.isSuccess && occurrences.isSuccess && (!user?.clubId || members.isSuccess));
+    (event.isSuccess && agenda.isSuccess && assignments.isSuccess && eventVendors.isSuccess && occurrences.isSuccess && (!user?.clubId || members.isSuccess));
 
   return {
     plan: current.plan,
@@ -48,6 +50,8 @@ export function useEventEditorData(eventId: string | undefined) {
     event: event.data,
     agenda: agenda.data ?? [],
     assignments: assignments.data ?? [],
+    /** Vendors chosen for the event (section 5): the items pick among them. */
+    eventVendors: eventVendors.data ?? [],
     members: members.data ?? [],
     occurrences: occurrences.data ?? [],
     categories: categories.data ?? [],

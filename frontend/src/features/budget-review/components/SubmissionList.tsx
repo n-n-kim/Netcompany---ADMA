@@ -105,7 +105,7 @@ export function SubmissionList() {
                     <div className="text-right">
                       <Vnd amount={s.snapshotTotal} className="font-semibold" />
                       {s.deltaTotal !== null && (
-                        <p className={cn('text-[11px] font-mono', Number(s.deltaTotal) >= 0 ? 'text-[#C05621]' : 'text-[#276749]')}>
+                        <p className={cn('text-[11px] tabular-nums', Number(s.deltaTotal) >= 0 ? 'text-[#C05621]' : 'text-[#276749]')}>
                           {Number(s.deltaTotal) >= 0 ? '+' : ''}
                           {new Intl.NumberFormat('vi-VN').format(Number(s.deltaTotal))}
                         </p>

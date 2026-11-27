@@ -1,4 +1,4 @@
-import type { PlanSnapshot } from 'src/common/access/plan-data.service';
+import { eventVendorIds, type PlanSnapshot } from 'src/common/access/plan-data.service';
 import { diffSnapshots, SnapshotChange } from 'src/common/access/snapshot-diff';
 import { ReviewDecision, ReviewTargetType } from './enums/review.enum';
 
@@ -132,7 +132,7 @@ export function carriableApprovals(
 
 /**
  * Change request on one record of an event: `agendaItems:<agendaItemId>`, `assignments:<assignmentId>`
- * or `vendors:<vendorId>` (a vendor used by the event's items). Stored as a field of the EVENT target
+ * or `vendors:<vendorId>` (a vendor chosen for the event). Stored as a field of the EVENT target
  * so the round logic (pending / carried / resolved) stays the same.
  */
 export const RECORD_FIELD = /^(agendaItems|assignments|vendors):([0-9a-f-]{36})$/i;
@@ -144,7 +144,7 @@ export function isRecordFieldOf(snapshot: PlanSnapshot, eventId: string, fieldNa
   const [, kind, id] = m;
   if (kind === 'agendaItems') return event.agendaItems.some((a) => a.id === id);
   if (kind === 'assignments') return event.assignments.some((a) => a.id === id);
-  return event.items.some((i) => i.vendorId === id);
+  return eventVendorIds(event).includes(id);
 }
 
 /** Which fields can carry a field-level change request, per target type. */
@@ -160,6 +160,7 @@ export const REVIEWABLE_FIELDS: Record<string, string[]> = {
     'startTime',
     'agendaItems',
     'assignments',
+    'vendors',
   ],
   [ReviewTargetType.ITEM]: ['name', 'description', 'categoryId', 'vendorId', 'unitPrice', 'quantityMode', 'quantity', 'selections'],
   [ReviewTargetType.ANNUAL_PURCHASE_ITEM]: ['name', 'description', 'vendorId', 'unitPrice', 'quantity', 'expectedMonth'],

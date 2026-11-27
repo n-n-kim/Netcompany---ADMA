@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { formatVnd } from '@/utils/format';
 import { ChatButton, fieldLabel, ResolveToggle, ReviewChatModal, useComments, useReviewItems, useSubmission } from '@/features/budget-review';
 import type { AgendaItem, Assignment, ClubMember, Item, ItemCategory, Occurrence, PlanEvent, ReviewItem, Vendor } from '@/types/planning';
+import { snapshotEventVendorIds } from '@/types/planning';
 import { useEventEditorData } from '../hooks/useEventEditor';
 import { planningApi } from '../api/planningApi';
 import { useAnnual, useEventBudget, usePlanningMutation } from '../api/usePlanning';
@@ -31,6 +32,8 @@ interface EventView {
   occurrences: Occurrence[];
   agenda: AgendaItem[];
   assignments: Assignment[];
+  /** vendors chosen for the event (section 5) */
+  vendorIds: string[];
   items: Array<Item & { sessionCount: number; lineTotal?: number }>;
 }
 
@@ -65,10 +68,8 @@ function fieldValue(field: string, v: EventView, members: Map<string, ClubMember
       return v.assignments.length
         ? v.assignments.map((a) => `${members.get(a.userId)?.name ?? 'Member'}${a.responsibility ? ` — ${a.responsibility}` : ''}`).join('\n')
         : 'No contributor';
-    case 'vendors': {
-      const ids = [...new Set(v.items.map((i) => i.vendorId).filter((x): x is string => Boolean(x)))];
-      return ids.length ? ids.map((id) => vendors.get(id)?.name ?? 'Vendor').join(', ') : 'No vendor';
-    }
+    case 'vendors':
+      return v.vendorIds.length ? v.vendorIds.map((id) => vendors.get(id)?.name ?? 'Vendor').join(', ') : 'No vendor';
     default:
       return '—';
   }
@@ -84,7 +85,7 @@ function recordsOf(field: string, v: EventView, members: Map<string, ClubMember>
     case 'assignments':
       return v.assignments.map((a) => ({ id: a.id, text: `${members.get(a.userId)?.name ?? 'Member'}${a.responsibility ? ` — ${a.responsibility}` : ''}` }));
     case 'vendors':
-      return [...new Set(v.items.map((i) => i.vendorId).filter((x): x is string => Boolean(x)))].map((id) => ({ id, text: vendors.get(id)?.name ?? 'Vendor' }));
+      return v.vendorIds.map((id) => ({ id, text: vendors.get(id)?.name ?? 'Vendor' }));
     default:
       return null;
   }
@@ -151,9 +152,16 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
       await planningApi.updateAgenda(r.id, { title: r.title.trim(), startTime: r.start || null, endTime: r.end || null });
     } else if (r.field === 'assignments') {
       await planningApi.updateAssignment(r.id, r.title.trim());
-    } else if (r.field === 'vendors') {
-      // Switch every item of this event that uses the vendor to the chosen one.
-      await Promise.all(r.itemIds.map((id) => planningApi.updateItem(id, { vendorId: r.title || null })));
+    } else if (r.field === 'vendors' && live.event) {
+      // Swap the vendor in the event's list, and move the items that used the old one to the new one.
+      const eventId = live.event.id;
+      const list = live.eventVendors.map((v) => v.vendorId);
+      const next = r.title || null;
+      if (next && !list.includes(next)) await planningApi.setEventVendors(eventId, [...list, next]);
+      await Promise.all(r.itemIds.map((id) => planningApi.updateItem(id, { vendorId: next })));
+      const final = list.filter((id) => id !== r.id);
+      if (next && !final.includes(next)) final.push(next);
+      await planningApi.setEventVendors(eventId, final);
     }
   });
   const chatCount = (reviewItemId: string) => (comments.data ?? []).filter((c) => c.reviewItemId === reviewItemId).length;
@@ -171,7 +179,14 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
 
   const s = submission.data;
   const originalView: EventView | null = original
-    ? { event: original, occurrences: original.occurrences, agenda: original.agendaItems, assignments: original.assignments, items: original.items }
+    ? {
+        event: original,
+        occurrences: original.occurrences,
+        agenda: original.agendaItems,
+        assignments: original.assignments,
+        vendorIds: snapshotEventVendorIds(original),
+        items: original.items,
+      }
     : null;
   const liveSessions = planned(live.occurrences).map((o) => o.id);
   const liveView: EventView | null = live.event
@@ -180,6 +195,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
         occurrences: live.occurrences,
         agenda: live.agenda,
         assignments: live.assignments,
+        vendorIds: live.eventVendors.map((v) => v.vendorId),
         items: live.items.map((i) => ({ ...i, sessionCount: live.selections.filter((x) => x.itemId === i.id && liveSessions.includes(x.occurrenceId)).length })),
       }
     : null;
@@ -359,7 +375,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
                 <span className="truncate text-[12px] text-text-secondary">
                   {planned(e.occurrences).length} sessions · {e.items.length} items
                 </span>
-                <span className="text-right font-mono font-semibold">{formatVnd(e.total)} ₫</span>
+                <span className="text-right tabular-nums font-semibold">{formatVnd(e.total)} ₫</span>
                 <span>
                   {n > 0 ? (
                     <span className="rounded border border-[#F6E05E] bg-[#FFFAEB] px-1.5 py-0.5 text-[10px] font-bold text-[#B7791F]">{n} to fix</span>
@@ -383,7 +399,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
             </span>
             <span className="truncate font-semibold text-text-primary">Annual purchases</span>
             <span className="truncate text-[12px] text-text-secondary">{snapshot.annualPurchases.length} items</span>
-            <span className="text-right font-mono font-semibold">{formatVnd(annualTotal)} ₫</span>
+            <span className="text-right tabular-nums font-semibold">{formatVnd(annualTotal)} ₫</span>
             <span>
               {annualToFix > 0 ? (
                 <span className="rounded border border-[#F6E05E] bg-[#FFFAEB] px-1.5 py-0.5 text-[10px] font-bold text-[#B7791F]">{annualToFix} to fix</span>
@@ -435,7 +451,6 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
               className={cn('flex items-center gap-2 py-3 text-[13px] font-bold border-b-2 -mb-px', tab === 'info' ? 'border-[#103633] text-[#103633]' : 'border-transparent text-text-muted')}
             >
               <ClipboardList size={15} /> Event Info
-              <span className="rounded bg-[#EDF2F7] px-1.5 text-[10px] font-bold text-text-muted">5 sub-sections</span>
             </button>
             <button
               type="button"
@@ -480,7 +495,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
                 </div>
                 <div className="flex items-center justify-between px-4 py-3 bg-[#F0FFF4] border-l border-[#EDF2F7]">
                   <span className="flex items-center gap-2 text-[14px] font-bold text-text-primary">
-                    <Pencil size={14} /> Revised Proposal (Draft)
+                    <Pencil size={14} /> Proposal
                   </span>
                   <span className="text-[11px] font-mono text-[#276749]">Current plan</span>
                 </div>

@@ -101,7 +101,7 @@ function ChecklistModal({
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-[10px] text-text-muted">Estimated budget</p>
-                      <p className="font-mono text-[15px] font-bold text-text-primary">{formatVnd(e.total)}₫</p>
+                      <p className="tabular-nums text-[15px] font-bold text-text-primary">{formatVnd(e.total)}₫</p>
                     </div>
                   </div>
                   <div className="mt-2 rounded-md border border-[#EDF2F7] bg-[#FAFCFC] px-3 py-2">
@@ -151,7 +151,7 @@ function ChecklistModal({
               </div>
               <div className="text-right shrink-0">
                 <p className="text-[10px] text-text-muted">Estimated budget</p>
-                <p className="font-mono text-[15px] font-bold text-text-primary">{formatVnd(stats.annualTotal)}₫</p>
+                <p className="tabular-nums text-[15px] font-bold text-text-primary">{formatVnd(stats.annualTotal)}₫</p>
               </div>
             </div>
             <div className="mt-2 rounded-md border border-[#EDF2F7] bg-[#FAFCFC] px-3 py-2">
@@ -241,7 +241,7 @@ function EventsTab({
         <div className="flex items-center gap-4 shrink-0">
           <div className="text-right">
             <p className="text-[10px] text-text-muted">Estimated budget</p>
-            <p className="font-mono text-[16px] font-bold text-text-primary">{formatVnd(e.total)}₫</p>
+            <p className="tabular-nums text-[16px] font-bold text-text-primary">{formatVnd(e.total)}₫</p>
           </div>
           {tone === 'pending' && onApproveEvent && (
             <button
@@ -269,7 +269,7 @@ function EventsTab({
           Events ({stats.events.length} events)
         </span>
         <span className="text-[12px] text-text-muted">
-          Total estimated: <span className="font-mono font-bold text-text-primary">{formatVnd(stats.eventsTotal)}₫</span>
+          Total estimated: <span className="tabular-nums font-bold text-text-primary">{formatVnd(stats.eventsTotal)}₫</span>
         </span>
       </div>
 
@@ -325,7 +325,7 @@ function EventsTab({
                       {e.event.title}
                     </span>
                     <span className="font-mono text-[12px] text-text-secondary">{e.itemCount} items</span>
-                    <span className="text-right font-mono text-text-primary">{formatVnd(e.total)}₫</span>
+                    <span className="text-right tabular-nums text-text-primary">{formatVnd(e.total)}₫</span>
                     <span className="text-center">
                       <DecisionBadge decision="APPROVED" />
                     </span>
@@ -388,7 +388,7 @@ function AnnualTab({
           Club equipment ({items.length} items)
         </span>
         <span className="text-[12px] text-text-muted">
-          Total estimated: <span className="font-mono font-bold text-text-primary">{formatVnd(total)}₫</span>
+          Total estimated: <span className="tabular-nums font-bold text-text-primary">{formatVnd(total)}₫</span>
         </span>
       </div>
       <div className={`grid ${GRID} gap-3 px-4 py-2.5 border-b border-[#EDF2F7] text-[10px] font-semibold uppercase tracking-wider text-text-muted`}>
@@ -439,8 +439,8 @@ function AnnualTab({
             </div>
             {f('vendorId', 'Vendor', 'text-[12px] text-text-secondary', <span className="block truncate" title={item.vendor}>{item.vendor ?? '—'}</span>)}
             {f('quantity', 'Quantity', 'text-center font-mono', item.quantity)}
-            {f('unitPrice', 'Unit price', 'text-right font-mono', formatVnd(item.unitPrice))}
-            <span className="text-right font-mono font-semibold">{formatVnd(annualTotal(item))}</span>
+            {f('unitPrice', 'Unit price', 'text-right tabular-nums', formatVnd(item.unitPrice))}
+            <span className="text-right tabular-nums font-semibold">{formatVnd(annualTotal(item))}</span>
             <span className="text-center">
               <CommentCount count={item.comments.length} onClick={() => onComments(item)} />
             </span>
@@ -529,7 +529,12 @@ export function PlanReviewView({ planId }: { planId: string }) {
           </button>
           <button
             type="button"
-            disabled={locked}
+            disabled={locked || stats.changeRequests > 0}
+            title={
+              stats.changeRequests > 0
+                ? `${stats.changeRequests} change request(s) open: send them to the club or undo them before approving`
+                : undefined
+            }
             onClick={() => setConfirm('approve')}
             className="flex items-center gap-1.5 px-3.5 py-2 text-[12px] font-bold rounded-md bg-[#103633] text-white hover:bg-[#164844] disabled:opacity-40 disabled:cursor-not-allowed"
           >
@@ -685,23 +690,14 @@ export function PlanReviewView({ planId }: { planId: string }) {
           title="Send change requests"
           confirmLabel={store.busy ? 'Sending…' : 'Send to club'}
           message={
-            <div className="flex flex-col gap-2">
-              <span>
-                Send <strong>{stats.changeRequests}</strong> change request(s) to <strong>{plan.club.name}</strong>? Everything you did not
-                ask to change is approved and stays approved in the next round.
-              </span>
-              <textarea
-                rows={3}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Message to the club (optional)"
-                className="w-full rounded-md border border-[#E2E8F0] px-3 py-2 text-[13px] focus:outline-none focus:border-[#103633] resize-none"
-              />
-            </div>
+            <span>
+              Send <strong>{stats.changeRequests}</strong> change request(s) to <strong>{plan.club.name}</strong>? Everything you did not ask
+              to change is approved and stays approved in the next round.
+            </span>
           }
           onCancel={() => setConfirm(null)}
           onConfirm={() =>
-            store.approveAllPending(false, () => store.complete(note.trim() || undefined, finish(`Change requests sent to ${plan.club.name}.`)))
+            store.approveAllPending(false, () => store.complete(finish(`Change requests sent to ${plan.club.name}.`)))
           }
         />
       )}
@@ -714,12 +710,11 @@ export function PlanReviewView({ planId }: { planId: string }) {
             <>
               Approve every event and annual purchase of <strong>{plan.club.name}</strong> (
               {formatVnd(stats.eventsTotal + stats.annualTotal)}₫)?
-              {stats.changeRequests > 0 && ` The ${stats.changeRequests} open change request(s) will be dropped.`}
             </>
           }
           onCancel={() => setConfirm(null)}
           onConfirm={() =>
-            store.approveAllPending(true, () => store.complete(undefined, finish(`${plan.club.name} plan approved.`)))
+            store.approveAllPending(false, () => store.complete(finish(`${plan.club.name} plan approved.`)))
           }
         />
       )}

@@ -81,22 +81,54 @@ export function NewVendorDialog({ initialName = '', onClose, onCreated }: { init
 }
 
 /**
- * Vendor picker over the shared vendor list: a search box on top, the matching vendors, and
- * "+ Add new vendor" as the last entry (prefilled with what was typed).
+ * Vendor picker over the vendors the user can see (own club + shared): a search box on top, the
+ * matching vendors, and "+ Add new vendor" as the last entry (prefilled with what was typed).
  */
-export function VendorSelect({ value, onChange, className }: { value: string; onChange: (vendorId: string, vendor?: Vendor) => void; className?: string }) {
-  const { data: vendors = [] } = useVendors();
+export function VendorSelect({
+  value,
+  onChange,
+  className,
+  allowedIds,
+  excludeIds,
+  addedIds,
+  allowCreate = true,
+  allowNone = true,
+  placeholder = 'Select vendor…',
+  emptyHint,
+}: {
+  value: string;
+  onChange: (vendorId: string, vendor?: Vendor) => void;
+  className?: string;
+  /** Only these vendors can be picked (e.g. the vendors chosen for the event). */
+  allowedIds?: string[];
+  /** Hidden from the list. */
+  excludeIds?: string[];
+  /** Listed but not pickable, tagged "Added" (e.g. vendors already on the event). */
+  addedIds?: string[];
+  allowCreate?: boolean;
+  /** Show the "No vendor" entry. */
+  allowNone?: boolean;
+  placeholder?: string;
+  /** Shown when the list has no vendor to pick. */
+  emptyHint?: string;
+}) {
+  const { data: allVendors = [] } = useVendors();
   const { isClubOwner, isReviewer } = useRole();
-  const canCreate = isClubOwner || isReviewer;
+  const canCreate = allowCreate && (isClubOwner || isReviewer);
+  const vendors = useMemo(
+    () => allVendors.filter((v) => (!allowedIds || allowedIds.includes(v.id)) && !excludeIds?.includes(v.id)),
+    [allVendors, allowedIds, excludeIds],
+  );
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const [creating, setCreating] = useState<string | null>(null);
   // The picker can sit inside a horizontally scrolling table: the list is positioned on the screen.
-  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight: number }>({ top: 0, left: 0, width: 240, maxHeight: 340 });
+  // Opening upwards anchors the list's bottom edge to the field, so a short list stays next to it.
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number }>({ top: 0, left: 0, width: 240, maxHeight: 340 });
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const selected = vendors.find((v) => v.id === value);
+  const selected = allVendors.find((v) => v.id === value);
   const term = q.trim().toLowerCase();
   const matches = useMemo(
     () => vendors.filter((v) => !term || [v.name, v.contactName, v.phone].some((x) => x?.toLowerCase().includes(term))),
@@ -105,7 +137,7 @@ export function VendorSelect({ value, onChange, className }: { value: string; on
   const exact = vendors.some((v) => v.name.trim().toLowerCase() === term);
   // entries: "no vendor" (when not searching), the matches, then "+ add"
   const entries: Array<{ kind: 'none' } | { kind: 'vendor'; vendor: Vendor } | { kind: 'add' }> = [
-    ...(term ? [] : [{ kind: 'none' as const }]),
+    ...(term || !allowNone ? [] : [{ kind: 'none' as const }]),
     ...matches.map((vendor) => ({ kind: 'vendor' as const, vendor })),
     ...(canCreate ? [{ kind: 'add' as const }] : []),
   ];
@@ -120,7 +152,7 @@ export function VendorSelect({ value, onChange, className }: { value: string; on
       const openUp = spaceBelow < 180 && spaceAbove > spaceBelow;
       const maxHeight = Math.min(340, openUp ? spaceAbove : spaceBelow);
       setPos({
-        top: openUp ? r.top - 4 - maxHeight : r.bottom + 4,
+        ...(openUp ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }),
         left: Math.min(r.left, window.innerWidth - Math.max(r.width, 260) - 8),
         width: Math.max(r.width, 260),
         maxHeight,
@@ -134,7 +166,10 @@ export function VendorSelect({ value, onChange, className }: { value: string; on
     const e = entries[i];
     if (!e) return;
     if (e.kind === 'none') onChange('');
-    if (e.kind === 'vendor') onChange(e.vendor.id, e.vendor);
+    if (e.kind === 'vendor') {
+      if (addedIds?.includes(e.vendor.id)) return;
+      onChange(e.vendor.id, e.vendor);
+    }
     if (e.kind === 'add') {
       setCreating(q.trim());
       setOpen(false);
@@ -151,14 +186,14 @@ export function VendorSelect({ value, onChange, className }: { value: string; on
         onClick={() => (open ? setOpen(false) : openList())}
         className="w-full h-8 flex items-center justify-between gap-2 bg-white rounded border border-[#CBD5E0] px-2.5 text-left text-[12px] text-[#181c1e] hover:border-[#103633] focus:outline-none focus:border-[#103633] focus:ring-1 focus:ring-[#103633]"
       >
-        <span className={cn('truncate', !selected && 'text-[#A0AEC0]')}>{selected?.name ?? 'Select vendor…'}</span>
+        <span className={cn('truncate', !selected && 'text-[#A0AEC0]')}>{selected?.name ?? placeholder}</span>
         <ChevronDown size={13} className="shrink-0 text-[#718096]" />
       </button>
 
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }} className="fixed z-50 flex flex-col rounded-md border border-[#E2E8F0] bg-white shadow-xl overflow-hidden">
+          <div style={{ top: pos.top, bottom: pos.bottom, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }} className="fixed z-50 flex flex-col rounded-md border border-[#E2E8F0] bg-white shadow-xl overflow-hidden">
             <div className="relative border-b border-[#EDF2F7] p-2">
               <Search size={13} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#A0AEC0]" />
               <input
@@ -204,13 +239,19 @@ export function VendorSelect({ value, onChange, className }: { value: string; on
                   );
                 }
                 const isSel = e.kind === 'none' ? !value : e.vendor.id === value;
+                const added = e.kind === 'vendor' && Boolean(addedIds?.includes(e.vendor.id));
                 return (
                   <button
                     key={e.kind === 'none' ? 'none' : e.vendor.id}
                     type="button"
+                    disabled={added}
                     onMouseEnter={() => setActive(i)}
                     onClick={() => pick(i)}
-                    className={cn('w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left text-[12px]', active === i && 'bg-[#F1F5F5]')}
+                    className={cn(
+                      'w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left text-[12px]',
+                      active === i && !added && 'bg-[#F1F5F5]',
+                      added && 'opacity-60 cursor-default',
+                    )}
                   >
                     <span className="min-w-0">
                       <span className={cn('block truncate', e.kind === 'none' ? 'text-[#718096] italic' : 'font-medium text-[#181c1e]')}>
@@ -220,11 +261,18 @@ export function VendorSelect({ value, onChange, className }: { value: string; on
                         <span className="block truncate text-[10px] text-[#A0AEC0]">{[e.vendor.contactName, e.vendor.phone].filter(Boolean).join(' · ')}</span>
                       )}
                     </span>
-                    {isSel && <Check size={13} className="shrink-0 text-[#103633]" />}
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {e.kind === 'vendor' && !e.vendor.clubId && (
+                        <span className="rounded bg-[#EDF2F7] px-1.5 py-px text-[9px] font-bold uppercase text-[#718096]">Shared</span>
+                      )}
+                      {added && <span className="rounded bg-[#F0FFF4] px-1.5 py-px text-[9px] font-bold uppercase text-[#276749]">Added</span>}
+                      {isSel && <Check size={13} className="text-[#103633]" />}
+                    </span>
                   </button>
                 );
               })}
               {term && matches.length === 0 && <p className="px-3 py-2 text-[12px] text-[#A0AEC0]">No vendor matches “{q.trim()}”.</p>}
+              {!term && vendors.length === 0 && emptyHint && <p className="px-3 py-2 text-[12px] text-[#A0AEC0]">{emptyHint}</p>}
             </div>
           </div>
         </>

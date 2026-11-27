@@ -13,7 +13,7 @@ import { hashSync } from "bcryptjs";
  *
  * Every account uses DEMO_PASSWORD.
  */
-export const DEMO_PASSWORD = "123456";
+export const DEMO_PASSWORD = "12345678";
 
 const CLUBS = [
   { code: "BAD", name: "Badminton Club" },

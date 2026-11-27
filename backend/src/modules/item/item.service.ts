@@ -10,7 +10,7 @@ import { itemBudgets } from 'src/common/budget/budget';
 import { Item } from './entities/item.entity';
 import { ItemSelection } from '../item-selection/entities/item-selection.entity';
 import { ItemCategory } from '../item-category/entities/item-category.entity';
-import { Vendor } from '../vendor/entities/vendor.entity';
+import { EventVendor } from '../event-vendor/entities/event-vendor.entity';
 import { Occurrence } from '../occurrence/entities/occurrence.entity';
 import { OccurrenceStatus } from '../occurrence/enums/occurrence.enum';
 import { BudgetPlan } from '../budget-plan/entities/budget-plan.entity';
@@ -34,7 +34,7 @@ export class ItemService {
   constructor(
     private readonly itemRepository: ItemRepository,
     @InjectRepository(ItemCategory) private readonly categoryRepository: Repository<ItemCategory>,
-    @InjectRepository(Vendor) private readonly vendorRepository: Repository<Vendor>,
+    @InjectRepository(EventVendor) private readonly eventVendorRepository: Repository<EventVendor>,
     @InjectRepository(Occurrence) private readonly occurrenceRepository: Repository<Occurrence>,
     @InjectRepository(ItemSelection) private readonly selectionRepository: Repository<ItemSelection>,
     private readonly access: PlanAccessService,
@@ -145,13 +145,12 @@ export class ItemService {
 
   // ─── helpers ──────────────────────────────────────────────────────────────
 
-  /** The category must be one of the item's event; the vendor any vendor of the system. */
+  /** The category must be one of the item's event; the vendor one chosen for the event (Event Info, section 5). */
   private async checkRefs(plan: BudgetPlan, eventId: string, categoryId: string, vendorId?: string | null): Promise<void> {
     const category = await this.categoryRepository.findOneBy({ id: categoryId, eventId, deletedAt: IsNull() });
     if (!category) throw new UnprocessableEntityException('Category not found in this event');
-    if (vendorId) {
-      const vendor = await this.vendorRepository.findOneBy({ id: vendorId, deletedAt: IsNull() });
-      if (!vendor) throw new UnprocessableEntityException('Vendor not found');
+    if (vendorId && !(await this.eventVendorRepository.exists({ where: { eventId, vendorId } }))) {
+      throw new UnprocessableEntityException('Add this vendor to the event first (Event Info, Vendors & Suppliers)');
     }
   }
 
