@@ -1,65 +1,83 @@
 import { Body, Controller, Get, Post, Req, Res, UseInterceptors } from '@nestjs/common';
-import { Request, Response } from 'express';
-import { AuthService } from './auth.service';
-import { LoginDto } from './dtos/requests/login.dto';
-import { CoreResponse } from 'src/common/dto/response/success.response';
-import { Public } from 'src/common/decorators/public.decorator';
-import { Cookies } from 'src/common/decorators/cookie-params.decorator';
-import { CookiesSetterInterceptor } from 'src/common/interceptors/cookie-setter.interceptor';
 import { Reflector } from '@nestjs/core';
+import { Request, Response } from 'express';
+import { Cookies } from 'src/common/decorators/cookie-params.decorator';
+import { Public } from 'src/common/decorators/public.decorator';
+import { CoreResponse } from 'src/common/dto/response/success.response';
+import { CookiesSetterInterceptor } from 'src/common/interceptors/cookie-setter.interceptor';
+import { AuthService } from './auth.service';
+import { ChangePasswordDto, ForgotPasswordDto, GoogleLoginDto, ResetPasswordDto } from './dtos/requests/auth-account.dto';
+import { LoginDto } from './dtos/requests/login.dto';
 
-const ACCESS_TOKEN_COOKIE = 'accessToken';
-const COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax' as const,
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-  path: '/',
-};
+const ACCESS = 'accessToken';
+const REFRESH = 'refreshToken';
+const BASE_COOKIE = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/' };
+const ACCESS_COOKIE = { ...BASE_COOKIE, maxAge: 15 * 60_000 };
+const REFRESH_COOKIE = { ...BASE_COOKIE, maxAge: 30 * 24 * 60 * 60_000 };
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) { }
+  constructor(private readonly authService: AuthService) {}
 
-  // ─── POST /auth/login ────────────────────────────────────────────────────────
-
-  @Post('/login')
+  @Post('login')
   @Public()
-  @Cookies({ name: ACCESS_TOKEN_COOKIE, options: COOKIE_OPTIONS })
+  @Cookies({ name: ACCESS, options: ACCESS_COOKIE }, { name: REFRESH, options: REFRESH_COOKIE })
   @UseInterceptors(new CookiesSetterInterceptor(new Reflector()))
   async login(@Body() dto: LoginDto): Promise<CoreResponse> {
-    const { accessToken, user } = await this.authService.login(dto);
-    return {
-      message: 'Login successfully',
-      data: {
-        [ACCESS_TOKEN_COOKIE]: accessToken,   // interceptor sẽ tự set cookie & xoá field này
-        user,
-      },
-    };
+    return this.sessionResponse(await this.authService.login(dto), 'Login successfully');
   }
 
-  // ─── POST /auth/logout ───────────────────────────────────────────────────────
-
-  @Post('/logout')
+  @Post('google')
   @Public()
-  async logout(@Res({ passthrough: true }) res: Response): Promise<CoreResponse> {
-    res.clearCookie(ACCESS_TOKEN_COOKIE, { path: '/' });
-    return {
-      message: 'Logout successfully',
-      data: null,
-    };
+  @Cookies({ name: ACCESS, options: ACCESS_COOKIE }, { name: REFRESH, options: REFRESH_COOKIE })
+  @UseInterceptors(new CookiesSetterInterceptor(new Reflector()))
+  async google(@Body() dto: GoogleLoginDto): Promise<CoreResponse> {
+    return this.sessionResponse(await this.authService.googleLogin(dto), 'Google Sign-in successfully');
   }
 
-  // ─── GET /auth/profile ───────────────────────────────────────────────────────
+  @Post('refresh')
+  @Public()
+  @Cookies({ name: ACCESS, options: ACCESS_COOKIE }, { name: REFRESH, options: REFRESH_COOKIE })
+  @UseInterceptors(new CookiesSetterInterceptor(new Reflector()))
+  async refresh(@Req() req: Request): Promise<CoreResponse> {
+    return this.sessionResponse(await this.authService.refresh(req.cookies?.[REFRESH]), 'Session refreshed successfully');
+  }
 
-  @Get('/profile')
+  @Post('logout')
+  @Public()
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<CoreResponse> {
+    await this.authService.logout(req.cookies?.[REFRESH]);
+    res.clearCookie(ACCESS, { path: '/' });
+    res.clearCookie(REFRESH, { path: '/' });
+    return { message: 'Logout successfully', data: null };
+  }
+
+  @Post('forgot-password')
+  @Public()
+  async forgot(@Body() dto: ForgotPasswordDto): Promise<CoreResponse> {
+    const development = await this.authService.forgotPassword(dto.email);
+    return { message: 'If that account exists, password reset instructions have been created', data: development };
+  }
+
+  @Post('reset-password')
+  @Public()
+  async reset(@Body() dto: ResetPasswordDto): Promise<CoreResponse> {
+    await this.authService.resetPassword(dto);
+    return { message: 'Password reset successfully', data: null };
+  }
+
+  @Post('change-password')
+  async change(@Req() req: Request, @Body() dto: ChangePasswordDto): Promise<CoreResponse> {
+    await this.authService.changePassword((req as any).user.userId, dto);
+    return { message: 'Password changed successfully. Please sign in again', data: null };
+  }
+
+  @Get('profile')
   async getProfile(@Req() req: Request): Promise<CoreResponse> {
-    const userId = (req as any).user?.userId;
-    const profile = await this.authService.getProfile(userId);
-    return {
-      message: 'Get profile successfully',
-      data: { user: profile },
-    };
+    return { message: 'Get profile successfully', data: { user: await this.authService.getProfile((req as any).user?.userId) } };
+  }
+
+  private sessionResponse(result: Awaited<ReturnType<AuthService['login']>>, message: string): CoreResponse {
+    return { message, data: { [ACCESS]: result.accessToken, [REFRESH]: result.refreshToken, user: result.user } };
   }
 }
-

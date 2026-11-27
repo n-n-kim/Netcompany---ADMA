@@ -9,6 +9,7 @@ export function useRole() {
     user,
     role,
     clubId: user?.clubId ?? null,
+    isSystemAdmin: role === 'SYSTEM_ADMIN',
     isChairman: role === 'CHAIRMAN',
     isFc: role === 'FINANCIAL_CONTROLLER',
     /** Chairman or FC: sees every submitted plan */

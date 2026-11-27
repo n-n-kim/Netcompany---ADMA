@@ -26,6 +26,8 @@ import { ReviewModule } from "../review/review.module";
 import { JobsModule } from "../jobs/jobs.module";
 import { ExpenseModule } from "../expense/expense.module";
 import { ReportsModule } from "../reports/reports.module";
+import { PermissionsGuard } from "src/common/guards/permissions.guard";
+import { AdminModule } from "../admin/admin.module";
 
 @Module({
   imports: [
@@ -59,12 +61,17 @@ import { ReportsModule } from "../reports/reports.module";
     JobsModule,
     ExpenseModule,
     ReportsModule,
+    AdminModule,
   ],
 
   providers: [
     {
       provide: APP_GUARD,
       useClass: JwtAccessGuard
+    },
+    {
+      provide: APP_GUARD,
+      useClass: PermissionsGuard,
     },
     {
       provide: APP_PIPE,

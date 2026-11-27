@@ -15,6 +15,7 @@ import {
   ChevronDown,
   Settings2,
   Truck,
+  Users,
 } from 'lucide-react';
 
 /* ── Types ───────────────────────────────────────────── */
@@ -34,9 +35,14 @@ interface NavSection {
 
 const CLUB: RoleName[] = ['CLUB_OWNER', 'CONTRIBUTOR'];
 const BOARD: RoleName[] = ['CHAIRMAN', 'FINANCIAL_CONTROLLER'];
+const ADMIN: RoleName[] = ['SYSTEM_ADMIN'];
 
 /* ── Navigation config (filtered by role) ───────────────── */
 const NAV: NavSection[] = [
+  {
+    section: 'System Administration',
+    items: [{ label: 'Users & Permissions', to: '/admin/users', icon: <Users size={16} />, roles: ADMIN }],
+  },
   {
     section: '',
     items: [

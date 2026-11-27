@@ -12,7 +12,7 @@
     "start:prod": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "seed": "ts-node -r tsconfig-paths/register src/seed.ts",
-    "test": "node --test -r ts-node/register -r tsconfig-paths/register src/modules/event/recurrence/generate-dates.spec.ts src/modules/event/recurrence/resolve-occurrences.spec.ts src/common/budget/budget.spec.ts src/common/access/snapshot-diff.spec.ts src/modules/reports/report-period.spec.ts"
+    "test": "node --test -r ts-node/register -r tsconfig-paths/register src/modules/event/recurrence/generate-dates.spec.ts src/modules/event/recurrence/resolve-occurrences.spec.ts src/common/budget/budget.spec.ts src/common/access/snapshot-diff.spec.ts src/common/permissions/role-permissions.spec.ts src/modules/reports/report-period.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.6",

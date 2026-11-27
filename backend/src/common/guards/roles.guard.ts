@@ -20,11 +20,11 @@ export class RoleGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const user = request.user;
     
-    if (!user || !user.role) {
+    if (!user || !user.roleName) {
       return false;
     }
 
-    return requiredRoles.includes(user.role);
+    return requiredRoles.includes(user.roleName);
   }
 }
 

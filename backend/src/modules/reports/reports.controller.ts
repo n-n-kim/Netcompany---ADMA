@@ -6,12 +6,15 @@ import { CoreResponse } from 'src/common/dto/response/success.response';
 import { UserPayload } from 'src/common/types/user-payload';
 import { GenerateReportDto, ReportQueryDto, ReportSnapshotListDto } from './report.dto';
 import { ReportsService } from './reports.service';
+import { Permissions } from 'src/common/decorators/permissions.decorator';
+import { Permission } from 'src/common/permissions/permission.enum';
 
 @Controller('reports')
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Get()
+  @Permissions(Permission.REPORT_VIEW)
   async dashboard(@Query() query: ReportQueryDto, @CurrentUser() user: UserPayload): Promise<CoreResponse> {
     return {
       message: 'Get reporting dashboard successfully',
@@ -20,6 +23,7 @@ export class ReportsController {
   }
 
   @Get('export')
+  @Permissions(Permission.REPORT_EXPORT)
   @BypassResponseInterceptor()
   async export(
     @Query() query: ReportQueryDto,
@@ -37,6 +41,7 @@ export class ReportSnapshotsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Get()
+  @Permissions(Permission.REPORT_VIEW)
   async list(@Query() query: ReportSnapshotListDto, @CurrentUser() user: UserPayload): Promise<CoreResponse> {
     return {
       message: 'Get generated reports successfully',
@@ -45,6 +50,7 @@ export class ReportSnapshotsController {
   }
 
   @Post()
+  @Permissions(Permission.REPORT_GENERATE)
   async generate(@Body() body: GenerateReportDto, @CurrentUser() user: UserPayload): Promise<CoreResponse> {
     return {
       message: 'Generate report successfully',

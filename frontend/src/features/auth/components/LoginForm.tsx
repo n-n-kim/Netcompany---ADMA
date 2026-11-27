@@ -5,6 +5,8 @@ import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLogin, type LoginBody } from '@/features/auth/hooks/useLogin';
 import { loginSchema, type LoginFormValues } from '@/features/auth/schemas/login.schema';
+import { Link } from 'react-router';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 
 /* ── Component ───────────────────────────────────────── */
@@ -68,12 +70,12 @@ export function LoginForm() {
               <label htmlFor="password" className="text-[13px] font-semibold text-text-primary">
                 Password
               </label>
-              <button
-                type="button"
+              <Link
+                to="/auth/forgot-password"
                 className="text-[13px] text-pine-700 font-medium hover:underline cursor-pointer bg-transparent border-none p-0"
               >
                 Forgot password?
-              </button>
+              </Link>
             </div>
 
             <div className="relative">
@@ -129,6 +131,13 @@ export function LoginForm() {
           </button>
 
         </form>
+
+        {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+          <>
+            <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-text-muted"><span className="h-px flex-1 bg-border-default" />or<span className="h-px flex-1 bg-border-default" /></div>
+            <GoogleSignInButton />
+          </>
+        )}
       </div>
     </div>
   );

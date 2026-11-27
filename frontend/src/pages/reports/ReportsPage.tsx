@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
-import { Button, Card, EmptyBlock, ErrorBlock, LoadingBlock, Pill, ProgressBar, Vnd } from '@/components/common/kit';
+import { Button, Card, EmptyBlock, ErrorBlock, LoadingBlock, PaginationBar, Pill, ProgressBar, Vnd } from '@/components/common/kit';
 import { useRole } from '@/features/auth';
 import {
   reportApi,
@@ -46,6 +46,7 @@ export default function ReportsPage() {
   const { role } = useRole();
   const [filters, setFilters] = useState<ReportFilters>({ period: 'ANNUAL' });
   const [breakdown, setBreakdown] = useState<BreakdownView>('events');
+  const [breakdownPage, setBreakdownPage] = useState(1);
   const [exporting, setExporting] = useState(false);
   const dashboard = useReportingDashboard(filters);
   const effectiveSnapshotFilters = dashboard.data
@@ -58,6 +59,10 @@ export default function ReportsPage() {
   useEffect(() => {
     if (defaultBreakdown) setBreakdown(defaultBreakdown);
   }, [defaultBreakdown]);
+
+  useEffect(() => {
+    setBreakdownPage(1);
+  }, [breakdown, filters.fiscalYearId, filters.clubId, filters.period]);
 
   const selectedFilters = useMemo<ReportFilters>(() => {
     if (!dashboard.data) return filters;
@@ -76,6 +81,17 @@ export default function ReportsPage() {
   const report = dashboard.data;
   const presentation = reportPresentation(report.access.view, report.filters.scope.clubName);
   const rows = report.breakdowns[breakdown];
+  const breakdownLimit = 6;
+  const breakdownPagination = {
+    page: Math.min(breakdownPage, Math.max(1, Math.ceil(rows.length / breakdownLimit))),
+    limit: breakdownLimit,
+    total: rows.length,
+    totalPages: Math.max(1, Math.ceil(rows.length / breakdownLimit)),
+  };
+  const visibleRows = rows.slice(
+    (breakdownPagination.page - 1) * breakdownLimit,
+    breakdownPagination.page * breakdownLimit,
+  );
   const noData = report.filters.source.planCount === 0;
 
   const onExport = async () => {
@@ -223,7 +239,7 @@ export default function ReportsPage() {
             ))}
           </div>
         </div>
-        {rows.length ? <BreakdownTable rows={rows} view={breakdown} /> : <EmptyBlock title="No breakdown data for this scope" hint="Try another fiscal year, reporting period or club." />}
+        {rows.length ? <><BreakdownTable rows={visibleRows} view={breakdown} /><PaginationBar pagination={breakdownPagination} noun={breakdown} onPageChange={setBreakdownPage} /></> : <EmptyBlock title="No breakdown data for this scope" hint="Try another fiscal year, reporting period or club." />}
       </Card>
 
       <section className={`grid gap-4 ${report.access.canViewArchive ? 'xl:grid-cols-2' : ''}`}>

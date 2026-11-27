@@ -6,4 +6,6 @@ export type UserPayload = {
   roleName: RoleName;
   /** clubId của user; null nếu user không thuộc club nào */
   clubId: string | null;
+  sessionId?: string;
+  type?: 'access' | 'refresh';
 };

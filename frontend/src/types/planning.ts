@@ -12,7 +12,7 @@ export interface Pagination {
   totalPages: number;
 }
 
-export type RoleName = 'CHAIRMAN' | 'FINANCIAL_CONTROLLER' | 'CLUB_OWNER' | 'CONTRIBUTOR';
+export type RoleName = 'SYSTEM_ADMIN' | 'CHAIRMAN' | 'FINANCIAL_CONTROLLER' | 'CLUB_OWNER' | 'CONTRIBUTOR';
 
 export type FiscalYearStatus = 'DRAFT' | 'PLANNING' | 'OPERATING' | 'CLOSED';
 export interface FiscalYear {
