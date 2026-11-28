@@ -1,0 +1,560 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CalendarClock,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  List,
+  MapPin,
+  Search,
+  Users,
+  XCircle,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useRole } from '@/features/auth';
+import { Breadcrumbs, Card, EmptyBlock, ErrorBlock, LoadingBlock, Pill, ProgressBar, Vnd, type PillTone } from '@/components/common/kit';
+import { frequencyLabel } from '@/features/budget-planning/utils/buildSetupPlan';
+import {
+  useEventOperations,
+  useOperationClubs,
+  type OperationEvent,
+  type OperationSession,
+  type SessionState,
+} from '@/features/event-operation/api';
+
+// ─── helpers ──────────────────────────────────────────────────────────────────
+
+const STATES: Record<SessionState, { label: string; tone: PillTone; icon: React.ReactNode; tile: string }> = {
+  UPCOMING: { label: 'Upcoming', tone: 'blue', icon: <CalendarClock size={15} />, tile: 'text-[#2B6CB0]' },
+  OVERDUE: { label: 'Needs update', tone: 'red', icon: <AlertTriangle size={15} />, tile: 'text-[#C53030]' },
+  COMPLETED: { label: 'Completed', tone: 'green', icon: <CheckCircle2 size={15} />, tile: 'text-[#276749]' },
+  CANCELLED: { label: 'Cancelled', tone: 'gray', icon: <XCircle size={15} />, tile: 'text-[#4A5568]' },
+};
+const STATE_ORDER: SessionState[] = ['UPCOMING', 'OVERDUE', 'COMPLETED', 'CANCELLED'];
+
+const parseDay = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+const fmtDate = (iso: string | null) =>
+  iso ? parseDay(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+const fmtShort = (iso: string) => parseDay(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '—');
+const sumCounts = (c: Record<SessionState, number>) => c.UPCOMING + c.OVERDUE + c.COMPLETED + c.CANCELLED;
+
+/** One-word state of an event from its sessions. */
+function eventProgress(c: Record<SessionState, number>): { label: string; tone: PillTone } {
+  if (c.OVERDUE) return { label: `${c.OVERDUE} need update`, tone: 'red' };
+  const held = c.UPCOMING + c.COMPLETED;
+  if (held === 0) return { label: c.CANCELLED ? 'Cancelled' : 'No sessions', tone: 'gray' };
+  if (c.UPCOMING === 0) return { label: 'Finished', tone: 'green' };
+  if (c.COMPLETED > 0) return { label: 'In progress', tone: 'blue' };
+  return { label: 'Not started', tone: 'gray' };
+}
+
+// Expand | Event | Schedule | Progress | Next session | Status | Budget
+const EVENT_GRID =
+  'grid-cols-[28px_minmax(200px,2fr)_minmax(160px,1.4fr)_minmax(130px,1fr)_minmax(130px,1fr)_minmax(120px,0.9fr)_minmax(120px,0.9fr)]';
+// Date | Time | Status | Items | Budget | Note
+const SESSION_GRID = 'grid-cols-[minmax(150px,1.2fr)_minmax(110px,0.8fr)_minmax(120px,0.9fr)_70px_minmax(110px,0.9fr)_minmax(140px,1.4fr)]';
+
+// ─── page ─────────────────────────────────────────────────────────────────────
+
+export default function EventOperationsPage() {
+  const { isReviewer } = useRole();
+
+  const [clubId, setClubId] = useState('');
+  const [state, setState] = useState<SessionState | ''>('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+
+  // the status is filtered here so the tiles keep the count of every status
+  const board = useEventOperations({ clubId: isReviewer ? clubId || undefined : undefined, from, to, search });
+  const clubs = useOperationClubs(isReviewer);
+  const clubName = useMemo(() => new Map((clubs.data ?? []).map((c) => [c.id, c.name])), [clubs.data]);
+
+  const data = board.data;
+  const view = useMemo(() => {
+    const sessions = (data?.sessions ?? []).filter((s) => !state || s.state === state);
+    const byEvent = new Map<string, OperationSession[]>();
+    for (const s of sessions) byEvent.set(s.eventId, [...(byEvent.get(s.eventId) ?? []), s]);
+    const events = (data?.events ?? []).filter((e) => !state || byEvent.has(e.id));
+    const byClub = new Map<string, OperationEvent[]>();
+    for (const e of events) byClub.set(e.clubId, [...(byClub.get(e.clubId) ?? []), e]);
+    return { sessions, byEvent, events, byClub };
+  }, [data, state]);
+
+  const tiles = useMemo(() => {
+    const t: Record<SessionState, number> = { UPCOMING: 0, OVERDUE: 0, COMPLETED: 0, CANCELLED: 0 };
+    for (const s of data?.sessions ?? []) t[s.state]++;
+    return t;
+  }, [data]);
+  const shownBudget = view.sessions.reduce((sum, s) => sum + s.budget, 0);
+
+  const [openClubs, setOpenClubs] = useState<Set<string>>(new Set());
+  const [openEvents, setOpenEvents] = useState<Set<string>>(new Set());
+  const toggle = (set: Set<string>, id: string) => {
+    const next = new Set(set);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  };
+  const expandAll = () => {
+    setOpenClubs(new Set(view.byClub.keys()));
+    setOpenEvents(new Set(view.events.map((e) => e.id)));
+  };
+  const collapseAll = () => {
+    setOpenClubs(new Set());
+    setOpenEvents(new Set());
+  };
+
+  const filtered = Boolean(clubId || state || from || to || search);
+  const clearFilters = () => {
+    setClubId('');
+    setState('');
+    setFrom('');
+    setTo('');
+    setSearchInput('');
+    setSearch('');
+  };
+
+  const clubIds = [...view.byClub.keys()].sort((a, b) => (clubName.get(a) ?? '').localeCompare(clubName.get(b) ?? ''));
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <Breadcrumbs items={[{ label: 'Event Operation' }, { label: 'Events' }]} />
+          <h1 className="mt-2 text-[24px] font-bold text-text-primary">Events &amp; Sessions</h1>
+          <p className="mt-1 text-[13px] text-text-muted">
+            {isReviewer
+              ? 'Every club’s approved events and how their sessions are going.'
+              : 'Your club’s approved events and their sessions.'}
+          </p>
+        </div>
+        <div className="flex rounded-md border border-[#E2E8F0] bg-white p-1">
+          <span className="flex items-center gap-1.5 rounded bg-[#103633] px-3 py-1.5 text-[12px] font-semibold text-white">
+            <List size={13} /> List
+          </span>
+          <span
+            className="flex cursor-not-allowed items-center gap-1.5 rounded px-3 py-1.5 text-[12px] font-semibold text-text-muted opacity-60"
+            title="Calendar view comes next"
+          >
+            <CalendarDays size={13} /> Calendar
+          </span>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <Card className="flex flex-col gap-3 p-4">
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSearch(searchInput.trim());
+          }}
+        >
+          <div className="relative flex-1">
+            <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-muted" />
+            <input
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder={isReviewer ? 'Search by event title or club name' : 'Search by event title'}
+              className="h-9 w-full rounded-md border border-[#CBD5E0] pr-3 pl-9 text-[13px] focus:border-[#103633] focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            className="flex h-9 items-center gap-1.5 rounded-md bg-[#103633] px-4 text-[13px] font-semibold text-white hover:bg-[#164844]"
+          >
+            <Search size={14} /> Search
+          </button>
+        </form>
+
+        <div className={cn('grid items-end gap-3', isReviewer ? 'grid-cols-[1fr_1fr_1.4fr_auto]' : 'grid-cols-[1fr_1.4fr_auto]')}>
+          {isReviewer && (
+            <Field label="Club">
+              <select value={clubId} onChange={(e) => setClubId(e.target.value)} className={selectClass}>
+                <option value="">All clubs</option>
+                {(clubs.data ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <Field label="Session status">
+            <select value={state} onChange={(e) => setState(e.target.value as SessionState | '')} className={selectClass}>
+              <option value="">All statuses</option>
+              {STATE_ORDER.map((s) => (
+                <option key={s} value={s}>
+                  {STATES[s].label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Date range">
+            <div className="flex items-center gap-2">
+              <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={selectClass} />
+              <span className="text-[12px] text-text-muted">to</span>
+              <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={selectClass} />
+            </div>
+          </Field>
+          <button
+            type="button"
+            onClick={clearFilters}
+            disabled={!filtered}
+            className="h-9 px-2 text-[12px] font-semibold text-[#103633] hover:underline disabled:cursor-not-allowed disabled:text-text-muted disabled:no-underline disabled:opacity-50"
+          >
+            Clear filters
+          </button>
+        </div>
+      </Card>
+
+      {/* Session tiles: click to filter */}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+        {STATE_ORDER.map((s) => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => setState(state === s ? '' : s)}
+            className={cn(
+              'rounded-lg border bg-white p-4 text-left transition-colors hover:border-[#103633]',
+              state === s ? 'border-[#103633] ring-1 ring-[#103633]' : 'border-[#E2E8F0]',
+            )}
+          >
+            <p className={cn('flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase', STATES[s].tile)}>
+              {STATES[s].icon} {STATES[s].label}
+            </p>
+            <p className="mt-2 text-[22px] font-bold text-text-primary tabular-nums">{tiles[s]}</p>
+            <p className="mt-0.5 text-[11px] text-text-muted">session{tiles[s] === 1 ? '' : 's'}</p>
+          </button>
+        ))}
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
+          <p className="text-[11px] font-semibold tracking-wider text-text-muted uppercase">Budget of listed sessions</p>
+          <p className="mt-2 text-[20px] font-bold text-[#103633]">
+            <Vnd amount={shownBudget} />
+          </p>
+          <p className="mt-0.5 text-[11px] text-text-muted">{view.sessions.length} sessions listed</p>
+        </div>
+      </div>
+
+      {/* List */}
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between gap-3 border-b border-[#EDF2F7] px-5 py-3">
+          <p className="text-[13px] text-text-muted">
+            {isReviewer && (
+              <>
+                <b className="text-text-primary">{view.byClub.size}</b> club{view.byClub.size === 1 ? '' : 's'} ·{' '}
+              </>
+            )}
+            <b className="text-text-primary">{view.events.length}</b> event{view.events.length === 1 ? '' : 's'} ·{' '}
+            <b className="text-text-primary">{view.sessions.length}</b> session{view.sessions.length === 1 ? '' : 's'}
+            {board.isFetching && !board.isLoading && <span className="ml-2 text-[11px]">Updating…</span>}
+          </p>
+          <div className="flex items-center gap-1.5">
+            <SmallButton onClick={expandAll}>
+              <ChevronsUpDown size={12} /> Expand all
+            </SmallButton>
+            <SmallButton onClick={collapseAll}>
+              <ChevronsDownUp size={12} /> Collapse all
+            </SmallButton>
+          </div>
+        </div>
+
+        {board.isLoading ? (
+          <LoadingBlock label="Loading events…" />
+        ) : board.isError ? (
+          <ErrorBlock message="Events could not be loaded." onRetry={() => board.refetch()} />
+        ) : view.events.length === 0 ? (
+          <EmptyBlock
+            title={filtered ? 'No events match these filters' : 'No events to run yet'}
+            hint={filtered ? 'Change or clear the filters.' : 'Events show up here once their budget plan is approved.'}
+          />
+        ) : (
+          <>
+            {!isReviewer && <EventHeader indent={false} />}
+            {isReviewer
+              ? clubIds.map((id) => {
+                  const events = view.byClub.get(id)!;
+                  const open = openClubs.has(id);
+                  return (
+                    <div key={id} className="border-b border-[#EDF2F7] last:border-b-0">
+                      <ClubRow
+                        name={clubName.get(id) ?? 'Club'}
+                        events={events}
+                        sessions={events.flatMap((e) => view.byEvent.get(e.id) ?? [])}
+                        open={open}
+                        onToggle={() => setOpenClubs(toggle(openClubs, id))}
+                      />
+                      {open && <EventHeader indent />}
+                      {open &&
+                        events.map((e) => (
+                          <EventBlock
+                            key={e.id}
+                            event={e}
+                            sessions={view.byEvent.get(e.id) ?? []}
+                            open={openEvents.has(e.id)}
+                            onToggle={() => setOpenEvents(toggle(openEvents, e.id))}
+                            indent
+                          />
+                        ))}
+                    </div>
+                  );
+                })
+              : view.events.map((e) => (
+                  <EventBlock
+                    key={e.id}
+                    event={e}
+                    sessions={view.byEvent.get(e.id) ?? []}
+                    open={openEvents.has(e.id)}
+                    onToggle={() => setOpenEvents(toggle(openEvents, e.id))}
+                  />
+                ))}
+          </>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+// ─── pieces ───────────────────────────────────────────────────────────────────
+
+const selectClass = 'h-9 w-full rounded-md border border-[#CBD5E0] bg-white px-3 text-[13px] focus:border-[#103633] focus:outline-none';
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-[10px] font-bold tracking-wider text-text-muted uppercase">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function SmallButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-7 items-center gap-1 rounded border border-[#E2E8F0] bg-white px-2.5 text-[11px] font-semibold text-text-secondary hover:border-[#103633] hover:text-[#103633]"
+    >
+      {children}
+    </button>
+  );
+}
+
+function EventHeader({ indent }: { indent: boolean }) {
+  return (
+    <div
+      className={cn(
+        `grid ${EVENT_GRID} gap-3 border-t border-[#EDF2F7] bg-[#F7FAFA] py-2.5 pr-5 text-[10px] font-bold tracking-wider text-text-muted uppercase`,
+        indent ? 'pl-10' : 'pl-5',
+      )}
+    >
+      <span />
+      <span>Event</span>
+      <span>Schedule</span>
+      <span>Progress</span>
+      <span>Next session</span>
+      <span>Status</span>
+      <span className="text-right">Budget</span>
+    </div>
+  );
+}
+
+/** Chairman view: one row per club, opens on its events. */
+function ClubRow({
+  name,
+  events,
+  sessions,
+  open,
+  onToggle,
+}: {
+  name: string;
+  events: OperationEvent[];
+  sessions: OperationSession[];
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const overdue = events.reduce((n, e) => n + e.counts.OVERDUE, 0);
+  const completed = events.reduce((n, e) => n + e.counts.COMPLETED, 0);
+  const held = events.reduce((n, e) => n + e.counts.COMPLETED + e.counts.UPCOMING + e.counts.OVERDUE, 0);
+  const budget = events.reduce((n, e) => n + e.budget, 0);
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className={cn('flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-[#F7FAFA]', open && 'bg-[#EEF5F4]')}
+    >
+      <ChevronDown size={16} className={cn('shrink-0 text-text-muted transition-transform', !open && '-rotate-90')} />
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#103633] text-[12px] font-bold text-white">
+        {name.slice(0, 2).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14px] font-bold text-text-primary">{name}</span>
+        <span className="block text-[12px] text-text-muted">
+          {events.length} event{events.length === 1 ? '' : 's'} · {sessions.length} session{sessions.length === 1 ? '' : 's'} listed
+        </span>
+      </span>
+      <span className="hidden w-44 flex-col gap-1 md:flex">
+        <span className="text-[11px] text-text-muted">
+          <b className="text-text-primary tabular-nums">{completed}</b>/{held} sessions done
+        </span>
+        <ProgressBar value={held ? (completed / held) * 100 : 0} />
+      </span>
+      <span className="w-32 text-right">{overdue > 0 ? <Pill tone="red">{overdue} need update</Pill> : <Pill tone="green">On track</Pill>}</span>
+      <span className="w-36 text-right text-[13px] font-bold text-text-primary">
+        <Vnd amount={budget} />
+      </span>
+    </button>
+  );
+}
+
+function EventBlock({
+  event,
+  sessions,
+  open,
+  onToggle,
+  indent,
+}: {
+  event: OperationEvent;
+  sessions: OperationSession[];
+  open: boolean;
+  onToggle: () => void;
+  indent?: boolean;
+}) {
+  const c = event.counts;
+  const held = c.UPCOMING + c.OVERDUE + c.COMPLETED;
+  const progress = eventProgress(c);
+  return (
+    <div className={cn('border-t border-[#EDF2F7]', indent && 'bg-[#FCFDFD]')}>
+      <div
+        onClick={onToggle}
+        className={cn(
+          `grid ${EVENT_GRID} cursor-pointer items-center gap-3 py-3 pr-5 transition-colors hover:bg-[#F7FAFA]`,
+          indent ? 'pl-10' : 'pl-5',
+          open && 'bg-[#F3F8F7]',
+        )}
+      >
+        <ChevronDown size={15} className={cn('text-text-muted transition-transform', !open && '-rotate-90')} />
+        <div className="min-w-0">
+          <p className="text-[14px] leading-snug font-semibold break-words text-text-primary">{event.title}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-text-muted">
+            {event.location && (
+              <span className="flex items-center gap-1">
+                <MapPin size={11} /> {event.location}
+              </span>
+            )}
+            <span className="flex items-center gap-1">
+              <Users size={11} /> {event.expectedParticipants} participants · {event.assigneeCount} in team
+            </span>
+          </p>
+        </div>
+        <div className="text-[12px]">
+          <p className="text-text-secondary">{frequencyLabel(event.frequency, event.recurrenceRule)}</p>
+          <p className="text-[11px] text-text-muted">
+            {fmtShort(event.startDate)}
+            {event.endDate !== event.startDate && ` – ${fmtShort(event.endDate)}`}
+          </p>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] text-text-muted">
+            <b className="text-text-primary tabular-nums">{c.COMPLETED}</b>/{held} done
+            {c.CANCELLED > 0 && ` · ${c.CANCELLED} cancelled`}
+          </span>
+          <ProgressBar value={held ? (c.COMPLETED / held) * 100 : 0} />
+        </div>
+        <span className="text-[12px] text-text-secondary">{fmtDate(event.nextSessionDate)}</span>
+        <span>
+          <Pill tone={progress.tone}>{progress.label}</Pill>
+        </span>
+        <span className="text-right text-[13px] font-semibold text-text-primary">
+          <Vnd amount={event.budget} />
+        </span>
+      </div>
+
+      {open && <SessionList event={event} sessions={sessions} total={sumCounts(c)} indent={indent} />}
+    </div>
+  );
+}
+
+/** Sessions of one event, grouped by month. */
+function SessionList({
+  event,
+  sessions,
+  total,
+  indent,
+}: {
+  event: OperationEvent;
+  sessions: OperationSession[];
+  total: number;
+  indent?: boolean;
+}) {
+  const months = useMemo(() => {
+    const map = new Map<string, OperationSession[]>();
+    for (const s of sessions) {
+      const key = s.occurrenceDate.slice(0, 7);
+      map.set(key, [...(map.get(key) ?? []), s]);
+    }
+    return [...map.entries()];
+  }, [sessions]);
+
+  return (
+    <div className={cn('pt-1 pr-5 pb-4', indent ? 'pl-[76px]' : 'pl-[52px]')}>
+      <div className="overflow-hidden rounded-md border border-[#E2E8F0] bg-white">
+        <div className={`grid ${SESSION_GRID} gap-3 bg-[#F7FAFA] px-4 py-2 text-[10px] font-bold tracking-wider text-text-muted uppercase`}>
+          <span>Date</span>
+          <span>Time</span>
+          <span>Status</span>
+          <span className="text-center">Items</span>
+          <span className="text-right">Budget</span>
+          <span>Note</span>
+        </div>
+        {sessions.length === 0 ? (
+          <p className="px-4 py-4 text-[12px] text-text-muted">No session matches the filters ({total} in total).</p>
+        ) : (
+          months.map(([month, list]) => (
+            <div key={month}>
+              <div className="flex items-center justify-between border-y border-[#E2EEEC] bg-[#EEF5F4] px-4 py-1.5 text-[11px] font-bold tracking-wider text-[#103633] uppercase">
+                <span>{parseDay(`${month}-01`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
+                <span className="font-medium tracking-normal normal-case text-[#4A5568]">
+                  {list.length} session{list.length === 1 ? '' : 's'}
+                </span>
+              </div>
+              <div className="py-1">
+                {list.map((s) => (
+                  <div key={s.id} className={`grid ${SESSION_GRID} items-center gap-3 py-2 pr-4 pl-8 text-[12px] hover:bg-[#F7FAFA]`}>
+                    <span className={cn('font-medium text-text-primary', s.state === 'CANCELLED' && 'text-text-muted line-through')}>
+                      {fmtDate(s.occurrenceDate)}
+                    </span>
+                    <span className="text-text-secondary tabular-nums">
+                      {/* a session without its own time uses the event time */}
+                      {hhmm(s.startTime ?? event.startTime)} – {hhmm(s.endTime ?? event.endTime)}
+                    </span>
+                    <span>
+                      <Pill tone={STATES[s.state].tone}>{STATES[s.state].label}</Pill>
+                    </span>
+                    <span className="text-center text-text-secondary tabular-nums">{s.itemCount}</span>
+                    <span className="text-right font-semibold text-text-primary">
+                      {s.state === 'CANCELLED' ? <span className="text-text-muted">—</span> : <Vnd amount={s.budget} />}
+                    </span>
+                    <span className="truncate text-text-muted" title={s.note ?? undefined}>
+                      {s.note ?? '—'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
