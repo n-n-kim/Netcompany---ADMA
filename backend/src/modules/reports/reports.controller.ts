@@ -2,12 +2,14 @@ import { Body, Controller, Get, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { BypassResponseInterceptor } from 'src/common/decorators/bypass-response-interceptor.decorator';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import { CoreResponse } from 'src/common/dto/response/success.response';
-import { UserPayload } from 'src/common/types/user-payload';
-import { GenerateReportDto, ReportQueryDto, ReportSnapshotListDto } from './report.dto';
-import { ReportsService } from './reports.service';
 import { Permissions } from 'src/common/decorators/permissions.decorator';
+import { CoreResponse } from 'src/common/dto/response/success.response';
 import { Permission } from 'src/common/permissions/permission.enum';
+import { UserPayload } from 'src/common/types/user-payload';
+import { ReportQueryDto } from './dto/queries/report-query.dto';
+import { ReportSnapshotListDto } from './dto/queries/report-snapshot-list.dto';
+import { GenerateReportDto } from './dto/requests/generate-report.dto';
+import { ReportsService } from './services/reports.service';
 
 @Controller('reports')
 export class ReportsController {

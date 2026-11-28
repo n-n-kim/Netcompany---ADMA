@@ -33,11 +33,11 @@ const STATE_STYLE: Record<
     chip: 'bg-[#103633] text-white border-l-[3px] border-[#63B3ED]',
     dot: 'bg-[#3182CE]',
   },
-  OVERDUE: {
-    label: 'Needs update',
-    tone: 'red',
-    chip: 'bg-[#103633] text-white border-l-[3px] border-[#FC8181]',
-    dot: 'bg-[#E53E3E]',
+  ONGOING: {
+    label: 'On-going',
+    tone: 'amber',
+    chip: 'bg-[#103633] text-white border-l-[3px] border-[#F6AD55]',
+    dot: 'bg-[#DD6B20]',
   },
   COMPLETED: {
     label: 'Completed',
@@ -574,7 +574,7 @@ function MiniCalendar({
 // ─── session modal ───────────────────────────────────────────────────────────
 
 const sumCounts = (c: Record<SessionState, number>) =>
-  c.UPCOMING + c.OVERDUE + c.COMPLETED + c.CANCELLED;
+  c.UPCOMING + c.ONGOING + c.COMPLETED + c.CANCELLED;
 const initials = (name: string) =>
   name
     .split(' ')
@@ -601,7 +601,7 @@ export function SessionModal({
   const owner = members.data?.find((u) => u.roleName === 'CLUB_OWNER');
   const style = STATE_STYLE[s.state];
   const total = sumCounts(e.counts);
-  const held = e.counts.UPCOMING + e.counts.OVERDUE + e.counts.COMPLETED;
+  const held = e.counts.UPCOMING + e.counts.ONGOING + e.counts.COMPLETED;
   const tabs = [
     { id: 'info' as const, icon: <Info size={14} />, label: 'Info' },
     { id: 'budget' as const, icon: <Wallet size={14} />, label: 'Budget Overview' },
@@ -734,7 +734,7 @@ export function SessionModal({
             <div>
               <ProgressBar value={held ? (e.counts.COMPLETED / held) * 100 : 0} />
               <p className="mt-1.5 text-[11px] text-text-muted">
-                {e.counts.UPCOMING} upcoming · {e.counts.OVERDUE} need update · {e.counts.CANCELLED}{' '}
+                {e.counts.ONGOING} on-going · {e.counts.UPCOMING} upcoming · {e.counts.CANCELLED}{' '}
                 cancelled
               </p>
             </div>

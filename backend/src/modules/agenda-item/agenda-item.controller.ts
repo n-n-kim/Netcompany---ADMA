@@ -1,14 +1,12 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import { UserPayload } from 'src/common/types/user-payload';
 import { CoreResponse } from 'src/common/dto/response/success.response';
-import { AgendaItemService } from './agenda-item.service';
-import {
-  AgendaItemListQueryDto,
-  CreateAgendaItemBodyDto,
-  PatchAgendaItemBodyDto,
-  ReorderAgendaBodyDto,
-} from './agenda-item.dto';
+import { UserPayload } from 'src/common/types/user-payload';
+import { AgendaItemListQueryDto } from './dto/queries/agenda-item-list-query.dto';
+import { CreateAgendaItemBodyDto } from './dto/requests/create-agenda-item-body.dto';
+import { PatchAgendaItemBodyDto } from './dto/requests/patch-agenda-item-body.dto';
+import { ReorderAgendaBodyDto } from './dto/requests/reorder-agenda-body.dto';
+import { AgendaItemService } from './services/agenda-item.service';
 
 @Controller('agenda-items')
 export class AgendaItemController {

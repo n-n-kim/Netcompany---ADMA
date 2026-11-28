@@ -1,10 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ILike } from 'typeorm';
-import { UserRepository } from '../repositories/user.repository';
-import { UserListQueryDto } from '../dtos/queries/user-list-query.dto';
-import { UserItemResponseDto } from '../dtos/responses/user-item-response.dto';
 import { PaginationResult } from 'src/common/repository/base.repository';
+import { UserListQueryDto } from '../dto/queries/user-list-query.dto';
+import { UserItemResponseDto } from '../dto/responses/user-item-response.dto';
 import { User } from '../entities/user.entity';
+import { UserRepository } from '../repositories/user.repository';
 
 @Injectable()
 export class UserService {

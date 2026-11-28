@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle,
   CalendarClock,
   CalendarDays,
   CheckCircle2,
@@ -10,6 +9,7 @@ import {
   ChevronsUpDown,
   List,
   MapPin,
+  PlayCircle,
   Search,
   Users,
   XCircle,
@@ -54,11 +54,11 @@ const STATES: Record<
     icon: <CalendarClock size={15} />,
     tile: 'text-[#2B6CB0]',
   },
-  OVERDUE: {
-    label: 'Needs update',
-    tone: 'red',
-    icon: <AlertTriangle size={15} />,
-    tile: 'text-[#C53030]',
+  ONGOING: {
+    label: 'On-going',
+    tone: 'amber',
+    icon: <PlayCircle size={15} />,
+    tile: 'text-[#C05621]',
   },
   COMPLETED: {
     label: 'Completed',
@@ -73,7 +73,7 @@ const STATES: Record<
     tile: 'text-[#4A5568]',
   },
 };
-const STATE_ORDER: SessionState[] = ['UPCOMING', 'OVERDUE', 'COMPLETED', 'CANCELLED'];
+const STATE_ORDER: SessionState[] = ['UPCOMING', 'ONGOING', 'COMPLETED', 'CANCELLED'];
 
 const parseDay = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number);
@@ -92,11 +92,11 @@ const fmtShort = (iso: string) =>
   parseDay(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '—');
 const sumCounts = (c: Record<SessionState, number>) =>
-  c.UPCOMING + c.OVERDUE + c.COMPLETED + c.CANCELLED;
+  c.UPCOMING + c.ONGOING + c.COMPLETED + c.CANCELLED;
 
 /** One-word state of an event from its sessions. */
 function eventProgress(c: Record<SessionState, number>): { label: string; tone: PillTone } {
-  if (c.OVERDUE) return { label: `${c.OVERDUE} need update`, tone: 'red' };
+  if (c.ONGOING) return { label: 'On-going now', tone: 'amber' };
   const held = c.UPCOMING + c.COMPLETED;
   if (held === 0) return { label: c.CANCELLED ? 'Cancelled' : 'No sessions', tone: 'gray' };
   if (c.UPCOMING === 0) return { label: 'Finished', tone: 'green' };
@@ -132,7 +132,7 @@ const initials = (name: string) =>
 
 const BADGE: Record<SessionState, string> = {
   UPCOMING: 'border-[#90CDF4] bg-[#EBF8FF] text-[#2B6CB0]',
-  OVERDUE: 'border-[#FEB2B2] bg-[#FFF5F5] text-[#C53030]',
+  ONGOING: 'border-[#F6AD55] bg-[#FFFAF0] text-[#C05621]',
   COMPLETED: 'border-[#9AE6B4] bg-[#F0FFF4] text-[#276749]',
   CANCELLED: 'border-[#CBD5E0] bg-[#F7FAFC] text-[#718096]',
 };
@@ -519,10 +519,11 @@ function ClubRow({
   open: boolean;
   onToggle: () => void;
 }) {
-  const overdue = events.reduce((n, e) => n + e.counts.OVERDUE, 0);
+  const ongoing = events.reduce((n, e) => n + e.counts.ONGOING, 0);
+  const upcoming = events.reduce((n, e) => n + e.counts.UPCOMING, 0);
   const completed = events.reduce((n, e) => n + e.counts.COMPLETED, 0);
   const held = events.reduce(
-    (n, e) => n + e.counts.COMPLETED + e.counts.UPCOMING + e.counts.OVERDUE,
+    (n, e) => n + e.counts.COMPLETED + e.counts.UPCOMING + e.counts.ONGOING,
     0,
   );
   const budget = events.reduce((n, e) => n + e.budget, 0);
@@ -556,10 +557,12 @@ function ClubRow({
         <ProgressBar value={held ? (completed / held) * 100 : 0} />
       </span>
       <span className="w-32 text-right">
-        {overdue > 0 ? (
-          <Pill tone="red">{overdue} need update</Pill>
+        {ongoing > 0 ? (
+          <Pill tone="amber">{ongoing} on-going</Pill>
+        ) : upcoming > 0 ? (
+          <Pill tone="blue">{upcoming} upcoming</Pill>
         ) : (
-          <Pill tone="green">On track</Pill>
+          <Pill tone="green">All done</Pill>
         )}
       </span>
       <span className="w-36 text-right text-[13px] font-bold text-text-primary">
@@ -587,7 +590,7 @@ function EventBlock({
   indent?: boolean;
 }) {
   const c = event.counts;
-  const held = c.UPCOMING + c.OVERDUE + c.COMPLETED;
+  const held = c.UPCOMING + c.ONGOING + c.COMPLETED;
   const progress = eventProgress(c);
   return (
     <div

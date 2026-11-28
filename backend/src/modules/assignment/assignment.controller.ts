@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import { UserPayload } from 'src/common/types/user-payload';
 import { CoreResponse } from 'src/common/dto/response/success.response';
-import { AssignmentService } from './assignment.service';
-import { AssignmentListQueryDto, CreateAssignmentBodyDto, PatchAssignmentBodyDto } from './assignment.dto';
+import { UserPayload } from 'src/common/types/user-payload';
+import { AssignmentListQueryDto } from './dto/queries/assignment-list-query.dto';
+import { CreateAssignmentBodyDto } from './dto/requests/create-assignment-body.dto';
+import { PatchAssignmentBodyDto } from './dto/requests/patch-assignment-body.dto';
+import { AssignmentService } from './services/assignment.service';
 
 @Controller('assignments')
 export class AssignmentController {

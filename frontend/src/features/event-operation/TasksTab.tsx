@@ -243,7 +243,7 @@ export function TasksTab({
               <div
                 key={m.id}
                 className={cn(
-                  'overflow-hidden rounded-lg border border-[#EDF2F7]',
+                  'rounded-lg border border-[#EDF2F7]',
                   state.label === 'In progress' ? 'bg-[#FFFEF5]' : 'bg-[#F4F7F7]',
                 )}
               >
@@ -324,7 +324,7 @@ export function TasksTab({
                   )}
                 </div>
                 {isOpen && (
-                  <div className="border-t border-[#EDF2F7] bg-white">
+                  <div className="rounded-b-lg border-t border-[#EDF2F7] bg-white">
                     {visible.length === 0 ? (
                       <p className="px-12 py-4 text-[12px] text-text-muted">
                         No task in this milestone yet.

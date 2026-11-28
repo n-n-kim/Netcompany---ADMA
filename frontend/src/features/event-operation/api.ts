@@ -3,7 +3,8 @@ import { http } from '@/lib/axios';
 import type { Club, ClubMember, EventFrequency, RecurrenceRule } from '@/types/planning';
 
 /** A session as the operation sees it (EXCLUDED dates are not sessions). */
-export type SessionState = 'UPCOMING' | 'OVERDUE' | 'COMPLETED' | 'CANCELLED';
+/** From the clock (ICT): before start UPCOMING, during ONGOING, after end COMPLETED. */
+export type SessionState = 'UPCOMING' | 'ONGOING' | 'COMPLETED' | 'CANCELLED';
 
 export interface OperationSession {
   id: string;

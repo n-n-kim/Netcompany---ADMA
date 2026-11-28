@@ -4,7 +4,7 @@ import { ApprovalState } from 'src/common/enums/approval-state.enum';
 import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
 import { User } from '../../user/entities/user.entity';
 import { EventFrequency } from '../enums/event-frequency.enum';
-import type { RecurrenceRule } from '../recurrence/recurrence-rule';
+import type { RecurrenceRule } from '../services/recurrence/recurrence-rule';
 
 @Entity('event')
 export class Event extends BaseEntity {

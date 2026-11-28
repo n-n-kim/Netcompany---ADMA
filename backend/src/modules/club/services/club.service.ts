@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ILike, FindOptionsWhere } from 'typeorm';
-import { ClubRepository } from '../repositories/club.repository';
-import { ClubListQueryDto } from '../dtos/queries/club-list-query.dto';
-import { Club } from '../entities/club.entity';
 import { PaginationResult } from 'src/common/repository/base.repository';
+import { ClubListQueryDto } from '../dto/queries/club-list-query.dto';
+import { Club } from '../entities/club.entity';
+import { ClubRepository } from '../repositories/club.repository';
 
 @Injectable()
 export class ClubService {

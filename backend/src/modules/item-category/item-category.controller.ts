@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import { UserPayload } from 'src/common/types/user-payload';
 import { CoreResponse } from 'src/common/dto/response/success.response';
-import { ItemCategoryService } from './item-category.service';
-import { CreateItemCategoryBodyDto, ItemCategoryListQueryDto, PatchItemCategoryBodyDto } from './item-category.dto';
+import { UserPayload } from 'src/common/types/user-payload';
+import { ItemCategoryListQueryDto } from './dto/queries/item-category-list-query.dto';
+import { CreateItemCategoryBodyDto } from './dto/requests/create-item-category-body.dto';
+import { PatchItemCategoryBodyDto } from './dto/requests/patch-item-category-body.dto';
+import { ItemCategoryService } from './services/item-category.service';
 
 @Controller('item-categories')
 export class ItemCategoryController {

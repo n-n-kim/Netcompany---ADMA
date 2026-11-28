@@ -39,6 +39,5 @@ The Reports page uses role-specific scopes, fiscal-year/period/club filters, loa
 
 ```powershell
 npm run typecheck
-npm test -w @adma/backend
 npm run build:all
 ```

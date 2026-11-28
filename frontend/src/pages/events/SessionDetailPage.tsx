@@ -43,7 +43,7 @@ import { ThreadsTab } from '@/features/event-operation/ThreadsTab';
 
 const STATE: Record<SessionState, { label: string; tone: PillTone }> = {
   UPCOMING: { label: 'Upcoming', tone: 'blue' },
-  OVERDUE: { label: 'Needs update', tone: 'red' },
+  ONGOING: { label: 'On-going', tone: 'amber' },
   COMPLETED: { label: 'Completed', tone: 'green' },
   CANCELLED: { label: 'Cancelled', tone: 'gray' },
 };
@@ -88,7 +88,7 @@ export default function SessionDetailPage() {
     );
 
   const total =
-    event.counts.UPCOMING + event.counts.OVERDUE + event.counts.COMPLETED + event.counts.CANCELLED;
+    event.counts.UPCOMING + event.counts.ONGOING + event.counts.COMPLETED + event.counts.CANCELLED;
   const clubName = clubs.data?.find((c) => c.id === event.clubId)?.name ?? 'Club';
   const isMember = Boolean(user?.clubId && user.clubId === event.clubId);
   const start = session.startTime ?? event.startTime;
@@ -167,7 +167,7 @@ export default function SessionDetailPage() {
         <div className="flex shrink-0 items-center gap-2">
           <CancellationActions
             sessionId={session.id}
-            canRequest={isClubOwner && isMember && session.status === 'SCHEDULED'}
+            canRequest={isClubOwner && isMember && session.state === 'UPCOMING'}
             canWithdraw={isClubOwner && isMember}
             canDecide={isReviewer}
           />
