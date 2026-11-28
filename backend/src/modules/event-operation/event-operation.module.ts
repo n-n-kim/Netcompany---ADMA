@@ -19,6 +19,7 @@ import { OccurrenceStatus } from '../occurrence/enums/occurrence.enum';
 import { Item } from '../item/entities/item.entity';
 import { ItemSelection } from '../item-selection/entities/item-selection.entity';
 import { Assignment } from '../assignment/entities/assignment.entity';
+import { CancellationRequest, CancellationStatus } from '../session-workspace/session-workspace.entities';
 
 /**
  * Event operation board: the events of approved plans with their sessions, for the Events list.
@@ -50,22 +51,26 @@ const eventOperationQuerySchema = z.object({
   to: z.iso.date().optional(),
   /** Event title or club name, case-insensitive. */
   search: z.string().trim().max(100).optional(),
+  /** One session only (the session page); counts still cover the whole event. */
+  occurrenceId: z.uuid().optional(),
 });
 type EventOperationQuery = z.infer<typeof eventOperationQuerySchema>;
 class EventOperationQueryDto extends createZodDto(eventOperationQuerySchema) {}
 
-/** Plans whose events are run (approved for the year, running or finished). */
-const OPERABLE = [BudgetPlanStatus.APPROVED, BudgetPlanStatus.OPERATING, BudgetPlanStatus.CLOSED];
+/** Plans whose events are run: the year started (OPERATING) or ended (CLOSED). */
+const OPERABLE = [BudgetPlanStatus.OPERATING, BudgetPlanStatus.CLOSED];
+/** Only dates that were scheduled for the operation (PLANNED / EXCLUDED belong to planning). */
+const SCHEDULED_STATUSES = [OccurrenceStatus.SCHEDULED, OccurrenceStatus.COMPLETED, OccurrenceStatus.CANCELLED];
 
 const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 
 export function sessionState(status: string, date: string, today: string): SessionState | null {
   if (status === OccurrenceStatus.COMPLETED) return SessionState.COMPLETED;
   if (status === OccurrenceStatus.CANCELLED) return SessionState.CANCELLED;
-  if (status === OccurrenceStatus.PLANNED || status === OccurrenceStatus.SCHEDULED) {
+  if (status === OccurrenceStatus.SCHEDULED) {
     return date < today ? SessionState.OVERDUE : SessionState.UPCOMING;
   }
-  return null; // EXCLUDED
+  return null; // PLANNED / EXCLUDED: not part of the operation
 }
 
 export type OperationSession = {
@@ -79,6 +84,10 @@ export type OperationSession = {
   note: string | null;
   budget: number;
   itemCount: number;
+  /** 1-based position among the scheduled sessions of its event */
+  sequenceNo: number;
+  /** The club asked to cancel it and the board has not decided yet */
+  pendingCancellation: boolean;
 };
 
 export type OperationEvent = {
@@ -97,6 +106,8 @@ export type OperationEvent = {
   /** Budget of every session still held (whatever the filters) */
   budget: number;
   assigneeCount: number;
+  /** People on the event (ids only: names come from GET /users) */
+  team: Array<{ userId: string; responsibility: string }>;
   /** Date of the first session still to come (whatever the filters) */
   nextSessionDate: string | null;
   /** Counts over every session of the event (whatever the filters) */
@@ -113,6 +124,7 @@ export class EventOperationService {
     @InjectRepository(Item) private readonly itemRepository: Repository<Item>,
     @InjectRepository(ItemSelection) private readonly selectionRepository: Repository<ItemSelection>,
     @InjectRepository(Assignment) private readonly assignmentRepository: Repository<Assignment>,
+    @InjectRepository(CancellationRequest) private readonly cancellationRepository: Repository<CancellationRequest>,
   ) {}
 
   async board(query: EventOperationQuery, user: UserPayload): Promise<{ events: OperationEvent[]; sessions: OperationSession[] }> {
@@ -131,8 +143,14 @@ export class EventOperationService {
     const clubOfPlan = new Map(plans.map((p) => [p.id, p.clubId]));
 
     // Unapproved additions (DRAFT) are not run yet
+    const only = query.occurrenceId ? await this.occurrenceRepository.findOneBy({ id: query.occurrenceId }) : null;
+    if (query.occurrenceId && !only) return empty;
     let events = await this.eventRepository.find({
-      where: { budgetPlanId: In(plans.map((p) => p.id)), approvalState: Not(ApprovalState.DRAFT) },
+      where: {
+        budgetPlanId: In(plans.map((p) => p.id)),
+        approvalState: Not(ApprovalState.DRAFT),
+        ...(only ? { id: only.eventId } : {}),
+      },
       order: { startDate: 'ASC', title: 'ASC' },
     });
     if (query.search) {
@@ -146,12 +164,23 @@ export class EventOperationService {
 
     const [occurrences, items, assignments] = await Promise.all([
       this.occurrenceRepository.find({
-        where: { eventId: In(eventIds), status: Not(OccurrenceStatus.EXCLUDED) },
+        where: { eventId: In(eventIds), status: In(SCHEDULED_STATUSES) },
         order: { occurrenceDate: 'ASC', startTime: 'ASC' },
       }),
       this.itemRepository.findBy({ eventId: In(eventIds) }),
-      this.assignmentRepository.find({ where: { eventId: In(eventIds) }, select: { id: true, eventId: true } }),
+      this.assignmentRepository.find({
+        where: { eventId: In(eventIds) },
+        select: { id: true, eventId: true, userId: true, responsibility: true },
+        order: { createdAt: 'ASC' },
+      }),
     ]);
+    const pending = occurrences.length
+      ? await this.cancellationRepository.find({
+          where: { occurrenceId: In(occurrences.map((o) => o.id)), status: CancellationStatus.PENDING },
+          select: { id: true, occurrenceId: true },
+        })
+      : [];
+    const pendingIds = new Set(pending.map((p) => p.occurrenceId));
     const selections = items.length ? await this.selectionRepository.findBy({ itemId: In(items.map((i) => i.id)) }) : [];
 
     const lines = itemBudgets(events, occurrences, items, selections);
@@ -165,6 +194,7 @@ export class EventOperationService {
     }
 
     const today = todayIso();
+    const seq = new Map<string, number>();
     const all: OperationSession[] = occurrences.map((o) => ({
       id: o.id,
       eventId: o.eventId,
@@ -176,23 +206,27 @@ export class EventOperationService {
       note: o.note,
       budget: budgetOf.get(o.id) ?? 0,
       itemCount: itemsOf.get(o.id) ?? 0,
+      // occurrences come sorted by date
+      sequenceNo: seq.set(o.eventId, (seq.get(o.eventId) ?? 0) + 1).get(o.eventId)!,
+      pendingCancellation: pendingIds.has(o.id),
     }));
 
     const states = query.state ? new Set(query.state) : null;
     const sessions = all.filter(
       (s) =>
+        (!query.occurrenceId || s.id === query.occurrenceId) &&
         (!states || states.has(s.state)) &&
         (!query.from || s.occurrenceDate >= query.from) &&
         (!query.to || s.occurrenceDate <= query.to),
     );
-    const filtered = Boolean(states || query.from || query.to);
     const shown = new Set(sessions.map((s) => s.eventId));
 
-    const assignees = new Map<string, number>();
-    for (const a of assignments) assignees.set(a.eventId, (assignees.get(a.eventId) ?? 0) + 1);
+    const teamOf = new Map<string, Array<{ userId: string; responsibility: string }>>();
+    for (const a of assignments) teamOf.set(a.eventId, [...(teamOf.get(a.eventId) ?? []), { userId: a.userId, responsibility: a.responsibility }]);
 
     const result: OperationEvent[] = events
-      .filter((e) => !filtered || shown.has(e.id))
+      // an event shows only with at least one scheduled session matching the filters
+      .filter((e) => shown.has(e.id))
       .map((e) => {
         const own = all.filter((s) => s.eventId === e.id);
         const counts = { UPCOMING: 0, OVERDUE: 0, COMPLETED: 0, CANCELLED: 0 } as Record<SessionState, number>;
@@ -211,7 +245,8 @@ export class EventOperationService {
           startTime: e.startTime,
           endTime: e.endTime,
           budget: own.reduce((sum, s) => sum + s.budget, 0),
-          assigneeCount: assignees.get(e.id) ?? 0,
+          assigneeCount: teamOf.get(e.id)?.length ?? 0,
+          team: teamOf.get(e.id) ?? [],
           nextSessionDate: own.find((s) => s.state === SessionState.UPCOMING)?.occurrenceDate ?? null,
           counts,
         };
@@ -231,7 +266,7 @@ export class EventOperationController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([BudgetPlan, Club, Event, Occurrence, Item, ItemSelection, Assignment])],
+  imports: [TypeOrmModule.forFeature([BudgetPlan, Club, Event, Occurrence, Item, ItemSelection, Assignment, CancellationRequest])],
   controllers: [EventOperationController],
   providers: [EventOperationService],
 })

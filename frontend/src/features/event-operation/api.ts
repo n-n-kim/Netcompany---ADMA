@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { http } from '@/lib/axios';
-import type { Club, EventFrequency, RecurrenceRule } from '@/types/planning';
+import type { Club, ClubMember, EventFrequency, RecurrenceRule } from '@/types/planning';
 
 /** A session as the operation sees it (EXCLUDED dates are not sessions). */
 export type SessionState = 'UPCOMING' | 'OVERDUE' | 'COMPLETED' | 'CANCELLED';
@@ -16,6 +16,10 @@ export interface OperationSession {
   note: string | null;
   budget: number;
   itemCount: number;
+  /** 1-based position among the scheduled sessions of its event */
+  sequenceNo: number;
+  /** The club asked to cancel it; waiting for the board */
+  pendingCancellation: boolean;
 }
 
 export interface OperationEvent {
@@ -34,6 +38,7 @@ export interface OperationEvent {
   /** Budget of every session still held */
   budget: number;
   assigneeCount: number;
+  team: Array<{ userId: string; responsibility: string }>;
   /** First session still to come */
   nextSessionDate: string | null;
   /** Over every session of the event, whatever the filters */
@@ -46,22 +51,32 @@ export interface OperationFilters {
   from?: string;
   to?: string;
   search?: string;
+  /** one session only (session page) */
+  occurrenceId?: string;
 }
 
 export const operationKeys = {
   all: ['event-operations'] as const,
   board: (f: OperationFilters) => [...operationKeys.all, 'board', f] as const,
   clubs: () => [...operationKeys.all, 'clubs'] as const,
+  members: (clubId: string) => [...operationKeys.all, 'members', clubId] as const,
 };
 
 export const operationApi = {
   board: (f: OperationFilters) =>
     http
       .get('/event-operations', {
-        params: Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined && v !== '')),
+        params: Object.fromEntries(
+          Object.entries(f).filter(([, v]) => v !== undefined && v !== ''),
+        ),
       })
       .then((r) => r.data.data as { events: OperationEvent[]; sessions: OperationSession[] }),
-  clubs: () => http.get('/clubs', { params: { limit: 100 } }).then((r) => r.data.data.clubList as Club[]),
+  clubs: () =>
+    http.get('/clubs', { params: { limit: 100 } }).then((r) => r.data.data.clubList as Club[]),
+  members: (clubId: string) =>
+    http
+      .get('/users', { params: { clubId, limit: 50 } })
+      .then((r) => r.data.data.userList as ClubMember[]),
 };
 
 export function useEventOperations(filters: OperationFilters) {
@@ -73,5 +88,20 @@ export function useEventOperations(filters: OperationFilters) {
 }
 
 export function useOperationClubs(enabled: boolean) {
-  return useQuery({ queryKey: operationKeys.clubs(), queryFn: operationApi.clubs, enabled, staleTime: 5 * 60_000 });
+  return useQuery({
+    queryKey: operationKeys.clubs(),
+    queryFn: operationApi.clubs,
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Members of a club (owner + contributors), for names on the session card. */
+export function useClubMembers(clubId: string | null) {
+  return useQuery({
+    queryKey: operationKeys.members(clubId ?? ''),
+    queryFn: () => operationApi.members(clubId!),
+    enabled: Boolean(clubId),
+    staleTime: 5 * 60_000,
+  });
 }
