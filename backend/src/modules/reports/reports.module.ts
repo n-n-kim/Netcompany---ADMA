@@ -7,7 +7,7 @@ import { ExpenseInvoice } from '../expense/entities/expense-invoice.entity';
 import { FiscalYear } from '../fiscal-year/entities/fiscal-year.entity';
 import { ReportSnapshot } from './entities/report-snapshot.entity';
 import { ReportSnapshotsController, ReportsController } from './reports.controller';
-import { ReportsService } from './reports.service';
+import { ReportsService } from './services/reports.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([FiscalYear, BudgetPlan, Club, ExpenseInvoice, ExpenseInvoiceItem, ReportSnapshot])],

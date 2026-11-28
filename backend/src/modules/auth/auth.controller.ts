@@ -5,9 +5,9 @@ import { Cookies } from 'src/common/decorators/cookie-params.decorator';
 import { Public } from 'src/common/decorators/public.decorator';
 import { CoreResponse } from 'src/common/dto/response/success.response';
 import { CookiesSetterInterceptor } from 'src/common/interceptors/cookie-setter.interceptor';
-import { AuthService } from './auth.service';
-import { ChangePasswordDto, ForgotPasswordDto, GoogleLoginDto, ResetPasswordDto } from './dtos/requests/auth-account.dto';
-import { LoginDto } from './dtos/requests/login.dto';
+import { ChangePasswordDto, ForgotPasswordDto, GoogleLoginDto, ResetPasswordDto } from './dto/requests/auth-account.dto';
+import { LoginDto } from './dto/requests/login.dto';
+import { AuthService } from './services/auth.service';
 
 const ACCESS = 'accessToken';
 const REFRESH = 'refreshToken';

@@ -2,8 +2,12 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from 
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { CoreResponse } from 'src/common/dto/response/success.response';
 import { UserPayload } from 'src/common/types/user-payload';
-import { CreateExpenseDto, ExpenseDashboardDto, ExpenseInvoiceListDto, RejectExpenseDto, UpdateExpenseDto } from './expense.dto';
-import { ExpenseService } from './expense.service';
+import { ExpenseDashboardDto } from './dto/queries/expense-dashboard.dto';
+import { ExpenseInvoiceListDto } from './dto/queries/expense-invoice-list.dto';
+import { CreateExpenseDto } from './dto/requests/create-expense.dto';
+import { RejectExpenseDto } from './dto/requests/reject-expense.dto';
+import { UpdateExpenseDto } from './dto/requests/update-expense.dto';
+import { ExpenseService } from './services/expense.service';
 
 @Controller('expense-invoices')
 export class ExpenseInvoiceController {

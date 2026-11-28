@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Post } from "@nestjs/common";
 import { ApiOperation, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/swagger";
-import { HealthService, type HealthResponse } from "./health.service";
-import { CreateDto } from "./dto/request/create";
 import { Public } from "src/common/decorators/public.decorator";
+import { CreateDto } from './dto/requests/create.dto';
+import { HealthService, type HealthResponse } from './services/health.service';
 
 @ApiTags("health")
 @Controller("health")

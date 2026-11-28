@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import { UserPayload } from 'src/common/types/user-payload';
 import { CoreResponse } from 'src/common/dto/response/success.response';
-import { ItemService } from './item.service';
-import { CreateItemBodyDto, ItemListQueryDto, PatchItemBodyDto } from './item.dto';
+import { UserPayload } from 'src/common/types/user-payload';
+import { ItemListQueryDto } from './dto/queries/item-list-query.dto';
+import { CreateItemBodyDto } from './dto/requests/create-item-body.dto';
+import { PatchItemBodyDto } from './dto/requests/patch-item-body.dto';
+import { ItemService } from './services/item.service';
 
 @Controller('items')
 export class ItemController {

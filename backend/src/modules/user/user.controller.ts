@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { UserListQueryDto } from './dtos/queries/user-list-query.dto';
-import { UserService } from './services/user.service';
 import { CoreResponse } from 'src/common/dto/response/success.response';
+import { UserListQueryDto } from './dto/queries/user-list-query.dto';
+import { UserService } from './services/user.service';
 
 @Controller('users')
 export class UserController {

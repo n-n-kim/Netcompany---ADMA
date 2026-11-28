@@ -4,8 +4,9 @@ import { Permissions } from 'src/common/decorators/permissions.decorator';
 import { CoreResponse } from 'src/common/dto/response/success.response';
 import { Permission } from 'src/common/permissions/permission.enum';
 import { UserPayload } from 'src/common/types/user-payload';
-import { AdminUserListDto, UpdateAdminUserDto } from './admin.dto';
-import { AdminService } from './admin.service';
+import { AdminUserListDto } from './dto/queries/admin-user-list.dto';
+import { UpdateAdminUserDto } from './dto/requests/update-admin-user.dto';
+import { AdminService } from './services/admin.service';
 
 @Controller('admin')
 export class AdminController {

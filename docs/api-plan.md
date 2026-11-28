@@ -99,7 +99,7 @@ Không có POST/DELETE. Plan được tạo tự động:
 { "interval": 1, "monthlyMode": "NTH_WEEKDAY", "bySetPos": 2, "byWeekday": 2 }   // bySetPos -1 = cuối
 ```
 
-**Ngày được sinh ở frontend và giữ trong state** (`features/budget-planning/utils/generateDates.ts`, `utils/eventSchedule.ts`, hook `useEventSchedule`). Thuật toán giống hệt `backend/src/modules/event/recurrence/generate-dates.ts` (đã so khớp 3.000 trường hợp ngẫu nhiên); sửa một bên thì phải sửa bên kia.
+**Ngày được sinh ở frontend và giữ trong state** (`features/budget-planning/utils/generateDates.ts`, `utils/eventSchedule.ts`, hook `useEventSchedule`). Thuật toán giống hệt `backend/src/modules/event/services/recurrence/generate-dates.ts` (đã so khớp 3.000 trường hợp ngẫu nhiên); sửa một bên thì phải sửa bên kia.
 
 Luồng UI:
 1. **Bước A – Setup rule** (chỉ WEEKLY/MONTHLY): đổi rule / khoảng ngày thì danh sách ngày được sinh lại ngay ở FE, không gọi API. Ngày `EXCLUDED` và ngày `MANUAL` còn trong khoảng được giữ lại.
@@ -195,7 +195,6 @@ Server không tin danh sách gửi lên mà kiểm tra lại (`resolve-occurrenc
 
 - **Backend xong theo plan này** (`backend/src/modules/*`, `common/access`): fiscal-year, budget-plan, vendor, item-category, event, occurrence (GET), agenda-item, assignment, item, item-selection, annual-purchase-item, review (submissions / review-items / comments / queue), jobs (year rollover + reconcile). Quyền dùng chung ở `PlanAccessService`; nội dung plan / snapshot ở `PlanDataService`; diff ở `snapshot-diff.ts`.
 - **Migration** `database/migrations/1725400000000-NewPlanningModel.ts` (đã chạy trên Neon) + **seed** `database/seeds/demo.seed.ts` (5 club, đủ role, FY năm nay OPERATING + năm sau PLANNING, plan rỗng cho mỗi club).
-- **Test**: `npm test` trong backend (17 test: sinh ngày, kiểm tra occurrences, budget, diff).
 - **Frontend**: sidebar + route theo role; Setup Plan / event editor (ngày sinh ở FE) / Feedback & Adjustment (club); Approval Queue / Submissions / Plan review / Event review với hover request change (chairman). Chưa đụng phần event operation.
 - Job 3, 4 (nhắc hạn, đóng buổi) chưa làm: cần module notification và phần operation.
 

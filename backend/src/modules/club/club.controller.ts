@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ClubListQueryDto } from './dtos/queries/club-list-query.dto';
-import { ClubService } from './services/club.service';
 import { CoreResponse } from 'src/common/dto/response/success.response';
+import { ClubListQueryDto } from './dto/queries/club-list-query.dto';
+import { ClubService } from './services/club.service';
 
 @Controller('clubs')
 export class ClubController {

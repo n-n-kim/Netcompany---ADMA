@@ -10,21 +10,16 @@ import { FiscalYear } from '../../fiscal-year/entities/fiscal-year.entity';
 import { Occurrence } from '../../occurrence/entities/occurrence.entity';
 import { ApprovalState } from 'src/common/enums/approval-state.enum';
 import { EventFrequency } from '../enums/event-frequency.enum';
-import { EventListQuery } from '../dtos/queries/event-list-query.dto';
-import { CreateEventBody, OccurrenceInput } from '../dtos/requests/create-event.dto';
-import { PatchEventBody } from '../dtos/requests/patch-event.dto';
+import { EventListQuery } from '../dto/queries/event-list-query.dto';
+import { CreateEventBody, OccurrenceInput } from '../dto/requests/create-event.dto';
+import { PatchEventBody } from '../dto/requests/patch-event.dto';
 import { PaginationResult } from 'src/common/repository/base.repository';
 import { UserPayload } from 'src/common/types/user-payload';
 import { PlanAccessService } from 'src/common/access/plan-access.service';
 import { operationRange } from 'src/common/utils/fiscal-year';
-import { generateDates } from '../recurrence/generate-dates';
-import {
-  checkOccurrences,
-  defaultOccurrences,
-  mergeWithExisting,
-  OccurrenceDraft,
-} from '../recurrence/resolve-occurrences';
-import { checkRecurrenceRule, normalizeRecurrenceRule, RecurrenceRule } from '../recurrence/recurrence-rule';
+import { generateDates } from './recurrence/generate-dates';
+import { checkOccurrences, defaultOccurrences, mergeWithExisting, OccurrenceDraft } from './recurrence/resolve-occurrences';
+import { checkRecurrenceRule, normalizeRecurrenceRule, RecurrenceRule } from './recurrence/recurrence-rule';
 
 /** Schedule fields: changing any of them regenerates the occurrences. */
 const SCHEDULE_FIELDS = ['frequency', 'recurrenceRule', 'startDate', 'endDate'] as const;

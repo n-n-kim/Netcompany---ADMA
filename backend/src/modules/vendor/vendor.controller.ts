@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import { UserPayload } from 'src/common/types/user-payload';
 import { CoreResponse } from 'src/common/dto/response/success.response';
-import { VendorService } from './vendor.service';
-import { CreateVendorBodyDto, PatchVendorBodyDto, VendorListQueryDto } from './vendor.dto';
+import { UserPayload } from 'src/common/types/user-payload';
+import { VendorListQueryDto } from './dto/queries/vendor-list-query.dto';
+import { CreateVendorBodyDto } from './dto/requests/create-vendor-body.dto';
+import { PatchVendorBodyDto } from './dto/requests/patch-vendor-body.dto';
+import { VendorService } from './services/vendor.service';
 
 @Controller('vendors')
 export class VendorController {

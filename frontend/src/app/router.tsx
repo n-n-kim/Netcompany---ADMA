@@ -72,6 +72,15 @@ export const router = createBrowserRouter([
                 ],
               },
 
+              // Event operation: club members run their events; Chairman / FC follow every club
+              {
+                element: <RoleRoute roles={['CHAIRMAN', 'FINANCIAL_CONTROLLER', 'CLUB_OWNER', 'CONTRIBUTOR']} />,
+                children: [
+                  { path: '/events', lazy: page(() => import('@/pages/events/EventOperationsPage')) },
+                  { path: '/events/sessions/:sessionId', lazy: page(() => import('@/pages/events/SessionDetailPage')) },
+                ],
+              },
+
               // Expense execution: every relevant role can inspect; club members record, FC reviews.
               {
                 element: <RoleRoute roles={['CHAIRMAN', 'FINANCIAL_CONTROLLER', 'CLUB_OWNER', 'CONTRIBUTOR']} />,

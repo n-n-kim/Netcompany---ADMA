@@ -13,9 +13,9 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { EventService } from './services/event.service';
-import { EventListQueryDto } from './dtos/queries/event-list-query.dto';
-import { CreateEventBodyDto } from './dtos/requests/create-event.dto';
-import { PatchEventBodyDto } from './dtos/requests/patch-event.dto';
+import { EventListQueryDto } from './dto/queries/event-list-query.dto';
+import { CreateEventBodyDto } from './dto/requests/create-event.dto';
+import { PatchEventBodyDto } from './dto/requests/patch-event.dto';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { UserPayload } from 'src/common/types/user-payload';
 import { CoreResponse } from 'src/common/dto/response/success.response';
