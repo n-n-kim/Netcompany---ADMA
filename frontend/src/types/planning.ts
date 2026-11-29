@@ -247,7 +247,6 @@ export interface ReviewSubmission {
   snapshot?: PlanSnapshot;
   snapshotTotal: number;
   deltaTotal: number | null;
-  clubNote: string | null;
   submittedById: string;
   submittedAt: string;
   reviewedById: string | null;

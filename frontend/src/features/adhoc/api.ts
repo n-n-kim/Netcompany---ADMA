@@ -54,8 +54,7 @@ export const adhocApi = {
         rows: r.data.data.events as PlanEvent[],
         pagination: r.data.data.pagination as Pagination,
       })),
-  submit: (id: string, clubNote?: string) =>
-    http.post('/review-submissions', { adhocRequestId: id, clubNote: clubNote || undefined }),
+  submit: (id: string) => http.post('/review-submissions', { adhocRequestId: id }),
 };
 
 export const useAdhocRequests = (

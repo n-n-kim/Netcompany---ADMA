@@ -1,6 +1,6 @@
 // Public API of the budget-planning feature (club side)
 export { SetupPlanView } from './components/SetupPlanView';
-export { SubmitPlanDialog } from './components/SubmitPlanDialog';
+export { useSubmitPlanNow } from './hooks/useSubmitPlanNow';
 export { VendorsView } from './components/VendorsView';
 export { VendorSelect, NewVendorDialog } from './components/VendorSelect';
 export { CommentsTab, FeedbackView, SubmissionsTab } from './components/FeedbackView';

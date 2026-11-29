@@ -7,8 +7,6 @@ export const createSubmissionSchema = z
     budgetPlanId: z.uuid().optional(),
     /** ... or an ad-hoc request (exactly one of the two). */
     adhocRequestId: z.uuid().optional(),
-    /** The club's message (why the ad-hoc events are needed / what was fixed). */
-    clubNote: z.string().trim().max(2000).optional(),
   })
   .refine((b) => Boolean(b.budgetPlanId) !== Boolean(b.adhocRequestId), {
     message: 'Send either budgetPlanId or adhocRequestId',

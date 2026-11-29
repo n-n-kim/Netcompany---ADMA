@@ -139,7 +139,6 @@ export interface ReviewPlan {
   /** Status of the plan before any decision made in this browser session. */
   status: PlanQueueStatus;
   submitType: 'ORIGIN' | 'RESUBMIT' | 'ADDITION';
-  clubNote: string | null;
   decisionNote: string | null;
   events: ReviewEvent[];
   annualPurchases: ReviewAnnualItem[];

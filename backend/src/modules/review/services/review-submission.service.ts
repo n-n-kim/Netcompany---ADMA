@@ -42,7 +42,6 @@ export const LIST_SELECT: FindOptionsSelect<ReviewSubmission> = {
   baseSubmissionId: true,
   snapshotTotal: true,
   deltaTotal: true,
-  clubNote: true,
   submittedById: true,
   submittedAt: true,
   reviewedById: true,
@@ -72,7 +71,7 @@ export class ReviewSubmissionService {
   async findAll(query: SubmissionListQuery, user: UserPayload): Promise<PaginationResult<ReviewSubmission>> {
     const where = buildWhere<ReviewSubmission>(query, {
       idLists: ['budgetPlanId', 'adhocRequestId', 'baseSubmissionId', 'submittedById', 'reviewedById'],
-      equals: ['sequenceNo', 'submitType', 'status', 'snapshotTotal', 'deltaTotal', 'clubNote', 'decisionNote'],
+      equals: ['sequenceNo', 'submitType', 'status', 'snapshotTotal', 'deltaTotal', 'decisionNote'],
     });
     if (query.submittedAt) where.submittedAt = new Date(query.submittedAt);
     if (query.reviewedAt) where.reviewedAt = new Date(query.reviewedAt);
@@ -135,7 +134,7 @@ export class ReviewSubmissionService {
    */
   async create(body: CreateSubmissionBody, user: UserPayload): Promise<ReviewSubmission> {
     if (!isClubOwner(user)) throw new ForbiddenException('Only the club owner can submit the plan');
-    if (body.adhocRequestId) return this.createAdhoc(body.adhocRequestId, body.clubNote ?? null, user);
+    if (body.adhocRequestId) return this.createAdhoc(body.adhocRequestId, user);
     const created = await this.dataSource.transaction(async (manager) => {
       const plan = await manager.getRepository(BudgetPlan).findOne({ where: { id: body.budgetPlanId! }, lock: { mode: 'pessimistic_write' } });
       if (!plan || plan.clubId !== user.clubId) throw new NotFoundException('Budget plan not found');
@@ -169,7 +168,6 @@ export class ReviewSubmissionService {
           snapshot: snapshot as unknown as Record<string, unknown>,
           snapshotTotal: snapshot.totals.grandTotal,
           deltaTotal: base ? snapshot.totals.grandTotal - Number(base.snapshotTotal) : null,
-          clubNote: body.clubNote ?? null,
           submittedById: user.userId,
         }),
       );
@@ -367,7 +365,7 @@ export class ReviewSubmissionService {
   // ─── ad-hoc requests ──────────────────────────────────────────────────────
 
   /** Submit an ad-hoc request: ORIGIN the first time, RESUBMIT after a change request. */
-  private async createAdhoc(requestId: string, clubNote: string | null, user: UserPayload): Promise<ReviewSubmission> {
+  private async createAdhoc(requestId: string, user: UserPayload): Promise<ReviewSubmission> {
     return this.dataSource.transaction(async (manager) => {
       const request = await manager.getRepository(AdhocRequest).findOne({ where: { id: requestId }, lock: { mode: 'pessimistic_write' } });
       if (!request || request.clubId !== user.clubId) throw new NotFoundException('Ad-hoc request not found');
@@ -403,7 +401,6 @@ export class ReviewSubmissionService {
           snapshot: snapshot as unknown as Record<string, unknown>,
           snapshotTotal: snapshot.totals.grandTotal,
           deltaTotal: base ? snapshot.totals.grandTotal - Number(base.snapshotTotal) : null,
-          clubNote,
           submittedById: user.userId,
         }),
       );

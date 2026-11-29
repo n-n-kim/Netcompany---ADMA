@@ -30,7 +30,7 @@ import { useSubmissions, useWithdraw } from '@/features/budget-review';
 import { AdhocStatusBadge } from '@/features/adhoc/AdhocStatusBadge';
 import { adhocApi, useAdhocEvents, useAdhocMutation } from '@/features/adhoc/api';
 import { useAdhocOwner } from '@/features/adhoc/useAdhocOwner';
-import { apiErrorMessage } from '@/utils/api-error';
+import { apiErrorList, apiErrorMessage } from '@/utils/api-error';
 import { formatVnd } from '@/utils/format';
 import type { PlanEvent } from '@/types/planning';
 
@@ -63,7 +63,16 @@ export default function AdhocRequestPage() {
   const events = useAdhocEvents(r ? [r.id] : []);
   const event = events.data?.rows[0];
   const withdraw = useWithdraw();
-  const [dialog, setDialog] = useState<'submit' | 'delete' | null>(null);
+  const [dialog, setDialog] = useState<'delete' | null>(null);
+  const submit = useAdhocMutation(() => adhocApi.submit(requestId!));
+  const send = () =>
+    submit.mutate(undefined, {
+      onSuccess: () => toast.success('Sent to the Chairman'),
+      onError: (e) => {
+        const list = apiErrorList(e);
+        toast.error(list.length ? list.join(' • ') : apiErrorMessage(e));
+      },
+    });
 
   if (isLoading) return <LoadingBlock label="Loading ad-hoc event…" />;
   if (!r) return <ErrorBlock message="This ad-hoc event does not exist or you cannot see it." />;
@@ -128,7 +137,7 @@ export default function AdhocRequestPage() {
             </Button>
           )}
           {owner.canEdit && (
-            <Button disabled={!event} onClick={() => setDialog('submit')}>
+            <Button disabled={!event || submit.isPending} onClick={send}>
               <Send size={14} />{' '}
               {r.status === 'CHANGES_REQUESTED' ? 'Send fixes to Chairman' : 'Submit to Chairman'}
             </Button>
@@ -216,13 +225,6 @@ export default function AdhocRequestPage() {
         />
       )}
 
-      {dialog === 'submit' && (
-        <SubmitDialog
-          requestId={r.id}
-          resubmit={r.status === 'CHANGES_REQUESTED'}
-          onClose={() => setDialog(null)}
-        />
-      )}
       {dialog === 'delete' && (
         <DeleteDialog
           requestId={r.id}
@@ -305,58 +307,6 @@ function Fact({
 }
 
 // ─── dialogs ─────────────────────────────────────────────────────────────────
-
-function SubmitDialog({
-  requestId,
-  resubmit,
-  onClose,
-}: {
-  requestId: string;
-  resubmit: boolean;
-  onClose: () => void;
-}) {
-  const submit = useAdhocMutation((note: string) => adhocApi.submit(requestId, note));
-  const [errors, setErrors] = useState<string[]>([]);
-  return (
-    <ConfirmDialog
-      title={resubmit ? 'Send fixes to the Chairman' : 'Submit to the Chairman'}
-      message={
-        <>
-          <p>
-            The event is locked while the Chairman reviews it. Once approved it is scheduled right
-            away and cannot be changed.
-          </p>
-          {errors.length > 0 && (
-            <ul className="mt-3 list-disc rounded-md border border-[#FEB2B2] bg-[#FFF5F5] py-2 pr-3 pl-6 text-[12px] text-[#9B2C2C]">
-              {errors.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          )}
-        </>
-      }
-      requireNote="optional"
-      notePlaceholder={resubmit ? 'What did you fix?' : 'Why is this event needed?'}
-      confirmLabel={resubmit ? 'Send fixes' : 'Submit'}
-      busy={submit.isPending}
-      onCancel={onClose}
-      onConfirm={(note) =>
-        submit.mutate(note, {
-          onSuccess: () => {
-            toast.success('Sent to the Chairman');
-            onClose();
-          },
-          onError: (e) => {
-            const list = (e as { response?: { data?: { errors?: string[] } } }).response?.data
-              ?.errors;
-            if (Array.isArray(list) && list.length) setErrors(list.map(String));
-            toast.error(apiErrorMessage(e));
-          },
-        })
-      }
-    />
-  );
-}
 
 function DeleteDialog({
   requestId,

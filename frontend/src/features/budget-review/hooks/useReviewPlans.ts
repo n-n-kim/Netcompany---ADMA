@@ -222,7 +222,6 @@ export function buildReviewPlan(input: {
     submittedAt: submission.submittedAt,
     status: submissionQueueStatus(submission.status),
     submitType: submission.submitType,
-    clubNote: submission.clubNote,
     decisionNote: submission.decisionNote,
     events,
     annualPurchases: snapshot.annualPurchases.map((a) => ({

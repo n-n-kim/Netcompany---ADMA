@@ -63,8 +63,6 @@ export class ReviewSubmission extends BaseTimestampEntity {
   deltaTotal: number | null;
 
   /** Club's message: reason of the adjustment / reply to the change request. */
-  @Column({ type: 'text', name: 'club_note', nullable: true })
-  clubNote: string | null;
 
   @Column({ type: 'uuid', name: 'submitted_by' })
   submittedById: string;

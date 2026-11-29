@@ -18,7 +18,6 @@ export const submissionListQuerySchema = z.object({
   baseSubmissionId: uuidList.optional(),
   snapshotTotal: z.coerce.number().optional(),
   deltaTotal: z.coerce.number().optional(),
-  clubNote: z.string().optional(),
   submittedById: uuidList.optional(),
   submittedAt: z.iso.datetime({ offset: true }).optional(),
   reviewedById: uuidList.optional(),

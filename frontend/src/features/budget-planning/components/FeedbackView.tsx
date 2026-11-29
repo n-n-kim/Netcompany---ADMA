@@ -19,7 +19,7 @@ import {
 import type { ReviewItem, ReviewSubmission, SubmissionStatus } from '@/types/planning';
 import { useCurrentPlan } from '../hooks/useCurrentPlan';
 import { StatusBadge } from './StatusBadge';
-import { SubmitPlanDialog } from './SubmitPlanDialog';
+import { useSubmitPlanNow } from '../hooks/useSubmitPlanNow';
 import { PaginationBar } from './PaginationBar';
 import type { Pagination } from '@/types/planning';
 
@@ -228,7 +228,7 @@ export function FeedbackView() {
   const changesRound = useSubmissions({ budgetPlanId: plan?.id, status: 'CHANGES_REQUESTED', page: 1, limit: 1 }, Boolean(plan));
   const withdraw = useWithdraw();
   const [tab, setTab] = useState<'submissions' | 'comments'>('submissions');
-  const [submitting, setSubmitting] = useState(false);
+  const submit = useSubmitPlanNow();
 
   const rows = useMemo(() => submissions.data?.rows ?? [], [submissions.data]);
   // The round to discuss: the last one with change requests, else the latest.
@@ -281,8 +281,8 @@ export function FeedbackView() {
             </button>
             <button
               type="button"
-              onClick={() => setSubmitting(true)}
-              disabled={!current.canSubmit}
+              onClick={() => plan && submit.send(plan.id, current.submitKind)}
+              disabled={!current.canSubmit || submit.isPending}
               title={current.submitBlocker ?? undefined}
               className="flex items-center gap-2 px-4 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] disabled:bg-[#A0AEC0] disabled:cursor-not-allowed"
             >
@@ -339,7 +339,6 @@ export function FeedbackView() {
         />
       )}
 
-      {submitting && plan && <SubmitPlanDialog plan={plan} kind={current.submitKind} onClose={() => setSubmitting(false)} />}
     </div>
   );
 }

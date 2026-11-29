@@ -1,10 +1,9 @@
-import { useState } from 'react';
-import { SetupPlanView, SubmitPlanDialog, useSetupPlanPage } from '@/features/budget-planning';
+import { SetupPlanView, useSetupPlanPage, useSubmitPlanNow } from '@/features/budget-planning';
 
 export default function BudgetPlanningPage() {
   const { plan, fiscalYear, noPlan, setupPlan, eventsPagination, setEventsPage, vendors, isLoading, saveAnnualPurchase, removeAnnualPurchase } =
     useSetupPlanPage();
-  const [submitting, setSubmitting] = useState(false);
+  const submit = useSubmitPlanNow();
 
   return (
     <div className="flex flex-col gap-4 -m-6 min-h-[calc(100vh-56px)]">
@@ -35,7 +34,8 @@ export default function BudgetPlanningPage() {
 
       <SetupPlanView
         plan={setupPlan}
-        onSubmitPlan={() => setSubmitting(true)}
+        onSubmitPlan={() => plan && submit.send(plan.id, setupPlan.submitKind)}
+        isSubmittingPlan={submit.isPending}
         onSaveAnnualPurchase={saveAnnualPurchase}
         onDeleteAnnualPurchase={removeAnnualPurchase}
         eventsPagination={eventsPagination}
@@ -43,7 +43,6 @@ export default function BudgetPlanningPage() {
         vendors={vendors}
       />
 
-      {submitting && plan && <SubmitPlanDialog plan={plan} kind={setupPlan.submitKind} onClose={() => setSubmitting(false)} />}
     </div>
   );
 }
