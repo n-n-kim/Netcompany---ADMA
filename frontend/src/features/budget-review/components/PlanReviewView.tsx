@@ -32,6 +32,7 @@ import {
   QueueStatusBadge,
   RequestChangeDialog,
 } from './ReviewParts';
+import { queueLabel, reviewBase } from '../utils/review';
 
 type Tab = 'events' | 'annual';
 type Stats = ReturnType<typeof planStats>;
@@ -125,6 +126,7 @@ function ChecklistModal({
         </div>
 
         {/* Track 2 */}
+        {!plan.adhoc && (
         <div className="rounded-lg border border-[#EDF2F7] bg-white">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#EDF2F7]">
             <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-text-secondary">
@@ -173,6 +175,7 @@ function ChecklistModal({
             )}
           </div>
         </div>
+        )}
 
         {firstPending && (
           <p className="text-[11px] text-text-muted px-1">
@@ -485,18 +488,18 @@ export function PlanReviewView({ planId }: { planId: string }) {
   const { plan, stats, status } = entry;
   const locked = entry.locked;
   const progress = percent(stats.unitsApproved, stats.units);
-  const reviewEvent = (eventId: string) => navigate(`/approval-queue/${plan.id}/events/${eventId}`);
+  const reviewEvent = (eventId: string) => navigate(`${reviewBase(plan)}/${plan.id}/events/${eventId}`);
   const typeLabel = plan.submitType === 'ORIGIN' ? 'First submission' : plan.submitType === 'RESUBMIT' ? 'Resubmission' : 'Adjustment request';
   const finish = (message: string) => () => {
     setConfirm(null);
     setNote('');
     toast.success(message);
-    navigate('/approval-queue');
+    navigate(reviewBase(plan));
   };
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs items={[{ label: 'Budget Review' }, { label: 'Approval Queue', to: '/approval-queue' }, { label: plan.code }]} />
+      <Breadcrumbs items={[{ label: 'Budget Review' }, { label: queueLabel(plan), to: reviewBase(plan) }, { label: plan.code }]} />
 
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -563,7 +566,9 @@ export function PlanReviewView({ planId }: { planId: string }) {
           {[
             { label: 'Events', approved: stats.eventsApproved, total: plan.events.length, pending: stats.eventsPending },
             { label: 'Club Equipment', approved: stats.annualApproved, total: plan.annualPurchases.length, pending: stats.annualPending },
-          ].map((t) => (
+          ]
+            .filter((t) => !plan.adhoc || t.label === 'Events')
+            .map((t) => (
             <div key={t.label} className={cn('flex items-center justify-between rounded-md px-3 py-2.5 border', t.pending ? 'bg-[#FFFAF0] border-[#FEEBC8]' : 'bg-[#F0FFF4] border-[#C6F6D5]')}>
               <span className="flex items-center gap-2 text-[13px] font-semibold text-text-primary">
                 {t.pending ? <AlertTriangle size={14} className="text-[#D69E2E]" /> : <CheckCircle2 size={14} className="text-[#38A169]" />}
@@ -618,7 +623,9 @@ export function PlanReviewView({ planId }: { planId: string }) {
             { key: 'events', label: `Events (${plan.events.length})`, pending: stats.eventsPending, icon: <CalendarDays size={14} /> },
             { key: 'annual', label: `Annual Purchases (${plan.annualPurchases.length})`, pending: stats.annualPending, icon: <Package size={14} /> },
           ] as const
-        ).map((t) => (
+        )
+          .filter((t) => !plan.adhoc || t.key === 'events')
+          .map((t) => (
           <button
             key={t.key}
             type="button"
@@ -708,7 +715,7 @@ export function PlanReviewView({ planId }: { planId: string }) {
           confirmLabel="Approve plan"
           message={
             <>
-              Approve every event and annual purchase of <strong>{plan.club.name}</strong> (
+              {plan.adhoc ? 'Approve every event of' : 'Approve every event and annual purchase of'} <strong>{plan.club.name}</strong> (
               {formatVnd(stats.eventsTotal + stats.annualTotal)}₫)?
             </>
           }

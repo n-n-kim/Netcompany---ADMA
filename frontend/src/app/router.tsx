@@ -57,6 +57,13 @@ export const router = createBrowserRouter([
                   { path: '/planning/events/:eventId/edit', lazy: page(() => import('@/pages/planning/CreateEventPage')) },
                   { path: '/planning/feedback', lazy: page(() => import('@/pages/planning/FeedbackAdjustmentPage')) },
                   { path: '/planning/feedback/:submissionId', lazy: page(() => import('@/pages/planning/FeedbackSubmissionPage')) },
+                  // Ad-hoc requests: events added during the year being operated
+                  { path: '/planning/adhoc', lazy: page(() => import('@/pages/adhoc/AdhocPlanPage')) },
+                  { path: '/planning/adhoc/:requestId', lazy: page(() => import('@/pages/adhoc/AdhocRequestPage')) },
+                  // one ad-hoc request = one event: the editor creates both
+                  { path: '/planning/adhoc/new', lazy: page(() => import('@/pages/adhoc/AdhocEventEditorPage')) },
+                  { path: '/planning/adhoc/events/:eventId/edit', lazy: page(() => import('@/pages/adhoc/AdhocEventEditorPage')) },
+                  { path: '/planning/adhoc/:requestId/rounds/:submissionId', lazy: page(() => import('@/pages/adhoc/AdhocRoundPage')) },
                 ],
               },
 
@@ -69,6 +76,11 @@ export const router = createBrowserRouter([
                   { path: '/approval-queue/:submissionId/events/:eventId', lazy: page(() => import('@/pages/approval-queue/EventReviewPage')) },
                   { path: '/approval-queue/:submissionId/events/:eventId/budget', lazy: page(() => import('@/pages/approval-queue/EventBudgetReviewPage')) },
                   { path: '/submissions', lazy: page(() => import('@/pages/approval-queue/SubmissionsPage')) },
+                  // Ad-hoc requests: same review screens, events only
+                  { path: '/adhoc-review', lazy: page(() => import('@/pages/adhoc/AdhocReviewQueuePage')) },
+                  { path: '/adhoc-review/:submissionId', lazy: page(() => import('@/pages/approval-queue/PlanReviewPage')) },
+                  { path: '/adhoc-review/:submissionId/events/:eventId', lazy: page(() => import('@/pages/approval-queue/EventReviewPage')) },
+                  { path: '/adhoc-review/:submissionId/events/:eventId/budget', lazy: page(() => import('@/pages/approval-queue/EventBudgetReviewPage')) },
                 ],
               },
 

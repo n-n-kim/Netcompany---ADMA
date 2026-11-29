@@ -5,6 +5,7 @@ import { useRole } from '@/features/auth';
 import type { RoleName } from '@/types/planning';
 import {
   CalendarDays,
+  CalendarPlus,
   ClipboardCheck,
   CheckCircle,
   RefreshCcw,
@@ -52,6 +53,8 @@ const NAV: NavSection[] = [
     section: 'Budget Planning',
     items: [
       { label: 'Setup Plan', to: '/planning/budget', icon: <ClipboardCheck size={16} />, roles: CLUB },
+      // events added during the year being operated
+      { label: 'Ad-hoc Plan', to: '/planning/adhoc', icon: <CalendarPlus size={16} />, roles: CLUB },
       { label: 'Fiscal Year Config', to: '/planning/fiscal-year-config', icon: <Settings2 size={16} />, roles: BOARD },
     ],
   },
@@ -64,6 +67,7 @@ const NAV: NavSection[] = [
     items: [
       { label: 'Approval Queue', to: '/approval-queue', icon: <ClipboardCheck size={16} />, roles: BOARD },
       { label: 'Submissions', to: '/submissions', icon: <CheckCircle size={16} />, roles: BOARD },
+      { label: 'Ad-hoc Plan Review', to: '/adhoc-review', icon: <CalendarPlus size={16} />, roles: BOARD },
     ],
   },
   { section: 'Event Operation', items: [{ label: 'Events', to: '/events', icon: <CalendarDays size={16} />, roles: [...CLUB, ...BOARD] }] },

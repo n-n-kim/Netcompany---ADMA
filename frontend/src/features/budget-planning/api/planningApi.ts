@@ -97,6 +97,9 @@ export const planningApi = {
   event: (id: string) => http.get(`/events/${id}`).then((r) => r.data.data.event as PlanEvent),
   createEvent: (budgetPlanId: string, body: EventInput) =>
     http.post('/events', { budgetPlanId, ...body }).then((r) => r.data.data.event as PlanEvent),
+  /** owner = { budgetPlanId }, { adhocRequestId }, or { adhoc: true } (new ad-hoc request with the event) */
+  createEventFor: (owner: { budgetPlanId: string } | { adhocRequestId: string } | { adhoc: true }, body: EventInput) =>
+    http.post('/events', { ...owner, ...body }).then((r) => r.data.data.event as PlanEvent),
   updateEvent: (id: string, body: Partial<EventInput>) => http.patch(`/events/${id}`, body).then((r) => r.data.data.event as PlanEvent),
   deleteEvent: (id: string) => http.delete(`/events/${id}`),
   eventBudget: (id: string) => http.get(`/events/${id}/budget-summary`).then((r) => r.data.data.budgetSummary as EventBudgetSummary),

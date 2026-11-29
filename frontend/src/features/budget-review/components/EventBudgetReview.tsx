@@ -9,6 +9,7 @@ import { eventStats, folderStats, formatVnd, lineTotal } from '../utils/review';
 import type { ReviewBudgetItem, ReviewEvent } from '../types';
 import { CommentCount, CommentsDialog, DecisionBadge, RequestChangeDialog } from './ReviewParts';
 import { EventReviewHeader } from './EventReviewHeader';
+import { reviewBase } from '../utils/review';
 
 const ITEM_GRID = 'grid-cols-[minmax(110px,1.4fr)_minmax(90px,1fr)_112px_88px_48px_64px_100px_92px]';
 
@@ -197,7 +198,7 @@ export function EventBudgetReview({ planId, eventId }: { planId: string; eventId
         ? `${event.title}: ${stats.itemsChangeRequested} change request(s). Send them from the plan review.`
         : `${event.title}: every budget item is approved.`,
     );
-    navigate(`/approval-queue/${plan.id}`);
+    navigate(`${reviewBase(plan)}/${plan.id}`);
   };
   const approveFolder = () => folder?.items.filter((i) => i.decision === 'PENDING').forEach((i) => store.decide(i.id, 'APPROVED'));
 

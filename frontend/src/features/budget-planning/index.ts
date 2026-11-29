@@ -3,11 +3,12 @@ export { SetupPlanView } from './components/SetupPlanView';
 export { SubmitPlanDialog } from './components/SubmitPlanDialog';
 export { VendorsView } from './components/VendorsView';
 export { VendorSelect, NewVendorDialog } from './components/VendorSelect';
-export { FeedbackView } from './components/FeedbackView';
+export { CommentsTab, FeedbackView, SubmissionsTab } from './components/FeedbackView';
 export { RevisionWorkbench } from './components/RevisionWorkbench';
 export { useSetupPlanPage } from './hooks/useSetupPlanPage';
 export { useCurrentPlan } from './hooks/useCurrentPlan';
 export { useEventEditorData, useSaveEventBudget } from './hooks/useEventEditor';
+export { EventOwnerProvider, useEventOwner, type EventOwner } from './hooks/useEventOwner';
 export { useSaveEventInfo, type AgendaDraft, type AssignmentDraft } from './hooks/useSaveEventInfo';
 export {
   generateDates,

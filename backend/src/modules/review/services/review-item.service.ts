@@ -71,9 +71,12 @@ export class ReviewItemService {
     const item = await this.reviewItemRepository.findOneBy({ id });
     if (!item) throw new NotFoundException('Review item not found');
     const submission = await this.submissionService.findOne(item.submissionId, user);
-    const plan = await this.access.getReadablePlan(submission.budgetPlanId, user);
-    if (!user.clubId || user.clubId !== plan.clubId) throw new ForbiddenException('Only the club can mark its fixes');
-    if (plan.latestSubmissionId !== submission.id) throw new ConflictException('Only the latest round can be worked on');
+    // the plan, or the ad-hoc request, the round belongs to
+    const owner = submission.adhocRequestId
+      ? await this.access.getReadableAdhoc(submission.adhocRequestId, user)
+      : await this.access.getReadablePlan(submission.budgetPlanId!, user);
+    if (!user.clubId || user.clubId !== owner.clubId) throw new ForbiddenException('Only the club can mark its fixes');
+    if (owner.latestSubmissionId !== submission.id) throw new ConflictException('Only the latest round can be worked on');
     if (item.decision !== ReviewDecision.CHANGE_REQUESTED) throw new UnprocessableEntityException('Only a change request can be marked as resolved');
     item.clubResolvedAt = resolved ? new Date() : null;
     item.clubResolvedById = resolved ? user.userId : null;
@@ -141,7 +144,6 @@ export async function readableSubmissionIds(
   user: UserPayload,
 ): Promise<string[]> {
   if (!submissionIds.length) return [];
-  const rows = await repo.find({ where: { id: In(submissionIds) }, select: { id: true, budgetPlanId: true } });
-  const plans = new Set(await access.readablePlanIds([...new Set(rows.map((r) => r.budgetPlanId))], user));
-  return rows.filter((r) => plans.has(r.budgetPlanId)).map((r) => r.id);
+  const rows = await repo.find({ where: { id: In(submissionIds) }, select: { id: true, budgetPlanId: true, adhocRequestId: true } });
+  return access.readableSubmissionIds(rows, user);
 }

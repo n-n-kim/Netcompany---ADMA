@@ -21,7 +21,8 @@ import { Occurrence } from '../occurrence/entities/occurrence.entity';
         new EventRepository(Event, dataSource.createEntityManager()),
       inject: [DataSource],
     },
-    EventService,
+    EventService,
+
   ],
   exports: [EventRepository, EventService],
 })

@@ -82,7 +82,11 @@ export class BudgetPlanService {
     const fiscalYear = await this.fiscalYearRepository.findOneByOrFail({ id: content.plan.fiscalYearId });
     const range = operationRange(fiscalYear);
     if (!content.events.length && !content.annualPurchases.length) {
-      issues.push({ targetType: 'PLAN', targetId: content.plan.id, message: 'The plan has no event and no annual purchase' });
+      issues.push({
+        targetType: 'PLAN',
+        targetId: content.plan.id,
+        message: content.plan.adhoc ? 'The ad-hoc request has no event' : 'The plan has no event and no annual purchase',
+      });
     }
     for (const event of content.events) {
       const dates = content.occurrences.filter((o) => o.eventId === event.id && COUNTED_STATUSES.has(o.status));

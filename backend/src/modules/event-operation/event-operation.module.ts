@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdhocRequest } from '../adhoc-request/entities/adhoc-request.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Assignment } from '../assignment/entities/assignment.entity';
 import { BudgetPlan } from '../budget-plan/entities/budget-plan.entity';
@@ -12,7 +13,7 @@ import { EventOperationController } from './event-operation.controller';
 import { EventOperationService } from './services/event-operation.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([BudgetPlan, Club, Event, Occurrence, Item, ItemSelection, Assignment, CancellationRequest])],
+  imports: [TypeOrmModule.forFeature([BudgetPlan, Club, Event, Occurrence, Item, ItemSelection, Assignment, CancellationRequest, AdhocRequest])],
   controllers: [EventOperationController],
   providers: [EventOperationService],
 })

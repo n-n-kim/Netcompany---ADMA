@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import type { ReviewEvent, ReviewPlan } from '../types';
 import { eventStats, percent } from '../utils/review';
 import { Breadcrumbs, DecisionBadge, ProgressBar } from './ReviewParts';
+import { queueLabel, reviewBase } from '../utils/review';
 
 function StepDot({ n, state }: { n: number; state: 'done' | 'active' | 'todo' }) {
   return (
@@ -47,10 +48,10 @@ export function EventReviewHeader({
           <Breadcrumbs
             items={[
               { label: 'Budget Review' },
-              { label: 'Approval Queue', to: '/approval-queue' },
-              { label: plan.code, to: `/approval-queue/${plan.id}` },
+              { label: queueLabel(plan), to: reviewBase(plan) },
+              { label: plan.code, to: `${reviewBase(plan)}/${plan.id}` },
               ...(crumb
-                ? [{ label: event.title, to: `/approval-queue/${plan.id}/events/${event.id}` }, { label: crumb }]
+                ? [{ label: event.title, to: `${reviewBase(plan)}/${plan.id}/events/${event.id}` }, { label: crumb }]
                 : [{ label: event.code }]),
             ]}
           />
@@ -61,7 +62,7 @@ export function EventReviewHeader({
         </div>
         <button
           type="button"
-          onClick={() => navigate(`/approval-queue/${plan.id}`)}
+          onClick={() => navigate(`${reviewBase(plan)}/${plan.id}`)}
           className="flex items-center gap-1.5 px-3.5 py-2 text-[12px] font-semibold border border-[#E2E8F0] bg-white rounded-md hover:bg-[#F7FAFA] shrink-0"
         >
           <ArrowLeft size={14} /> Back to plan review
@@ -70,12 +71,12 @@ export function EventReviewHeader({
 
       {/* Stepper */}
       <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm px-8 py-4 flex items-center gap-4">
-        <button type="button" onClick={() => navigate(`/approval-queue/${plan.id}/events/${event.id}`)} className="flex flex-col items-center gap-1 min-w-28">
+        <button type="button" onClick={() => navigate(`${reviewBase(plan)}/${plan.id}/events/${event.id}`)} className="flex flex-col items-center gap-1 min-w-28">
           <StepDot n={1} state='done' />
           <span className="text-[12px] font-semibold text-text-primary">Event Info</span>
         </button>
         <div className="flex-1 h-0.5 bg-[#2F855A]" />
-        <button type="button" onClick={() => navigate(`/approval-queue/${plan.id}/events/${event.id}/budget`)} className="flex flex-col items-center gap-1 min-w-28">
+        <button type="button" onClick={() => navigate(`${reviewBase(plan)}/${plan.id}/events/${event.id}/budget`)} className="flex flex-col items-center gap-1 min-w-28">
           <StepDot n={2} state={s2} />
           <span className="text-[12px] font-semibold text-text-primary">Detail Budget</span>
         </button>

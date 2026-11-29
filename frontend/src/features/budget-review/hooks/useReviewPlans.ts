@@ -205,6 +205,7 @@ export function buildReviewPlan(input: {
   return {
     id: submission.id,
     code: snapshot.plan.code,
+    adhoc: Boolean(snapshot.plan.adhoc),
     club: {
       id: snapshot.plan.clubId,
       name: input.clubName,
@@ -285,7 +286,10 @@ export function useReviewPlan(submissionId?: string) {
       comments: comments.data ?? [],
       users: userMap,
       clubName,
-      fiscalYear: years.data?.planning?.year ?? new Date().getFullYear() + 1,
+      // an ad-hoc request belongs to the year being operated, a plan to the year being planned
+      fiscalYear: submission.data.snapshot.plan.adhoc
+        ? (years.data?.operating?.year ?? new Date().getFullYear())
+        : (years.data?.planning?.year ?? new Date().getFullYear() + 1),
     });
     return { plan, stats: planStats(plan), status: plan.status, submission: submission.data, locked: !canDecide };
   }, [submission.data, state.data, items.data, comments.data, userMap, clubs.data, years.data, canDecide]);

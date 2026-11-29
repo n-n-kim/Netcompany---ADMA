@@ -137,7 +137,7 @@ export class ItemService {
   // ─── helpers ──────────────────────────────────────────────────────────────
 
   /** The category must be one of the item's event; the vendor one chosen for the event (Event Info, section 5). */
-  private async checkRefs(plan: BudgetPlan, eventId: string, categoryId: string, vendorId?: string | null): Promise<void> {
+  private async checkRefs(_owner: { clubId: string }, eventId: string, categoryId: string, vendorId?: string | null): Promise<void> {
     const category = await this.categoryRepository.findOneBy({ id: categoryId, eventId, deletedAt: IsNull() });
     if (!category) throw new UnprocessableEntityException('Category not found in this event');
     if (vendorId && !(await this.eventVendorRepository.exists({ where: { eventId, vendorId } }))) {

@@ -40,6 +40,7 @@ import {
 import { Avatars, TasksTab } from '@/features/event-operation/TasksTab';
 import { AgendaTab } from '@/features/event-operation/AgendaTab';
 import { ThreadsTab } from '@/features/event-operation/ThreadsTab';
+import { CancelSessionButton } from '@/features/event-operation/CancelSessionButton';
 
 const STATE: Record<SessionState, { label: string; tone: PillTone }> = {
   UPCOMING: { label: 'Upcoming', tone: 'blue' },
@@ -165,6 +166,7 @@ export default function SessionDetailPage() {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {!session.pendingCancellation && isReviewer && <CancelSessionButton session={session} event={event} />}
           <CancellationActions
             sessionId={session.id}
             canRequest={isClubOwner && isMember && session.state === 'UPCOMING'}

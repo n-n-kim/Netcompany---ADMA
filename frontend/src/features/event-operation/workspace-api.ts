@@ -274,6 +274,15 @@ function useCancellationDone(sessionId: string) {
   };
 }
 
+/** Chairman / FC: call the session off right away (PATCH /occurrences/:id). */
+export function useCancelSession(sessionId: string) {
+  const done = useCancellationDone(sessionId);
+  return useMutation({
+    mutationFn: (note: string) => http.patch(`/occurrences/${sessionId}`, { status: 'CANCELLED', note }),
+    onSuccess: done,
+  });
+}
+
 export function useRequestCancellation(sessionId: string) {
   const done = useCancellationDone(sessionId);
   return useMutation({

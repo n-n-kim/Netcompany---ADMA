@@ -12,11 +12,15 @@ import { ItemCategory } from 'src/modules/item-category/entities/item-category.e
 import { Vendor } from 'src/modules/vendor/entities/vendor.entity';
 import { EventVendor } from 'src/modules/event-vendor/entities/event-vendor.entity';
 import { AnnualPurchaseItem } from 'src/modules/annual-purchase/entities/annual-purchase-item.entity';
+import { AdhocRequest } from 'src/modules/adhoc-request/entities/adhoc-request.entity';
 import { PlanBudget, planBudget } from '../budget/budget';
 
-/** Everything inside one plan, loaded by id (no joins), for calculations. */
+/** What the content belongs to: a budget plan, or an ad-hoc request (events only, no annual purchase). */
+export type ContentOwner = { id: string; code: string; clubId: string; fiscalYearId: string; adhoc?: boolean };
+
+/** Everything inside one plan (or ad-hoc request), loaded by id (no joins), for calculations. */
 export type PlanContent = {
-  plan: BudgetPlan;
+  plan: ContentOwner;
   vendors: Vendor[];
   categories: ItemCategory[];
   events: Event[];
@@ -31,7 +35,8 @@ export type PlanContent = {
 
 /** The frozen form stored in review_submission.snapshot. */
 export type PlanSnapshot = {
-  plan: { id: string; code: string; clubId: string; fiscalYearId: string };
+  /** For an ad-hoc request: its id / code, and adhoc = true. */
+  plan: { id: string; code: string; clubId: string; fiscalYearId: string; adhoc?: boolean };
   vendors: Vendor[];
   categories: ItemCategory[];
   events: Array<
@@ -60,6 +65,24 @@ export class PlanDataService {
       m.getRepository(Event).find({ where: { budgetPlanId: planId }, order: { startDate: 'ASC', createdAt: 'ASC' } }),
       m.getRepository(AnnualPurchaseItem).find({ where: { budgetPlanId: planId }, order: { createdAt: 'ASC' } }),
     ]);
+    return this.loadEvents(m, plan, events, annualPurchases);
+  }
+
+  /** The events of an ad-hoc request, in the same shape as a plan (no annual purchase). */
+  async loadAdhoc(requestId: string, manager?: EntityManager): Promise<PlanContent> {
+    const m = manager ?? this.planRepository.manager;
+    const request = await m.getRepository(AdhocRequest).findOneByOrFail({ id: requestId });
+    const events = await m.getRepository(Event).find({ where: { adhocRequestId: requestId }, order: { startDate: 'ASC', createdAt: 'ASC' } });
+    const owner: ContentOwner = { id: request.id, code: request.code, clubId: request.clubId, fiscalYearId: request.fiscalYearId, adhoc: true };
+    return this.loadEvents(m, owner, events, []);
+  }
+
+  private async loadEvents(
+    m: EntityManager,
+    plan: ContentOwner,
+    events: Event[],
+    annualPurchases: AnnualPurchaseItem[],
+  ): Promise<PlanContent> {
     const eventIds = events.map((e) => e.id);
     const [categories, occurrences, agendaItems, assignments, items, eventVendors] = eventIds.length
       ? await Promise.all([
@@ -103,6 +126,7 @@ export class PlanDataService {
         code: content.plan.code,
         clubId: content.plan.clubId,
         fiscalYearId: content.plan.fiscalYearId,
+        ...(content.plan.adhoc ? { adhoc: true } : {}),
       },
       vendors: content.vendors,
       categories: content.categories,

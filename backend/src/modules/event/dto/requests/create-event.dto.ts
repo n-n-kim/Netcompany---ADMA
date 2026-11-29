@@ -43,12 +43,22 @@ export const eventFieldsShape = {
   occurrences: z.array(occurrenceInputSchema).max(400).optional(),
 };
 
-export const createEventSchema = z.object({
-  budgetPlanId: z.uuid(),
-  ...eventFieldsShape,
-  expectedParticipants: eventFieldsShape.expectedParticipants.default(0),
-  timezone: eventFieldsShape.timezone.default('Asia/Ho_Chi_Minh'),
-});
+export const createEventSchema = z
+  .object({
+    /** Event of the annual plan ... */
+    budgetPlanId: z.uuid().optional(),
+    /** ... or of an existing ad-hoc request (re-creating its event) ... */
+    adhocRequestId: z.uuid().optional(),
+    /** ... or a new ad-hoc event: its ad-hoc request is created with it (exactly one of the three). */
+    adhoc: z.literal(true).optional(),
+    ...eventFieldsShape,
+    expectedParticipants: eventFieldsShape.expectedParticipants.default(0),
+    timezone: eventFieldsShape.timezone.default('Asia/Ho_Chi_Minh'),
+  })
+  .refine((b) => [b.budgetPlanId, b.adhocRequestId, b.adhoc].filter(Boolean).length === 1, {
+    message: 'Send one of budgetPlanId, adhocRequestId or adhoc',
+    path: ['budgetPlanId'],
+  });
 
 export type CreateEventBody = z.infer<typeof createEventSchema>;
 

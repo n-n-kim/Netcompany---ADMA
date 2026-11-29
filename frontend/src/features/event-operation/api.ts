@@ -25,7 +25,9 @@ export interface OperationSession {
 
 export interface OperationEvent {
   id: string;
-  budgetPlanId: string;
+  /** null for an event added by an ad-hoc request */
+  budgetPlanId: string | null;
+  adhocRequestId: string | null;
   clubId: string;
   title: string;
   location: string | null;
@@ -54,6 +56,16 @@ export interface OperationFilters {
   search?: string;
   /** one session only (session page) */
   occurrenceId?: string;
+  /** page of events; omitted = every event (calendar) */
+  page?: number;
+  limit?: number;
+}
+
+export interface OperationBoard {
+  events: OperationEvent[];
+  sessions: OperationSession[];
+  /** total = events matching the filters */
+  pagination: { page: number; limit: number; total: number; totalPages: number };
 }
 
 export const operationKeys = {
@@ -71,7 +83,7 @@ export const operationApi = {
           Object.entries(f).filter(([, v]) => v !== undefined && v !== ''),
         ),
       })
-      .then((r) => r.data.data as { events: OperationEvent[]; sessions: OperationSession[] }),
+      .then((r) => r.data.data as OperationBoard),
   clubs: () =>
     http.get('/clubs', { params: { limit: 100 } }).then((r) => r.data.data.clubList as Club[]),
   members: (clubId: string) =>

@@ -10,6 +10,7 @@ export const eventListQuerySchema = z.object({
   ...paginationQueryShape,
   ids: uuidList.optional(),
   budgetPlanId: uuidList.optional(),
+  adhocRequestId: uuidList.optional(),
   createdById: uuidList.optional(),
   title: z.string().optional(),
   description: z.string().optional(),

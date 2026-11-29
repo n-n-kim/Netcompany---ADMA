@@ -129,7 +129,9 @@ export interface ReviewAnnualItem {
 
 export interface ReviewPlan {
   id: string;
-  code: string; // e.g. BP-2026-014
+  code: string; // e.g. BP-2026-014 or AH-2026-GAM-01
+  /** Round of an ad-hoc request (events only, no annual purchase) */
+  adhoc: boolean;
   club: ReviewClub;
   fiscalYear: number;
   versionNo: number;

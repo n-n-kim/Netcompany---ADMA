@@ -1,6 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
 import { BaseTimestampEntity } from 'src/common/entities/base.entity';
 import { numericTransformer } from 'src/common/transformers/numeric.transformer';
+import { AdhocRequest } from '../../adhoc-request/entities/adhoc-request.entity';
 import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
 import { User } from '../../user/entities/user.entity';
 import { SubmissionStatus, SubmitType } from '../enums/review.enum';
@@ -9,12 +10,21 @@ import { SubmissionStatus, SubmitType } from '../enums/review.enum';
 @Entity('review_submission')
 @Unique(['budgetPlanId', 'sequenceNo'])
 export class ReviewSubmission extends BaseTimestampEntity {
-  @Column({ type: 'uuid', name: 'budget_plan_id' })
-  budgetPlanId: string;
+  /** Round of a budget plan; null for a round of an ad-hoc request (exactly one is set). */
+  @Column({ type: 'uuid', name: 'budget_plan_id', nullable: true })
+  budgetPlanId: string | null;
 
   @ManyToOne(() => BudgetPlan, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'budget_plan_id' })
   budgetPlan?: BudgetPlan;
+
+  /** Round of an ad-hoc request; null for a plan round. */
+  @Column({ type: 'uuid', name: 'adhoc_request_id', nullable: true })
+  adhocRequestId: string | null;
+
+  @ManyToOne(() => AdhocRequest, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'adhoc_request_id' })
+  adhocRequest?: AdhocRequest;
 
   /** 1, 2, 3 ... per plan */
   @Column({ type: 'int', name: 'sequence_no' })

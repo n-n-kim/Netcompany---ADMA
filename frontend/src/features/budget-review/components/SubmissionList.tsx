@@ -84,7 +84,7 @@ export function SubmissionList() {
                 <span className="text-right">Action</span>
               </div>
               {data.rows.map((s) => {
-                const row = planById.get(s.budgetPlanId);
+                const row = planById.get(s.budgetPlanId ?? '');
                 return (
                   <div
                     key={s.id}

@@ -19,6 +19,9 @@ export const eventOperationQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   /** One session only (the session page); counts still cover the whole event. */
   occurrenceId: z.uuid().optional(),
+  /** Page of events (with their sessions); without it every event is returned (calendar). */
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
 });
 export type EventOperationQuery = z.infer<typeof eventOperationQuerySchema>;
 export class EventOperationQueryDto extends createZodDto(eventOperationQuerySchema) {}

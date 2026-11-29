@@ -3,7 +3,10 @@ import { SessionState } from '../../enums/session-state.enum';
 
 export type OperationEvent = {
   id: string;
-  budgetPlanId: string;
+  /** Event of the annual plan ... */
+  budgetPlanId: string | null;
+  /** ... or added during the year by an approved ad-hoc request */
+  adhocRequestId: string | null;
   clubId: string;
   title: string;
   location: string | null;
