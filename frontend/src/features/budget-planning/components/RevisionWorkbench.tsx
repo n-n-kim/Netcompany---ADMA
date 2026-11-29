@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { ArrowRight, CalendarDays, Check, ChevronRight, ClipboardList, FileClock, Lock, Package, Pencil, ShoppingCart, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ChevronRight, ClipboardList, Package, Pencil, ShoppingCart, X } from 'lucide-react';
 import { getApiErrorMessage } from '@/utils/api-error';
 import { cn } from '@/lib/utils';
 import { formatVnd } from '@/utils/format';
@@ -337,11 +337,6 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
             )}
           </div>
         </div>
-        {!isLatest && (
-          <p className="mt-2 flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-[#F7FAFA] px-3 py-2 text-[12px] text-[#4A5568]">
-            <Lock size={13} /> This is an earlier round. It is read-only: open the latest round to work on the plan.
-          </p>
-        )}
         {s.decisionNote && (
           <p className="mt-2 rounded-md border border-[#FBD38D] bg-[#FFFAF0] px-3 py-2 text-[12px] text-[#744210]">
             <strong>Chairman:</strong> {s.decisionNote}
@@ -418,7 +413,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
         <div className="p-4 pb-40 grid grid-cols-2 gap-4 items-start bg-[#F6FAFA] rounded-lg border border-[#EDF2F7]">
           <section className="flex min-w-0 flex-col gap-3">
             <h3 className="flex items-center gap-2 text-[13px] font-bold text-text-primary">
-              <FileClock size={15} /> Original
+              Original Information
             </h3>
             <WorkbenchAnnual
               mode="original"
@@ -432,7 +427,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
           </section>
           <section className="flex min-w-0 flex-col gap-3">
             <h3 className="flex items-center gap-2 text-[13px] font-bold text-text-primary">
-              <Pencil size={14} /> Current plan
+              Proposal
             </h3>
             <WorkbenchAnnual mode="current" items={liveAnnual.data ?? []} vendors={vendorMap} editable={canEditPlan} />
           </section>
@@ -489,13 +484,13 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
               <div className="grid grid-cols-2 gap-0 border-b border-[#EDF2F7]">
                 <div className="flex items-center justify-between px-4 py-3 bg-[#F7FAFA]">
                   <span className="flex items-center gap-2 text-[14px] font-bold text-text-primary">
-                    <FileClock size={15} /> Original Information
+                    Original Information
                   </span>
                   <span className="text-[11px] font-mono text-text-muted">Round {s.sequenceNo} snapshot</span>
                 </div>
                 <div className="flex items-center justify-between px-4 py-3 bg-[#F0FFF4] border-l border-[#EDF2F7]">
                   <span className="flex items-center gap-2 text-[14px] font-bold text-text-primary">
-                    <Pencil size={14} /> Proposal
+                    Proposal
                   </span>
                   <span className="text-[11px] font-mono text-[#276749]">Current plan</span>
                 </div>
@@ -734,7 +729,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
             <div className="p-4 pb-40 grid grid-cols-2 gap-4 items-start bg-[#F6FAFA] rounded-b-lg">
               <section className="flex min-w-0 flex-col gap-3">
                 <h3 className="flex items-center gap-2 text-[13px] font-bold text-text-primary">
-                  <FileClock size={15} /> Original
+                  Original Information
                 </h3>
                 <WorkbenchItems
                   mode="original"
@@ -751,7 +746,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
               </section>
               <section className="flex min-w-0 flex-col gap-3">
                 <h3 className="flex items-center gap-2 text-[13px] font-bold text-text-primary">
-                  <Pencil size={14} /> Current plan
+                  New Proposal
                 </h3>
                 {live.event ? (
                   <WorkbenchItems

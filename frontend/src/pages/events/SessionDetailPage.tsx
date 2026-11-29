@@ -330,26 +330,16 @@ function CancellationActions({
   );
 }
 
-/** Pending request, or the latest decision, under the header. */
+/** A cancellation request waiting for the board, under the header. */
 function CancellationBanner({ sessionId }: { sessionId: string }) {
   const requests = useCancellations(sessionId);
-  const latest = requests.data?.[0];
-  const names = useUserNames([latest?.requestedBy, latest?.decidedBy]);
-  if (!latest) return null;
-  const by = names.get(latest.requestedBy ?? '') ?? '…';
-  if (latest.status === 'PENDING')
-    return (
-      <div className="rounded-lg border border-[#FBD38D] bg-[#FFFAF0] px-4 py-3 text-[13px] text-[#7B341E]">
-        <b>Cancellation requested</b> by {by}: “{latest.reason}”. Waiting for the Chairman / FC.
-      </div>
-    );
-  if (latest.status === 'REJECTED')
-    return (
-      <div className="rounded-lg border border-[#E2E8F0] bg-[#F7FAFA] px-4 py-3 text-[13px] text-text-secondary">
-        The cancellation asked by {by} was <b>rejected</b> by{' '}
-        {names.get(latest.decidedBy ?? '') ?? '…'}
-        {latest.decisionNote && <>: “{latest.decisionNote}”</>}.
-      </div>
-    );
-  return null;
+  const pending = requests.data?.find((r) => r.status === 'PENDING');
+  const names = useUserNames([pending?.requestedBy]);
+  if (!pending) return null;
+  return (
+    <div className="rounded-lg border border-[#FBD38D] bg-[#FFFAF0] px-4 py-3 text-[13px] text-[#7B341E]">
+      <b>Cancellation requested</b> by {names.get(pending.requestedBy ?? '') ?? '…'}: “{pending.reason}”. Waiting
+      for the Chairman / FC.
+    </div>
+  );
 }

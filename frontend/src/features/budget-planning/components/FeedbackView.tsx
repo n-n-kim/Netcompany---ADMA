@@ -267,18 +267,6 @@ export function FeedbackView() {
             </button>
           </div>
         </div>
-        {current.submitBlocker === 'Waiting for the Chairman' && (
-          <div className="mt-3 flex items-center gap-2 rounded-md border border-[#90CDF4] bg-[#EBF8FF] px-4 py-2.5 text-[12px] text-[#2C5282]">
-            <Lock size={14} /> Round #{rows[0]?.sequenceNo} is waiting for the Chairman. Editing, resubmitting and replying are locked until the
-            Chairman answers; you can still withdraw it while the review has not started.
-          </div>
-        )}
-        {current.isAdjusting && !plan?.hasPendingAdjustment && (
-          <p className="mt-1 text-[12px] text-text-muted">
-            The plan is approved. You can still change it (add an event, fix an item…) and send the changes as an adjustment request, with or
-            without a request from the Chairman.
-          </p>
-        )}
       </div>
 
       <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm px-4">
