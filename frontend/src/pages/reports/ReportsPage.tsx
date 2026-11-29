@@ -125,7 +125,6 @@ export default function ReportsPage() {
         <div>
           <p className="text-[12px] text-text-muted">Reporting › {presentation.eyebrow}</p>
           <h1 className="mt-1 text-[24px] font-bold text-text-primary">{presentation.title}</h1>
-          <p className="mt-1 text-[13px] text-text-muted">{presentation.description}</p>
         </div>
         <div className="flex items-center gap-2">
           {report.access.canExport && (

@@ -52,7 +52,6 @@ export default function UserManagementPage() {
         <div>
           <p className="text-[12px] text-text-muted">System Administration</p>
           <h1 className="mt-1 text-[24px] font-bold text-text-primary">Users & Permissions</h1>
-          <p className="mt-1 text-[13px] text-text-muted">Provision access, assign club scope and review the permission model.</p>
         </div>
         <div className="flex rounded-md border border-[#E2E8F0] bg-white p-1">
           <ViewButton active={view === 'users'} onClick={() => setView('users')}><Users size={14} /> Users</ViewButton>

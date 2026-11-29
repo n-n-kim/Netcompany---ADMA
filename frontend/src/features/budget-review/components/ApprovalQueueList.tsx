@@ -87,10 +87,6 @@ export function ApprovalQueueList() {
         <div>
           <Breadcrumbs items={[{ label: 'Budget Review' }, { label: 'Approval Queue' }]} />
           <h1 className="text-[24px] font-bold tracking-tight text-text-primary mt-1">Approval Queue</h1>
-          <p className="text-[13px] text-text-muted mt-0.5">
-            Budget plans of every club for FY{fiscalYear} — one plan per club. Open a plan to review its events and
-            annual purchases.
-          </p>
         </div>
         <button
           type="button"

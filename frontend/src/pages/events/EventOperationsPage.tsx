@@ -213,11 +213,6 @@ export default function EventOperationsPage() {
         <div>
           <Breadcrumbs items={[{ label: 'Event Operation' }, { label: 'Events' }]} />
           <h1 className="mt-2 text-[24px] font-bold text-text-primary">Events &amp; Sessions</h1>
-          <p className="mt-1 text-[13px] text-text-muted">
-            {isReviewer
-              ? 'Every club’s approved events and how their sessions are going.'
-              : 'Your club’s approved events and their sessions.'}
-          </p>
         </div>
         <div className="flex rounded-md border border-[#E2E8F0] bg-white p-1">
           {(

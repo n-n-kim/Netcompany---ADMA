@@ -19,7 +19,7 @@ export default function ExpenseOverviewPage() {
 
   return <div className="flex flex-col gap-4">
     <div className="flex items-start justify-between gap-4">
-      <div><p className="text-[12px] text-text-muted">Expense Tracking › Overview</p><h1 className="text-[24px] font-bold text-text-primary mt-1">Expense Tracking</h1><p className="text-[13px] text-text-muted mt-1">Approved plan versus official spending, using the current planning data.</p></div>
+      <div><p className="text-[12px] text-text-muted">Expense Tracking › Overview</p><h1 className="text-[24px] font-bold text-text-primary mt-1">Expense Tracking</h1></div>
       {isClubMember && <Link to="/expenses/new"><Button><FilePlus2 size={15}/> Record expense</Button></Link>}
     </div>
 

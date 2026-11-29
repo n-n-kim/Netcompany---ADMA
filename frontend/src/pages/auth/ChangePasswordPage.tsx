@@ -15,7 +15,7 @@ export default function ChangePasswordPage() {
   const mismatch = confirm.length > 0 && newPassword !== confirm;
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5">
-      <div><p className="text-[12px] text-text-muted">Account / Security</p><h1 className="mt-1 text-[24px] font-bold">Change password</h1><p className="mt-1 text-[13px] text-text-muted">Changing your password revokes all refresh sessions and signs you in again.</p></div>
+      <div><p className="text-[12px] text-text-muted">Account / Security</p><h1 className="mt-1 text-[24px] font-bold">Change password</h1></div>
       <Card className="p-6">
         <div className="mb-5 flex items-center gap-2 text-pine-700"><ShieldCheck size={20} /><b>Account security</b></div>
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); if (!mismatch) mutation.mutate(); }}>

@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils';
 import { useRole } from '@/features/auth';
 import type { RoleName } from '@/types/planning';
 import {
-  LayoutGrid,
   CalendarDays,
   ClipboardCheck,
   CheckCircle,
@@ -45,7 +44,6 @@ const NAV: NavSection[] = [
   {
     section: '',
     items: [
-      { label: 'Overview', to: '/', icon: <LayoutGrid size={16} /> },
       // Shared by the whole system, not part of one plan
       { label: 'Vendors', to: '/vendors', icon: <Truck size={16} /> },
     ],
@@ -137,7 +135,7 @@ function NavSectionGroup({ group, onClose }: { group: NavSection; onClose?: () =
       : location.pathname.startsWith(item.to),
   );
 
-  // A group without a label (Overview, Vendors) has nothing to click on: it is always open.
+  // A group without a label (Vendors) has nothing to click on: it is always open.
   const [isOpen, setIsOpen] = useState(hasActiveChild || !hasMultiple || !group.section);
 
   return (
