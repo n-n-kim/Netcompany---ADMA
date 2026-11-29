@@ -5,6 +5,7 @@ import { useRole } from '@/features/auth';
 import { Button, ConfirmDialog } from '@/components/common/kit';
 import { apiErrorMessage } from '@/utils/api-error';
 import type { OperationEvent, OperationSession } from './api';
+import { CANCEL_CLOSED_HINT, cancelWindowClosed } from './cancel-cutoff';
 import { useCancelSession, useRequestCancellation } from './workspace-api';
 
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
@@ -26,9 +27,11 @@ export function CancelSessionButton({
   const request = useRequestCancellation(session.id);
   const [open, setOpen] = useState(false);
 
-  const upcoming = session.state === 'UPCOMING';
-  const direct = isReviewer && upcoming;
-  const ask = isClubOwner && clubId === event.clubId && upcoming && !session.pendingCancellation;
+  // shown while the session has not finished; disabled once it is less than 12 hours away
+  const open_ = session.state === 'UPCOMING' || session.state === 'ONGOING';
+  const closed = cancelWindowClosed(session, event);
+  const direct = isReviewer && open_;
+  const ask = isClubOwner && clubId === event.clubId && open_ && !session.pendingCancellation;
   if (!direct && !ask) return null;
 
   const start = hhmm(session.startTime ?? event.startTime);
@@ -44,7 +47,12 @@ export function CancelSessionButton({
 
   return (
     <>
-      <Button variant="danger" onClick={() => setOpen(true)}>
+      <Button
+        variant="danger"
+        disabled={closed}
+        title={closed ? CANCEL_CLOSED_HINT : undefined}
+        onClick={() => setOpen(true)}
+      >
         <Ban size={14} /> {direct ? 'Cancel session' : 'Request cancellation'}
       </Button>
       {open && (

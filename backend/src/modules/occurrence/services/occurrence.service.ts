@@ -1,6 +1,6 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
-import { todayVn } from 'src/common/utils/fiscal-year';
+import { assertCanStillCancel } from 'src/common/utils/session-cutoff';
 import { isChairmanOrFc } from 'src/common/utils/role';
 import { CancellationRequest } from '../../session-workspace/entities/cancellation-request.entity';
 import { CancellationStatus } from '../../session-workspace/enums/cancellation-status.enum';
@@ -30,11 +30,12 @@ export class OccurrenceService {
     if (!isChairmanOrFc(user)) throw new ForbiddenException('Only the Chairman or FC can cancel a session');
     const occurrence = await this.occurrenceRepository.findOneBy({ id });
     if (!occurrence) throw new NotFoundException('Session not found');
-    await this.access.getReadableEvent(occurrence.eventId, user).catch(() => {
+    const { event } = await this.access.getReadableEvent(occurrence.eventId, user).catch(() => {
       throw new NotFoundException('Session not found');
     });
     if (occurrence.status !== OccurrenceStatus.SCHEDULED) throw new ConflictException('Only a scheduled session can be cancelled');
-    if (occurrence.occurrenceDate < todayVn()) throw new ConflictException('A past session cannot be cancelled');
+    // only up to 12 hours before it starts
+    assertCanStillCancel(occurrence.occurrenceDate, occurrence.startTime ?? event.startTime);
 
     return this.dataSource.transaction(async (manager) => {
       occurrence.status = OccurrenceStatus.CANCELLED;

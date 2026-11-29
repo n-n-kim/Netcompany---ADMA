@@ -41,6 +41,7 @@ import { Avatars, TasksTab } from '@/features/event-operation/TasksTab';
 import { AgendaTab } from '@/features/event-operation/AgendaTab';
 import { ThreadsTab } from '@/features/event-operation/ThreadsTab';
 import { CancelSessionButton } from '@/features/event-operation/CancelSessionButton';
+import { CANCEL_CLOSED_HINT, cancelWindowClosed } from '@/features/event-operation/cancel-cutoff';
 
 const STATE: Record<SessionState, { label: string; tone: PillTone }> = {
   UPCOMING: { label: 'Upcoming', tone: 'blue' },
@@ -169,7 +170,8 @@ export default function SessionDetailPage() {
           {!session.pendingCancellation && isReviewer && <CancelSessionButton session={session} event={event} />}
           <CancellationActions
             sessionId={session.id}
-            canRequest={isClubOwner && isMember && session.state === 'UPCOMING'}
+            canRequest={isClubOwner && isMember && (session.state === 'UPCOMING' || session.state === 'ONGOING')}
+            windowClosed={cancelWindowClosed(session, event)}
             canWithdraw={isClubOwner && isMember}
             canDecide={isReviewer}
           />
@@ -220,11 +222,14 @@ function CancellationActions({
   canRequest,
   canWithdraw,
   canDecide,
+  windowClosed,
 }: {
   sessionId: string;
   canRequest: boolean;
   canWithdraw: boolean;
   canDecide: boolean;
+  /** less than 12 hours before the start: no cancelling any more */
+  windowClosed: boolean;
 }) {
   const requests = useCancellations(sessionId);
   const request = useRequestCancellation(sessionId);
@@ -255,13 +260,23 @@ function CancellationActions({
           <Button variant="outline" onClick={() => setDialog('reject')}>
             Keep session
           </Button>
-          <Button variant="danger" onClick={() => setDialog('approve')}>
+          <Button
+            variant="danger"
+            disabled={windowClosed}
+            title={windowClosed ? CANCEL_CLOSED_HINT : undefined}
+            onClick={() => setDialog('approve')}
+          >
             <Ban size={14} /> Approve cancellation
           </Button>
         </>
       )}
       {!pending && canRequest && (
-        <Button variant="danger" onClick={() => setDialog('request')} disabled={requests.isLoading}>
+        <Button
+          variant="danger"
+          onClick={() => setDialog('request')}
+          disabled={requests.isLoading || windowClosed}
+          title={windowClosed ? CANCEL_CLOSED_HINT : undefined}
+        >
           <Ban size={14} /> Request cancellation
         </Button>
       )}
