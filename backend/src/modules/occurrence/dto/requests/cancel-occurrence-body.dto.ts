@@ -2,7 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { OccurrenceStatus } from '../../enums/occurrence.enum';
 
-/** Operation phase: the board calls a scheduled session off, with the reason. */
+/** Operation phase: a scheduled session is called off, with the reason. */
 export const cancelOccurrenceSchema = z.object({
   status: z.literal(OccurrenceStatus.CANCELLED),
   note: z.string().trim().min(1).max(255),

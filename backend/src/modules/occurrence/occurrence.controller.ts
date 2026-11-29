@@ -16,7 +16,7 @@ export class OccurrenceController {
     return { message: 'Get occurrence list successfully', data: { occurrences: result.data, pagination: result.pagination } };
   }
 
-  /** Operation phase: Chairman / FC cancel an upcoming session ({ status: CANCELLED, note }). */
+  /** Operation phase: the club owner, Chairman or FC cancel an upcoming session ({ status: CANCELLED, note }). */
   @Patch(':id')
   async cancel(
     @Param('id', ParseUUIDPipe) id: string,

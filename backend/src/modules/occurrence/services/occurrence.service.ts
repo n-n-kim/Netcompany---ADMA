@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { assertCanStillCancel } from 'src/common/utils/session-cutoff';
-import { isChairmanOrFc } from 'src/common/utils/role';
+import { isChairmanOrFc, isClubOwner } from 'src/common/utils/role';
 import { CancellationRequest } from '../../session-workspace/entities/cancellation-request.entity';
 import { CancellationStatus } from '../../session-workspace/enums/cancellation-status.enum';
 import { CancelOccurrenceBody } from '../dto/requests/cancel-occurrence-body.dto';
@@ -23,16 +23,19 @@ export class OccurrenceService {
   ) {}
 
   /**
-   * Operation phase: Chairman / FC call off a session that has not happened yet.
+   * Operation phase: the club owner, Chairman or FC call off a session (12 hours before it starts at the latest).
    * A cancellation the club asked for and still waiting is closed as approved.
    */
   async cancel(id: string, body: CancelOccurrenceBody, user: UserPayload): Promise<Occurrence> {
-    if (!isChairmanOrFc(user)) throw new ForbiddenException('Only the Chairman or FC can cancel a session');
     const occurrence = await this.occurrenceRepository.findOneBy({ id });
     if (!occurrence) throw new NotFoundException('Session not found');
-    const { event } = await this.access.getReadableEvent(occurrence.eventId, user).catch(() => {
+    const { event, plan } = await this.access.getReadableEvent(occurrence.eventId, user).catch(() => {
       throw new NotFoundException('Session not found');
     });
+    // Chairman / FC, or the owner of the event's club: cancelled right away, no request
+    if (!isChairmanOrFc(user) && !(isClubOwner(user) && user.clubId === plan.clubId)) {
+      throw new ForbiddenException('Only the club owner, the Chairman or FC can cancel a session');
+    }
     if (occurrence.status !== OccurrenceStatus.SCHEDULED) throw new ConflictException('Only a scheduled session can be cancelled');
     // only up to 12 hours before it starts
     assertCanStillCancel(occurrence.occurrenceDate, occurrence.startTime ?? event.startTime);

@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Put, Body, Patch, Param, ParseUUIDPipe } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Put, Query } from '@nestjs/common';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { CoreResponse } from 'src/common/dto/response/success.response';
 import { UserPayload } from 'src/common/types/user-payload';
@@ -28,6 +28,13 @@ export class ItemSelectionController {
       message: 'Replace item selections successfully',
       data: { itemSelections: await this.selectionService.replace(body, user) },
     };
+  }
+
+  /** Uncheck one session of an item. */
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: UserPayload): Promise<void> {
+    await this.selectionService.remove(id, user);
   }
 
   @Patch(':id')

@@ -834,12 +834,10 @@ function SessionList({
                         <span
                           className={cn(
                             'inline-block rounded border px-2 py-0.5 text-[10px] font-bold tracking-wider whitespace-nowrap uppercase',
-                            s.pendingCancellation
-                              ? 'border-[#F6AD55] bg-[#FFFAF0] text-[#C05621]'
-                              : BADGE[s.state],
+                            BADGE[s.state],
                           )}
                         >
-                          {s.pendingCancellation ? 'Cancellation pending' : STATES[s.state].label}
+                          {STATES[s.state].label}
                         </span>
                       </span>
                       <span className="text-right">

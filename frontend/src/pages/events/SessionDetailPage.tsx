@@ -1,23 +1,18 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import {
   ArrowLeft,
-  Ban,
   CalendarDays,
   Clock,
   ListChecks,
   MapPin,
   MessagesSquare,
-  Undo2,
   Users,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { apiErrorMessage } from '@/utils/api-error';
 import { useRole } from '@/features/auth';
 import {
   Button,
-  ConfirmDialog,
   ErrorBlock,
   LoadingBlock,
   Pill,
@@ -30,18 +25,10 @@ import {
   useOperationClubs,
   type SessionState,
 } from '@/features/event-operation/api';
-import {
-  useCancellations,
-  useDecideCancellation,
-  useRequestCancellation,
-  useUserNames,
-  useWithdrawCancellation,
-} from '@/features/event-operation/workspace-api';
 import { Avatars, TasksTab } from '@/features/event-operation/TasksTab';
 import { AgendaTab } from '@/features/event-operation/AgendaTab';
 import { ThreadsTab } from '@/features/event-operation/ThreadsTab';
 import { CancelSessionButton } from '@/features/event-operation/CancelSessionButton';
-import { CANCEL_CLOSED_HINT, cancelWindowClosed } from '@/features/event-operation/cancel-cutoff';
 
 const STATE: Record<SessionState, { label: string; tone: PillTone }> = {
   UPCOMING: { label: 'Upcoming', tone: 'blue' },
@@ -64,7 +51,7 @@ type Tab = 'tasks' | 'agenda' | 'threads';
 export default function SessionDetailPage() {
   const { sessionId = '' } = useParams();
   const navigate = useNavigate();
-  const { user, isReviewer, isClubOwner } = useRole();
+  const { user } = useRole();
   const board = useEventOperations({ occurrenceId: sessionId });
   const event = board.data?.events[0];
   const session = board.data?.sessions[0];
@@ -117,13 +104,7 @@ export default function SessionDetailPage() {
             <span className="rounded bg-[#103633] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
               #{eventCode(event.title)}-{session.sequenceNo}
             </span>
-            {session.pendingCancellation ? (
-              <span className="rounded border border-[#F6AD55] bg-[#FFFAF0] px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#C05621] uppercase">
-                Cancellation pending
-              </span>
-            ) : (
-              <Pill tone={STATE[session.state].tone}>{STATE[session.state].label}</Pill>
-            )}
+            <Pill tone={STATE[session.state].tone}>{STATE[session.state].label}</Pill>
           </div>
           <h1
             className={cn(
@@ -167,21 +148,13 @@ export default function SessionDetailPage() {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {!session.pendingCancellation && isReviewer && <CancelSessionButton session={session} event={event} />}
-          <CancellationActions
-            sessionId={session.id}
-            canRequest={isClubOwner && isMember && (session.state === 'UPCOMING' || session.state === 'ONGOING')}
-            windowClosed={cancelWindowClosed(session, event)}
-            canWithdraw={isClubOwner && isMember}
-            canDecide={isReviewer}
-          />
+          <CancelSessionButton session={session} event={event} />
           <Button variant="outline" onClick={back}>
             <ArrowLeft size={14} /> Back
           </Button>
         </div>
       </div>
 
-      <CancellationBanner sessionId={session.id} />
 
       {/* Tabs */}
       <div className="flex gap-1 rounded-lg border border-[#EDF2F7] bg-white p-1.5">
@@ -212,151 +185,6 @@ export default function SessionDetailPage() {
       )}
       {tab === 'agenda' && <AgendaTab eventId={event.id} session={session} />}
       {tab === 'threads' && <ThreadsTab sessionId={session.id} meId={user?.id} />}
-    </div>
-  );
-}
-
-/** Request / withdraw (club owner) or approve / reject (Chairman / FC) a cancellation. */
-function CancellationActions({
-  sessionId,
-  canRequest,
-  canWithdraw,
-  canDecide,
-  windowClosed,
-}: {
-  sessionId: string;
-  canRequest: boolean;
-  canWithdraw: boolean;
-  canDecide: boolean;
-  /** less than 12 hours before the start: no cancelling any more */
-  windowClosed: boolean;
-}) {
-  const requests = useCancellations(sessionId);
-  const request = useRequestCancellation(sessionId);
-  const withdraw = useWithdrawCancellation(sessionId);
-  const decide = useDecideCancellation(sessionId);
-  const [dialog, setDialog] = useState<'request' | 'approve' | 'reject' | null>(null);
-  const pending = requests.data?.find((r) => r.status === 'PENDING');
-  const onError = (e: unknown) => toast.error(apiErrorMessage(e));
-
-  return (
-    <>
-      {pending && canWithdraw && (
-        <Button
-          variant="outline"
-          disabled={withdraw.isPending}
-          onClick={() =>
-            withdraw.mutate(pending.id, {
-              onSuccess: () => toast.success('Cancellation request withdrawn'),
-              onError,
-            })
-          }
-        >
-          <Undo2 size={14} /> Withdraw request
-        </Button>
-      )}
-      {pending && canDecide && (
-        <>
-          <Button variant="outline" onClick={() => setDialog('reject')}>
-            Keep session
-          </Button>
-          <Button
-            variant="danger"
-            disabled={windowClosed}
-            title={windowClosed ? CANCEL_CLOSED_HINT : undefined}
-            onClick={() => setDialog('approve')}
-          >
-            <Ban size={14} /> Approve cancellation
-          </Button>
-        </>
-      )}
-      {!pending && canRequest && (
-        <Button
-          variant="danger"
-          onClick={() => setDialog('request')}
-          disabled={requests.isLoading || windowClosed}
-          title={windowClosed ? CANCEL_CLOSED_HINT : undefined}
-        >
-          <Ban size={14} /> Request cancellation
-        </Button>
-      )}
-
-      {dialog === 'request' && (
-        <ConfirmDialog
-          title="Request cancellation"
-          message="The Chairman or FC decides. The session stays scheduled until then."
-          requireNote="required"
-          notePlaceholder="Why should this session be cancelled?"
-          confirmLabel="Send request"
-          danger
-          busy={request.isPending}
-          onCancel={() => setDialog(null)}
-          onConfirm={(reason) =>
-            request.mutate(reason, {
-              onSuccess: () => {
-                toast.success('Cancellation requested');
-                setDialog(null);
-              },
-              onError,
-            })
-          }
-        />
-      )}
-      {(dialog === 'approve' || dialog === 'reject') && pending && (
-        <ConfirmDialog
-          title={dialog === 'approve' ? 'Approve cancellation' : 'Keep the session'}
-          message={
-            <>
-              <p>
-                Reason given: <i>“{pending.reason}”</i>
-              </p>
-              <p className="mt-2">
-                {dialog === 'approve'
-                  ? 'The session becomes Cancelled and its budget is no longer counted.'
-                  : 'The request is rejected; the session stays scheduled.'}
-              </p>
-            </>
-          }
-          requireNote={dialog === 'reject' ? 'required' : 'optional'}
-          notePlaceholder={
-            dialog === 'reject' ? 'Tell the club why it goes ahead' : 'Note (optional)'
-          }
-          confirmLabel={dialog === 'approve' ? 'Cancel session' : 'Reject request'}
-          danger={dialog === 'approve'}
-          busy={decide.isPending}
-          onCancel={() => setDialog(null)}
-          onConfirm={(note) =>
-            decide.mutate(
-              {
-                id: pending.id,
-                status: dialog === 'approve' ? 'APPROVED' : 'REJECTED',
-                decisionNote: note,
-              },
-              {
-                onSuccess: () => {
-                  toast.success(dialog === 'approve' ? 'Session cancelled' : 'Request rejected');
-                  setDialog(null);
-                },
-                onError,
-              },
-            )
-          }
-        />
-      )}
-    </>
-  );
-}
-
-/** A cancellation request waiting for the board, under the header. */
-function CancellationBanner({ sessionId }: { sessionId: string }) {
-  const requests = useCancellations(sessionId);
-  const pending = requests.data?.find((r) => r.status === 'PENDING');
-  const names = useUserNames([pending?.requestedBy]);
-  if (!pending) return null;
-  return (
-    <div className="rounded-lg border border-[#FBD38D] bg-[#FFFAF0] px-4 py-3 text-[13px] text-[#7B341E]">
-      <b>Cancellation requested</b> by {names.get(pending.requestedBy ?? '') ?? '…'}: “{pending.reason}”. Waiting
-      for the Chairman / FC.
     </div>
   );
 }

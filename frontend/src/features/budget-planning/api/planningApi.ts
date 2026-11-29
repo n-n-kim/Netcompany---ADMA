@@ -161,6 +161,14 @@ export const planningApi = {
   createItem: (eventId: string, body: ItemInput) => http.post('/items', { eventId, ...body }).then((r) => r.data.data.item as Item),
   updateItem: (id: string, body: Partial<ItemInput>) => http.patch(`/items/${id}`, body).then((r) => r.data.data.item as Item),
   deleteItem: (id: string) => http.delete(`/items/${id}`),
+  /** "This session only": the item leaves the session, a changed copy takes its place */
+  detachItem: (id: string, occurrenceId: string, changes: Partial<ItemInput>) =>
+    http.post(`/items/${id}/detach`, { occurrenceId, ...changes }).then((r) => r.data.data.item as Item),
+  /** uncheck one session of an item */
+  removeSelection: (selectionId: string) => http.delete(`/item-selections/${selectionId}`),
+  /** the quantity of one session (null = the item quantity) */
+  updateSelection: (selectionId: string, quantityOverride: number | null) =>
+    http.patch(`/item-selections/${selectionId}`, { quantityOverride }),
   selections: (itemIds: string[]) =>
     itemIds.length
       ? http.get('/item-selections', { params: { itemId: itemIds.join(',') } }).then((r) => r.data.data.itemSelections as ItemSelection[])
