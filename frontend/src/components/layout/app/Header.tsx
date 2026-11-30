@@ -43,11 +43,14 @@ function DropdownItem({ icon, label, onClick, danger }: DropdownItemProps) {
 
 /* ── Props ───────────────────────────────────────────── */
 interface HeaderProps {
-  onMenuToggle: () => void;
+  /** mobile sidebar toggle; omitted on pages without a sidebar (home) */
+  onMenuToggle?: () => void;
+  /** shown on the left (the home page puts the logo there) */
+  leading?: React.ReactNode;
 }
 
 /* ── Component ───────────────────────────────────────── */
-export function Header({ onMenuToggle }: HeaderProps) {
+export function Header({ onMenuToggle, leading }: HeaderProps) {
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const { signOut, isPending: signingOut } = useLogout();
@@ -62,6 +65,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
     <header className="h-14 min-h-14 bg-white border-b border-border-default flex items-center px-4 gap-3 sticky top-0 z-20 shrink-0">
 
       {/* ── Hamburger — mobile only ── */}
+      {onMenuToggle && (
       <button
         onClick={onMenuToggle}
         className={cn(
@@ -74,6 +78,8 @@ export function Header({ onMenuToggle }: HeaderProps) {
       >
         <Menu size={18} />
       </button>
+      )}
+      {leading}
 
       {/* ── Spacer ── */}
       <div className="flex-1" />

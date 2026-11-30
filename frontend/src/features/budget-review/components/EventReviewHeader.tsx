@@ -47,7 +47,7 @@ export function EventReviewHeader({
         <div>
           <Breadcrumbs
             items={[
-              { label: 'Budget Review' },
+              { label: plan.adhoc ? 'Event Operation' : 'Budget Review' },
               { label: queueLabel(plan), to: reviewBase(plan) },
               { label: plan.code, to: `${reviewBase(plan)}/${plan.id}` },
               ...(crumb

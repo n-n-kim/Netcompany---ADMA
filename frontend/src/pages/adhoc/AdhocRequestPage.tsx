@@ -101,7 +101,7 @@ export default function AdhocRequestPage() {
         <div className="min-w-0">
           <Breadcrumbs
             items={[
-              { label: 'Budget Planning' },
+              { label: 'Event Operation' },
               { label: 'Ad-hoc Plan', to: '/planning/adhoc' },
               { label: r.code },
             ]}

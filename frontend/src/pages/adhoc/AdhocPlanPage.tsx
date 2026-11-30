@@ -46,7 +46,7 @@ export default function AdhocPlanPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <Breadcrumbs items={[{ label: 'Budget Planning' }, { label: 'Ad-hoc Plan' }]} />
+          <Breadcrumbs items={[{ label: 'Event Operation' }, { label: 'Ad-hoc Plan' }]} />
           <h1 className="mt-2 flex items-center gap-2 text-[24px] font-bold text-text-primary">
             Ad-hoc Plan
             {operating && (

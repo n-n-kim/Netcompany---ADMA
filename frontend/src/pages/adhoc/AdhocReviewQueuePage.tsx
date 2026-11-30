@@ -39,7 +39,7 @@ export default function AdhocReviewQueuePage() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Breadcrumbs items={[{ label: 'Budget Review' }, { label: 'Ad-hoc Plan Review' }]} />
+        <Breadcrumbs items={[{ label: 'Event Operation' }, { label: 'Ad-hoc Plan Review' }]} />
         <h1 className="mt-2 text-[24px] font-bold text-text-primary">Ad-hoc Plan Review</h1>
       </div>
 

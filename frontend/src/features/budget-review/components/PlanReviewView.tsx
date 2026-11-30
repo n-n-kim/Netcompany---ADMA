@@ -499,7 +499,7 @@ export function PlanReviewView({ planId }: { planId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs items={[{ label: 'Budget Review' }, { label: queueLabel(plan), to: reviewBase(plan) }, { label: plan.code }]} />
+      <Breadcrumbs items={[{ label: plan.adhoc ? 'Event Operation' : 'Budget Review' }, { label: queueLabel(plan), to: reviewBase(plan) }, { label: plan.code }]} />
 
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">

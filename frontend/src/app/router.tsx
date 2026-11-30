@@ -28,10 +28,11 @@ export const router = createBrowserRouter([
       {
         element: <ProtectedRoute />,
         children: [
+          // Home: the app launcher, without the sidebar
+          { path: '/', lazy: page(() => import('@/pages/HomePage')) },
           {
             element: <AppLayout />,
             children: [
-              { path: '/', lazy: page(() => import('@/pages/HomePage')) },
               { path: '/account/security', lazy: page(() => import('@/pages/auth/ChangePasswordPage')) },
 
               {
