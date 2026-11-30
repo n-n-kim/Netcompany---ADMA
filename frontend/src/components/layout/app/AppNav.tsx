@@ -96,15 +96,19 @@ export function TopNav() {
             end={item.to === '/planning/budget'}
             className={({ isActive }) =>
               cn(
-                'flex h-full shrink-0 items-center gap-2 px-4 text-[13px] font-medium whitespace-nowrap no-underline transition-colors',
+                'flex h-full shrink-0 items-center gap-2 px-4 whitespace-nowrap no-underline transition-colors',
                 isActive
-                  ? 'font-semibold text-[#164844]'
-                  : 'text-text-secondary hover:text-[#164844]',
+                  ? 'text-[14.5px] font-bold text-[#164844]'
+                  : 'text-[13px] font-medium text-text-secondary hover:text-[#164844]',
               )
             }
           >
-            <Icon size={15} className="shrink-0" />
-            {item.label}
+            {({ isActive }) => (
+              <>
+                <Icon size={isActive ? 17 : 15} strokeWidth={isActive ? 2.5 : 2} className="shrink-0" />
+                {item.label}
+              </>
+            )}
           </NavLink>
         );
       })}

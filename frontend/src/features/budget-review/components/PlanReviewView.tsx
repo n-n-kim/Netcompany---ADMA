@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { useReviewItems, useSubmission } from '../api/useReview';
+import { locateReviewItem } from './CommentLink';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
@@ -480,6 +482,27 @@ export function PlanReviewView({ planId }: { planId: string }) {
   const [commentsFor, setCommentsFor] = useState<ReviewAnnualItem | null>(null);
   const [note, setNote] = useState('');
 
+  // ?comment=<reviewItemId> (comment notification): open the thread where it lives
+  const [params, setParams] = useSearchParams();
+  const threadId = params.get('comment');
+  const linkSubmission = useSubmission(threadId ? planId : undefined);
+  const linkItems = useReviewItems(threadId ? planId : undefined);
+  useEffect(() => {
+    if (!threadId || !entry || !linkItems.data || !linkSubmission.data) return;
+    const item = linkItems.data.find((i) => i.id === threadId);
+    const place = item ? locateReviewItem(linkSubmission.data.snapshot, item) : { kind: 'plan' as const };
+    if (place.kind === 'event') {
+      navigate(`${reviewBase(entry.plan)}/${entry.plan.id}/events/${place.eventId}${place.itemId ? '/budget' : ''}?comment=${threadId}`, { replace: true });
+      return;
+    }
+    params.delete('comment');
+    setParams(params, { replace: true });
+    if (place.kind === 'annual') {
+      setTab('annual');
+      setCommentsFor(entry.plan.annualPurchases.find((a) => a.id === place.id) ?? null);
+    }
+  }, [threadId, entry, linkItems.data, linkSubmission.data, navigate, params, setParams]);
+
   if (isLoading) return <p className="py-16 text-center text-[13px] text-text-muted">Loading…</p>;
   if (!entry) {
     return <p className="py-16 text-center text-[13px] text-text-muted">This submission does not exist.</p>;
@@ -499,17 +522,20 @@ export function PlanReviewView({ planId }: { planId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs items={[{ label: plan.adhoc ? 'Event Operation' : 'Budget Review' }, { label: queueLabel(plan), to: reviewBase(plan) }, { label: plan.code }]} />
+      <Breadcrumbs
+        items={[
+          { label: plan.adhoc ? 'Event Operation' : 'Budget Review' },
+          { label: queueLabel(plan), to: reviewBase(plan) },
+          { label: plan.code },
+          { label: `Round #${plan.versionNo} · ${typeLabel}` },
+        ]}
+      />
 
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3">
-          <span className={cn('size-2.5 rounded-full', locked ? 'bg-[#38A169]' : 'bg-[#E53E3E]')} />
           <h1 className="text-[22px] font-bold tracking-tight text-text-primary">{plan.club.name}</h1>
-          <QueueStatusBadge status={status} />
-          <span className="text-[12px] text-text-muted">
-            <span className="font-mono">{plan.code}</span> · FY{plan.fiscalYear} · Round #{plan.versionNo} · {typeLabel}
-          </span>
+          <QueueStatusBadge status={status} variant="badge" />
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -584,37 +610,6 @@ export function PlanReviewView({ planId }: { planId: string }) {
           ))}
         </div>
       </div>
-
-      {locked && (
-        <div
-          className={cn(
-            'rounded-md px-4 py-3 text-[13px] border',
-            status === 'APPROVED'
-              ? 'bg-[#F0FFF4] border-[#C6F6D5] text-[#276749]'
-              : status === 'REJECTED'
-                ? 'bg-[#FFF5F5] border-[#FED7D7] text-[#9B2C2C]'
-                : 'bg-[#F7FAFA] border-[#E2E8F0] text-[#4A5568]',
-          )}
-        >
-          {status === 'APPROVED'
-            ? 'This submission is approved. It is read-only.'
-            : status === 'REJECTED'
-              ? plan.submitType === 'ADDITION'
-                ? 'This adjustment request was rejected: the plan went back to its approved version.'
-                : 'This submission was rejected.'
-              : status === 'CHANGES_REQUESTED'
-                ? 'Change requests were sent to the club. Waiting for the resubmission.'
-                : entry.submission.status === 'WITHDRAWN'
-                  ? 'The club withdrew this submission.'
-                  : 'Read-only: only the Chairman reviews submissions.'}
-          {plan.decisionNote && (
-            <>
-              <br />
-              <strong>Decision note:</strong> {plan.decisionNote}
-            </>
-          )}
-        </div>
-      )}
 
       {/* Tabs */}
       <div className="flex items-center gap-1 border-b border-[#EDF2F7]">

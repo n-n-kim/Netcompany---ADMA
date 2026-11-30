@@ -6,6 +6,7 @@ import { getApiErrorMessage } from '@/utils/api-error';
 import { planningApi, type VendorInput } from '../api/planningApi';
 import { usePlanningMutation, useVendors } from '../api/usePlanning';
 import { VendorsTab } from './VendorsTab';
+import { Breadcrumbs } from '@/components/common/kit';
 
 /**
  * Vendors page (sidebar). A club sees and manages only its own vendors (plus the shared ones the board added);
@@ -40,7 +41,7 @@ export function VendorsView() {
   return (
     <div className="flex flex-col gap-4 -m-6 min-h-[calc(100vh-56px)]">
       <div className="px-6 pt-5 pb-3 bg-white border-b border-[#EDF2F7]">
-        <p className="text-[11px] text-text-muted tracking-wide">{isBoard ? 'Vendors · every club' : 'Vendors · your club'}</p>
+        <Breadcrumbs items={[{ label: 'Vendors' }, { label: isBoard ? 'Every club' : 'Your club' }]} />
         <div className="flex items-end justify-between mt-1 gap-3">
           <h1 className="text-[22px] font-bold tracking-tight text-text-primary">
             Vendors <span className="text-[16px] font-medium text-text-muted">({vendors.data?.length ?? 0})</span>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { ArrowRight, ChevronRight, FilePenLine, Lock, MessageSquare, ScrollText, Send, Undo2 } from 'lucide-react';
+import { ArrowRight, ChevronRight, FilePenLine, Lock, MessageSquare, ScrollText, Undo2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { apiErrorMessage } from '@/utils/api-error';
 import { formatDateTime, formatVnd } from '@/utils/format';
@@ -19,7 +19,6 @@ import {
 import type { ReviewItem, ReviewSubmission, SubmissionStatus } from '@/types/planning';
 import { useCurrentPlan } from '../hooks/useCurrentPlan';
 import { StatusBadge } from './StatusBadge';
-import { useSubmitPlanNow } from '../hooks/useSubmitPlanNow';
 import { PaginationBar } from './PaginationBar';
 import type { Pagination } from '@/types/planning';
 
@@ -228,7 +227,6 @@ export function FeedbackView() {
   const changesRound = useSubmissions({ budgetPlanId: plan?.id, status: 'CHANGES_REQUESTED', page: 1, limit: 1 }, Boolean(plan));
   const withdraw = useWithdraw();
   const [tab, setTab] = useState<'submissions' | 'comments'>('submissions');
-  const submit = useSubmitPlanNow();
 
   const rows = useMemo(() => submissions.data?.rows ?? [], [submissions.data]);
   // The round to discuss: the last one with change requests, else the latest.
@@ -240,8 +238,6 @@ export function FeedbackView() {
         ? 'Adjustment Request (approved plan)'
         : 'Submissions';
 
-  const sendLabel = current.submitKind === 'RESUBMIT' ? 'Send fixes to Chairman' : current.submitKind === 'ADDITION' ? 'Send adjustment to Chairman' : 'Submit plan to Chairman';
-
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -250,9 +246,9 @@ export function FeedbackView() {
             Club budget plan
           </Link>
           <ChevronRight size={12} className="opacity-60" />
-          <span>Budget Adjustment</span>
+          <span className="font-mono font-semibold text-text-primary">Budget Adjustment</span>
           <ChevronRight size={12} className="opacity-60" />
-          <span className="flex items-center gap-1.5 font-semibold text-text-primary">
+          <span className="flex items-center gap-1.5 font-mono font-semibold text-text-primary">
             {plan?.status === 'CHANGES_REQUESTED' && <span className="size-1.5 rounded-full bg-[#E53E3E]" />}
             {crumb}
           </span>
@@ -278,15 +274,6 @@ export function FeedbackView() {
               className="flex items-center gap-2 px-4 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] disabled:bg-[#A0AEC0] disabled:cursor-not-allowed"
             >
               <FilePenLine size={14} /> Edit the plan
-            </button>
-            <button
-              type="button"
-              onClick={() => plan && submit.send(plan.id, current.submitKind)}
-              disabled={!current.canSubmit || submit.isPending}
-              title={current.submitBlocker ?? undefined}
-              className="flex items-center gap-2 px-4 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] disabled:bg-[#A0AEC0] disabled:cursor-not-allowed"
-            >
-              <Send size={14} /> {sendLabel}
             </button>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { repositoryProvider } from 'src/common/repository/repository.provider';
 import { AnnualPurchaseItem } from '../annual-purchase/entities/annual-purchase-item.entity';
 import { BudgetPlanModule } from '../budget-plan/budget-plan.module';
+import { NotificationModule } from '../notification/notification.module';
 import { BudgetPlan } from '../budget-plan/entities/budget-plan.entity';
 import { Club } from '../club/entities/club.entity';
 import { Event } from '../event/entities/event.entity';
@@ -26,6 +27,7 @@ import { ReviewSubmissionService } from './services/review-submission.service';
     TypeOrmModule.forFeature([
       AdhocRequest,ReviewSubmission, ReviewItem, ReviewComment, BudgetPlan, FiscalYear, Club, Event, Item, AnnualPurchaseItem]),
     BudgetPlanModule,
+    NotificationModule,
   ],
   controllers: [ReviewSubmissionController, ReviewItemController, ReviewCommentController, ReviewQueueController],
   providers: [

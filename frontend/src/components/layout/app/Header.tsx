@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Bell, ChevronDown, KeyRound, LogOut, User, Menu } from 'lucide-react';
+import { ChevronDown, KeyRound, LogOut, User, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useLogout } from '@/features/auth';
+import { NotificationBell } from '@/features/notification/NotificationBell';
 
 /* ── Helpers ─────────────────────────────────────────── */
 function getInitials(name: string) {
@@ -55,7 +56,6 @@ export function Header({ onMenuToggle, leading }: HeaderProps) {
   const navigate = useNavigate();
   const { signOut, isPending: signingOut } = useLogout();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const notifCount = 3;
 
 
   const displayName = user?.name ?? 'Guest';
@@ -84,20 +84,8 @@ export function Header({ onMenuToggle, leading }: HeaderProps) {
       {/* ── Spacer ── */}
       <div className="flex-1" />
 
-      {/* ── Notification Bell ── */}
-      <button
-        className={cn(
-          'relative size-9 rounded-md flex items-center justify-center shrink-0',
-          'bg-transparent border border-border-default text-text-secondary',
-          'transition-all duration-150 cursor-pointer',
-          'hover:bg-surface-canvas hover:border-primary',
-        )}
-      >
-        <Bell size={15} />
-        {notifCount > 0 && (
-          <span className="absolute top-[5px] right-[5px] size-2 rounded-full bg-priority-high border-[1.5px] border-white" />
-        )}
-      </button>
+      {/* ── Notifications (this account only) ── */}
+      <NotificationBell />
 
       {/* ── User Menu ── */}
       <div className="relative shrink-0">

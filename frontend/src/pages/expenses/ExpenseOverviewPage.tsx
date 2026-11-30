@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { AlertCircle, FilePlus2, Receipt, WalletCards } from 'lucide-react';
 import { useRole } from '@/features/auth';
 import { useExpenseDashboard } from '@/features/expenses';
-import { Button, Card, EmptyBlock, ErrorBlock, LoadingBlock, Pill, ProgressBar, Vnd } from '@/components/common/kit';
+import { Breadcrumbs, Button, Card, EmptyBlock, ErrorBlock, LoadingBlock, Pill, ProgressBar, Vnd } from '@/components/common/kit';
 
 const tone = (status: string) => status === 'APPROVED' ? 'green' : status === 'PENDING_REVIEW' ? 'amber' : status === 'REJECTED' ? 'red' : 'gray';
 
@@ -19,7 +19,7 @@ export default function ExpenseOverviewPage() {
 
   return <div className="flex flex-col gap-4">
     <div className="flex items-start justify-between gap-4">
-      <div><p className="text-[12px] text-text-muted">Expense Tracking › Overview</p><h1 className="text-[24px] font-bold text-text-primary mt-1">Expense Tracking</h1></div>
+      <div><Breadcrumbs items={[{ label: 'Expense Tracking' }, { label: 'Overview' }]} /><h1 className="text-[24px] font-bold text-text-primary mt-1">Expense Tracking</h1></div>
       {isClubMember && <Link to="/expenses/new"><Button><FilePlus2 size={15}/> Record expense</Button></Link>}
     </div>
 
