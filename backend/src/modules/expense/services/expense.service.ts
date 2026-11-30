@@ -29,6 +29,7 @@ import { ExpenseInvoice } from '../entities/expense-invoice.entity';
 import { ExpenseStatus } from '../enums/expense-status.enum';
 import { ExpenseInvoiceItemRepository } from '../repositories/expense-invoice-item.repository';
 import { ExpenseInvoiceRepository } from '../repositories/expense-invoice.repository';
+import { NotificationService } from '../../notification/services/notification.service';
 
 @Injectable()
 export class ExpenseService {
@@ -48,6 +49,7 @@ export class ExpenseService {
     @InjectRepository(ItemSelection) private readonly selectionRepository: Repository<ItemSelection>,
     @InjectRepository(FiscalYear) private readonly fiscalYearRepository: Repository<FiscalYear>,
     private readonly planData: PlanDataService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   async findAll(query: ExpenseInvoiceListQuery, user: UserPayload): Promise<PaginationResult<ExpenseInvoice>> {
@@ -132,7 +134,9 @@ export class ExpenseService {
     const invoice = await this.findOne(id, user);
     this.ensureEditor(invoice, user);
     if (![ExpenseStatus.DRAFT, ExpenseStatus.REJECTED].includes(invoice.status)) throw new ConflictException('Invoice is not ready to submit');
-    return this.transition(invoice, ExpenseStatus.PENDING_REVIEW, user, null);
+    const submitted = await this.transition(invoice, ExpenseStatus.PENDING_REVIEW, user, null);
+    await this.notificationService.onExpenseSubmitted(submitted, user);
+    return submitted;
   }
 
   async approve(id: string, user: UserPayload): Promise<ExpenseInvoice> {

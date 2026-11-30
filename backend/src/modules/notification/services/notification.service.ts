@@ -12,6 +12,7 @@ import { ReviewComment } from '../../review/entities/review-comment.entity';
 import { ReviewSubmission } from '../../review/entities/review-submission.entity';
 import { SubmissionStatus, SubmitType } from '../../review/enums/review.enum';
 import { User } from '../../user/entities/user.entity';
+import type { ExpenseInvoice } from '../../expense/entities/expense-invoice.entity';
 import { NotificationListQuery } from '../dto/queries/notification-list-query.dto';
 import { Notification } from '../entities/notification.entity';
 import { NotificationType } from '../enums/notification-type.enum';
@@ -80,6 +81,20 @@ export class NotificationService {
         title: s.title ? `${s.clubName} ${kind} the ad-hoc event ${s.code}` : `${s.clubName} ${kind} ${s.code}`,
         body: s.title ?? `Round #${submission.sequenceNo}`,
         link: s.boardLink,
+      });
+    });
+  }
+
+  /** A club submitted an expense invoice: every active Financial Controller. */
+  async onExpenseSubmitted(invoice: ExpenseInvoice, actor: UserPayload): Promise<void> {
+    await this.safely(async () => {
+      const club = await this.clubRepository.findOneBy({ id: invoice.clubId });
+      const recipients = await this.usersWith({ roleName: RoleName.FINANCIAL_CONTROLLER });
+      await this.send(recipients, actor.userId, {
+        type: NotificationType.EXPENSE_SUBMITTED,
+        title: `${club?.name ?? 'A club'} submitted an expense invoice`,
+        body: `${invoice.invoiceNumber} · ${invoice.vendorName}`,
+        link: `/expenses/${invoice.id}`,
       });
     });
   }

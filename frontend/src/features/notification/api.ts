@@ -3,7 +3,7 @@ import { http } from '@/lib/axios';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { Pagination } from '@/types/planning';
 
-export type NotificationType = 'SUBMITTED' | 'REVIEWED' | 'COMMENT';
+export type NotificationType = 'SUBMITTED' | 'REVIEWED' | 'COMMENT' | 'EXPENSE_SUBMITTED';
 
 export interface AppNotification {
   id: string;

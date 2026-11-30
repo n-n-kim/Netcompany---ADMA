@@ -4,7 +4,7 @@ import type { ExpenseDashboard, ExpenseInvoice, ExpenseLine, ExpenseReference } 
 export const expenseKeys = { all: ['expenses'] as const, dashboard: (id?: string, page = 1, fiscalYearId?: string) => ['expenses', 'dashboard', id ?? 'all', fiscalYearId ?? 'current', page] as const, invoice: (id: string) => ['expenses', 'invoice', id] as const, reference: (id: string) => ['expenses', 'reference', id] as const };
 
 export const expenseApi = {
-  dashboard: (budgetPlanId?: string, page = 1, fiscalYearId?: string) => http.get('/expense-dashboard', { params: { ...(budgetPlanId ? { budgetPlanId } : {}), ...(fiscalYearId ? { fiscalYearId } : {}), page, limit: 10 } }).then((r) => r.data.data.dashboard as ExpenseDashboard),
+  dashboard: (budgetPlanId?: string, page = 1, fiscalYearId?: string) => http.get('/expense-dashboard', { params: { ...(budgetPlanId ? { budgetPlanId } : {}), ...(fiscalYearId ? { fiscalYearId } : {}), page, limit: 5 } }).then((r) => r.data.data.dashboard as ExpenseDashboard),
   reference: (planId: string) => http.get(`/expense-reference/${planId}`).then((r) => r.data.data.reference as ExpenseReference),
   invoice: (id: string) => http.get(`/expense-invoices/${id}`).then((r) => r.data.data as { invoice: ExpenseInvoice; items: ExpenseLine[]; history: Array<{ id: string; eventType: string; note: string | null; createdAt: string }> }),
   create: (body: { budgetPlanId: string; invoiceNumber: string; invoiceDate: string; vendorName: string; description?: string | null; note?: string | null; items: ExpenseLine[] }) => http.post('/expense-invoices', body).then((r) => r.data.data.invoice as ExpenseInvoice),

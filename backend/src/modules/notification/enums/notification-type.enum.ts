@@ -5,4 +5,6 @@ export enum NotificationType {
   REVIEWED = 'REVIEWED',
   /** a new message on a submission */
   COMMENT = 'COMMENT',
+  /** a club submitted an expense invoice for financial review */
+  EXPENSE_SUBMITTED = 'EXPENSE_SUBMITTED',
 }

@@ -19,9 +19,10 @@ import { ExpenseDashboardController, ExpenseInvoiceController, ExpenseReferenceC
 import { ExpenseInvoiceItemRepository } from './repositories/expense-invoice-item.repository';
 import { ExpenseInvoiceRepository } from './repositories/expense-invoice.repository';
 import { ExpenseService } from './services/expense.service';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ExpenseInvoice, ExpenseInvoiceItem, ExpenseHistory, BudgetPlan, Club, User, Item, Event, ItemCategory, AnnualPurchaseItem, Occurrence, ItemSelection, FiscalYear]), PlanAccessModule],
+  imports: [TypeOrmModule.forFeature([ExpenseInvoice, ExpenseInvoiceItem, ExpenseHistory, BudgetPlan, Club, User, Item, Event, ItemCategory, AnnualPurchaseItem, Occurrence, ItemSelection, FiscalYear]), PlanAccessModule, NotificationModule],
   controllers: [ExpenseInvoiceController, ExpenseDashboardController, ExpenseReferenceController],
   providers: [repositoryProvider(ExpenseInvoiceRepository, ExpenseInvoice), repositoryProvider(ExpenseInvoiceItemRepository, ExpenseInvoiceItem), ExpenseService],
   exports: [ExpenseService],

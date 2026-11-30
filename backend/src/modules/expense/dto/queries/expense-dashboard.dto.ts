@@ -7,7 +7,7 @@ export const expenseDashboardSchema = z.object({
   fiscalYearId: z.uuid().optional(),
   /** page of the event table (summary, categories and plans always cover the whole scope) */
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(10),
+  limit: z.coerce.number().int().min(1).max(100).default(5),
 });
 export type ExpenseDashboardQuery = z.infer<typeof expenseDashboardSchema>;
 export class ExpenseDashboardDto extends createZodDto(expenseDashboardSchema) {}
