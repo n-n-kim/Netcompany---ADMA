@@ -307,7 +307,7 @@ function MetricCard({ label, amount, hint, icon, progress, danger }: { label: st
     <Card className="p-4">
       <div className="flex items-center justify-between"><p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">{label}</p><span className="text-[#4A6B68]">{icon}</span></div>
       <p className={`mt-2 text-[21px] font-bold ${danger ? 'text-[#C53030]' : 'text-text-primary'}`}><Vnd amount={amount} /></p>
-      {progress !== undefined && <ProgressBar value={progress} tone={progress > 100 ? 'amber' : 'green'} className="mt-2" />}
+      {progress !== undefined && <ProgressBar value={progress} tone={progress > 100 ? 'red' : 'green'} className="mt-2" />}
       <p className="mt-1 text-[11px] text-text-muted">{hint}</p>
     </Card>
   );
@@ -331,7 +331,7 @@ function BreakdownTable({ rows, view }: { rows: ReportBreakdownRow[]; view: Brea
               <td className="px-5"><Vnd amount={entry.budget} /></td>
               <td className="px-5"><Vnd amount={entry.actual} /></td>
               <td className={`px-5 ${entry.remaining < 0 ? 'text-[#C53030]' : ''}`}><Vnd amount={entry.remaining} /></td>
-              <td className="min-w-44 px-5"><div className="flex items-center gap-3"><span className="w-10 font-mono">{Math.round(entry.utilization)}%</span><ProgressBar value={entry.utilization} tone={entry.utilization > 100 ? 'amber' : 'green'} className="flex-1" /></div></td>
+              <td className="min-w-44 px-5"><div className="flex items-center gap-3"><span className="w-10 font-mono">{Math.round(entry.utilization)}%</span><ProgressBar value={entry.utilization} tone={entry.utilization > 100 ? 'red' : 'green'} className="flex-1" /></div></td>
             </tr>
           ))}
         </tbody>
