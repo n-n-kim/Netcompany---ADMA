@@ -78,6 +78,17 @@ export class ItemSelectionService {
     });
   }
 
+  /** Uncheck one session of an item (the item stays for its other sessions). */
+  async remove(id: string, user: UserPayload): Promise<void> {
+    const selection = await this.selectionRepository.findOneBy({ id });
+    if (!selection) throw new NotFoundException('Item selection not found');
+    const item = await this.writableItem(selection.itemId, user);
+    await this.dataSource.transaction(async (manager) => {
+      await manager.getRepository(ItemSelection).delete({ id });
+      await this.touchItem(manager, item);
+    });
+  }
+
   private async writableItem(itemId: string, user: UserPayload): Promise<Item> {
     const item = await this.itemRepository.findOneBy({ id: itemId });
     if (!item) throw new NotFoundException('Item not found');

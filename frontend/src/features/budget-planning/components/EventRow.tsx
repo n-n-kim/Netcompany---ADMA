@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import type { ApprovalState } from '@/types/planning';
 import type { BudgetEvent, CalendarSession } from '../types';
 import { VndAmount } from './VndAmount';
+import { SessionItemsDialog } from './SessionItemsDialog';
 
 // Expand | Name | Frequency | Participants | Occurrences | Start date | End date | Status | Total budget | Actions
 // The name takes a share like the other columns and wraps when long.
@@ -37,6 +38,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
 /** Month calendar of the event: each session sits on its date with its time and budget. */
 function EventCalendar({ event }: { event: BudgetEvent }) {
   const navigate = useNavigate();
+  // a session clicked: its budget items open in a dialog
+  const [openSession, setOpenSession] = useState<CalendarSession | null>(null);
   const byDate = useMemo(() => {
     const map = new Map<string, CalendarSession[]>();
     for (const s of event.sessions) map.set(s.date, [...(map.get(s.date) ?? []), s]);
@@ -129,6 +132,8 @@ function EventCalendar({ event }: { event: BudgetEvent }) {
                 {list.map((s) => (
                   <div
                     key={s.id}
+                    role={s.skipped ? undefined : 'button'}
+                    onClick={s.skipped ? undefined : () => setOpenSession(s)}
                     title={
                       s.skipped
                         ? 'Excluded: not held, costs nothing'
@@ -136,6 +141,7 @@ function EventCalendar({ event }: { event: BudgetEvent }) {
                     }
                     className={cn(
                       'rounded px-1.5 py-1 text-[10px] leading-tight',
+                      !s.skipped && 'cursor-pointer hover:ring-2 hover:ring-[#68D391]',
                       s.skipped
                         ? 'border border-dashed border-[#CBD5E0] text-[#A0AEC0] line-through'
                         : s.extra
@@ -153,6 +159,15 @@ function EventCalendar({ event }: { event: BudgetEvent }) {
             );
           })}
         </div>
+
+        {openSession && (
+          <SessionItemsDialog
+            eventId={event.id}
+            participants={event.participants}
+            session={openSession}
+            onClose={() => setOpenSession(null)}
+          />
+        )}
 
         {/* Legend */}
         <div className="flex items-center gap-4 px-4 py-2 border-t border-[#EDF2F7] text-[11px] text-text-muted">

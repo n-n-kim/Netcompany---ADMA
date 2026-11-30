@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { ArrowRight, CalendarDays, Check, ChevronRight, ClipboardList, FileClock, Lock, Package, Pencil, ShoppingCart, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ChevronRight, ClipboardList, Package, Pencil, ShoppingCart, X } from 'lucide-react';
 import { getApiErrorMessage } from '@/utils/api-error';
 import { cn } from '@/lib/utils';
 import { formatVnd } from '@/utils/format';
@@ -14,7 +14,7 @@ import { useAnnual, useEventBudget, usePlanningMutation } from '../api/usePlanni
 import { WorkbenchItems } from './WorkbenchItems';
 import { WorkbenchAnnual } from './WorkbenchAnnual';
 import { VendorSelect } from './VendorSelect';
-import { useCurrentPlan } from '../hooks/useCurrentPlan';
+import { useEventOwner } from '../hooks/useEventOwner';
 import { frequencyLabel } from '../utils/buildSetupPlan';
 
 type SectionKey = 'basic' | 'recurrence' | 'agenda' | 'contributors' | 'vendors';
@@ -119,7 +119,9 @@ function ChairmanNote({ request, about }: { request: ReviewItem; about?: string 
 export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const current = useCurrentPlan();
+  // the club's plan, or the ad-hoc request the round belongs to
+  const owner = useEventOwner();
+  const adhoc = owner.kind === 'ADHOC';
   const submission = useSubmission(submissionId);
   const reviewItems = useReviewItems(submissionId);
   const snapshot = submission.data?.snapshot;
@@ -134,7 +136,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
   // No param: the round's overview (its events and annual purchases); ?event=<id> or ?view=annual opens one.
   const eventId = params.get('event') ?? undefined;
   const mode: 'overview' | 'event' | 'annual' = eventId ? 'event' : params.get('view') === 'annual' ? 'annual' : 'overview';
-  const liveAnnual = useAnnual(current.plan?.id);
+  const liveAnnual = useAnnual(adhoc ? undefined : owner.id);
   const original = snapshot?.events.find((e) => e.id === eventId);
   const live = useEventEditorData(eventId);
   const [tab, setTab] = useState<'info' | 'items'>('info');
@@ -223,8 +225,8 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
   const active = SECTIONS.find((x) => x.key === section)!;
   const activeIndex = SECTIONS.indexOf(active);
   // Only the latest round of the plan can be worked on, and only while the plan can be edited.
-  const isLatest = current.plan?.latestSubmissionId === s.id;
-  const canEdit = current.canEdit && isLatest && Boolean(live.event);
+  const isLatest = owner.latestSubmissionId === s.id;
+  const canEdit = owner.canEdit && isLatest && Boolean(live.event);
   const lineTotals = new Map((liveBudget.data?.eventId === live.event?.id ? liveBudget.data?.items ?? [] : []).map((x) => [x.itemId, x.lineTotal]));
   const INLINE_FIELDS = ['title', 'description', 'location', 'expectedParticipants'];
   const commitField = () => {
@@ -242,11 +244,11 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
       },
     );
   };
-  const editLink = live.event ? `/planning/events/${live.event.id}/edit` : null;
+  const editLink = live.event ? owner.editPath(live.event.id) : null;
   const annualRequests = requests.filter((r) => r.targetType === 'ANNUAL_PURCHASE_ITEM');
   const annualToFix = annualRequests.filter((r) => !r.clubResolvedAt).length;
   const eventToFix = (e: (typeof events)[number]) => requests.filter((r) => !r.clubResolvedAt && (r.targetId === e.id || e.items.some((i) => i.id === r.targetId))).length;
-  const canEditPlan = current.canEdit && isLatest;
+  const canEditPlan = owner.canEdit && isLatest;
   const annualTotal = snapshot.annualPurchases.reduce((sum, a) => sum + Number(a.unitPrice) * Number(a.quantity), 0);
   const OVERVIEW_GRID = 'grid grid-cols-[130px_minmax(0,2fr)_minmax(0,1fr)_140px_110px_80px] gap-3 items-center px-4';
   const startRecordEdit = (field: string, id: string) => {
@@ -281,12 +283,12 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
     <div className="flex flex-col gap-4">
       <div>
         <nav className="flex items-center gap-1.5 text-[12px] text-text-muted flex-wrap">
-          <Link to="/planning/budget" className="hover:text-[#103633] hover:underline">
-            Budget Planning
+          <Link to={adhoc ? '/planning/adhoc' : '/planning/budget'} className="hover:text-[#103633] hover:underline">
+            {adhoc ? 'Ad-hoc Plan' : 'Budget Planning'}
           </Link>
           <ChevronRight size={12} className="opacity-60" />
-          <Link to="/planning/feedback" className="hover:text-[#103633] hover:underline">
-            Budget Adjustment
+          <Link to={adhoc ? owner.home : '/planning/feedback'} className="hover:text-[#103633] hover:underline">
+            {adhoc ? owner.homeLabel : 'Budget Adjustment'}
           </Link>
           <ChevronRight size={12} className="opacity-60" />
           {mode === 'overview' ? (
@@ -321,9 +323,11 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
                   </option>
                 );
               })}
-              <option value="__annual">
-                Annual purchases{annualToFix ? ` (${annualToFix} to fix)` : ''}
-              </option>
+              {!adhoc && (
+                <option value="__annual">
+                  Annual purchases{annualToFix ? ` (${annualToFix} to fix)` : ''}
+                </option>
+              )}
             </select>
             )}
             {mode === 'event' && canEdit && editLink && (
@@ -337,11 +341,6 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
             )}
           </div>
         </div>
-        {!isLatest && (
-          <p className="mt-2 flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-[#F7FAFA] px-3 py-2 text-[12px] text-[#4A5568]">
-            <Lock size={13} /> This is an earlier round. It is read-only: open the latest round to work on the plan.
-          </p>
-        )}
         {s.decisionNote && (
           <p className="mt-2 rounded-md border border-[#FBD38D] bg-[#FFFAF0] px-3 py-2 text-[12px] text-[#744210]">
             <strong>Chairman:</strong> {s.decisionNote}
@@ -389,6 +388,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
               </button>
             );
           })}
+          {!adhoc && (
           <button
             type="button"
             onClick={() => setParams({ view: 'annual' })}
@@ -411,28 +411,29 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
               Open <ArrowRight size={13} />
             </span>
           </button>
+          )}
         </div>
       )}
 
-      {mode === 'annual' && (
+      {mode === 'annual' && !adhoc && (
         <div className="p-4 pb-40 grid grid-cols-2 gap-4 items-start bg-[#F6FAFA] rounded-lg border border-[#EDF2F7]">
           <section className="flex min-w-0 flex-col gap-3">
             <h3 className="flex items-center gap-2 text-[13px] font-bold text-text-primary">
-              <FileClock size={15} /> Original
+              Original Information
             </h3>
             <WorkbenchAnnual
               mode="original"
               items={snapshot.annualPurchases}
               vendors={vendorMap}
               requests={annualRequests}
-              canResolve={isLatest && current.isClubMember}
+              canResolve={isLatest && owner.isClubMember}
               chatCount={chatCount}
               onChat={(r, itemName) => setChat({ item: r, title: `${itemName} · ${fieldLabel(r.fieldName)}`, subtitle: 'Annual purchases' })}
             />
           </section>
           <section className="flex min-w-0 flex-col gap-3">
             <h3 className="flex items-center gap-2 text-[13px] font-bold text-text-primary">
-              <Pencil size={14} /> Current plan
+              Proposal
             </h3>
             <WorkbenchAnnual mode="current" items={liveAnnual.data ?? []} vendors={vendorMap} editable={canEditPlan} />
           </section>
@@ -489,13 +490,13 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
               <div className="grid grid-cols-2 gap-0 border-b border-[#EDF2F7]">
                 <div className="flex items-center justify-between px-4 py-3 bg-[#F7FAFA]">
                   <span className="flex items-center gap-2 text-[14px] font-bold text-text-primary">
-                    <FileClock size={15} /> Original Information
+                    Original Information
                   </span>
                   <span className="text-[11px] font-mono text-text-muted">Round {s.sequenceNo} snapshot</span>
                 </div>
                 <div className="flex items-center justify-between px-4 py-3 bg-[#F0FFF4] border-l border-[#EDF2F7]">
                   <span className="flex items-center gap-2 text-[14px] font-bold text-text-primary">
-                    <Pencil size={14} /> Proposal
+                    Proposal
                   </span>
                   <span className="text-[11px] font-mono text-[#276749]">Current plan</span>
                 </div>
@@ -573,7 +574,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
                               count={chatCount(r.id)}
                               onClick={() => setChat({ item: r, title: `${FIELD_TITLE[field]}${recordName(r.fieldName) ? ` · ${recordName(r.fieldName)}` : ''}`, subtitle: original?.title })}
                             />
-                            {isLatest && current.isClubMember && <ResolveToggle item={r} />}
+                            {isLatest && owner.isClubMember && <ResolveToggle item={r} />}
                           </span>
                         </div>
                       ))}
@@ -734,7 +735,7 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
             <div className="p-4 pb-40 grid grid-cols-2 gap-4 items-start bg-[#F6FAFA] rounded-b-lg">
               <section className="flex min-w-0 flex-col gap-3">
                 <h3 className="flex items-center gap-2 text-[13px] font-bold text-text-primary">
-                  <FileClock size={15} /> Original
+                  Original Information
                 </h3>
                 <WorkbenchItems
                   mode="original"
@@ -744,14 +745,14 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
                   vendors={vendorMap}
                   participants={original?.expectedParticipants ?? 0}
                   requests={itemRequests}
-                  canResolve={isLatest && current.isClubMember}
+                  canResolve={isLatest && owner.isClubMember}
                   chatCount={chatCount}
                   onChat={(r, itemName) => setChat({ item: r, title: `${itemName} · ${fieldLabel(r.fieldName)}`, subtitle: original?.title })}
                 />
               </section>
               <section className="flex min-w-0 flex-col gap-3">
                 <h3 className="flex items-center gap-2 text-[13px] font-bold text-text-primary">
-                  <Pencil size={14} /> Current plan
+                  New Proposal
                 </h3>
                 {live.event ? (
                   <WorkbenchItems

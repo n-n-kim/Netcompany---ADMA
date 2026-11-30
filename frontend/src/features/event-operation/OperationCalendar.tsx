@@ -20,6 +20,7 @@ import {
   type OperationSession,
   type SessionState,
 } from './api';
+import { CancelSessionButton } from './CancelSessionButton';
 
 /* Calendar of the listed sessions: month or week, a click opens the session card. */
 
@@ -235,7 +236,7 @@ export function OperationCalendar({
 
       {open && (
         <SessionModal
-          placed={open}
+          placed={{ ...open, session: sessions.find((x) => x.id === open.session.id) ?? open.session }}
           club={clubName.get(open.event.clubId)}
           onClose={() => setOpen(null)}
           onViewDetail={() => {
@@ -741,7 +742,8 @@ export function SessionModal({
           </div>
         )}
 
-        <div className="flex justify-end border-t border-[#EDF2F7] bg-[#FAFCFC] px-5 py-3">
+        <div className="flex justify-end gap-2 border-t border-[#EDF2F7] bg-[#FAFCFC] px-5 py-3">
+          <CancelSessionButton session={s} event={e} />
           <button
             type="button"
             onClick={onViewDetail}

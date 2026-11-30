@@ -7,7 +7,7 @@ import { ApprovalState } from 'src/common/enums/approval-state.enum';
 import { PaginationResult } from 'src/common/repository/base.repository';
 import { UserPayload } from 'src/common/types/user-payload';
 import { buildWhere } from 'src/common/zod/list.zod';
-import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
+import { DetachItemBody } from '../dto/requests/detach-item-body.dto';
 import { EventVendor } from '../../event-vendor/entities/event-vendor.entity';
 import { ItemCategory } from '../../item-category/entities/item-category.entity';
 import { ItemSelection } from '../../item-selection/entities/item-selection.entity';
@@ -99,6 +99,48 @@ export class ItemService {
     });
   }
 
+  /**
+   * Edit an item for one session only: the item leaves that session (selection removed, the item
+   * itself is untouched for its other sessions) and a copy with the changes is created for it.
+   */
+  async detach(id: string, body: DetachItemBody, user: UserPayload): Promise<Item> {
+    const item = await this.itemRepository.findOneBy({ id });
+    if (!item) throw new NotFoundException('Item not found');
+    const { event, plan } = await this.access.getWritableEvent(item.eventId, user);
+    const { occurrenceId, ...changes } = body;
+    const selection = await this.selectionRepository.findOneBy({ itemId: item.id, occurrenceId });
+    if (!selection) throw new UnprocessableEntityException('The item is not used in this session');
+    const categoryId = changes.categoryId ?? item.categoryId;
+    const vendorId = changes.vendorId === undefined ? item.vendorId : changes.vendorId;
+    await this.checkRefs(plan, event.id, categoryId, vendorId);
+
+    return this.dataSource.transaction(async (manager) => {
+      await manager.getRepository(ItemSelection).delete({ id: selection.id });
+      if (item.approvalState === ApprovalState.APPROVED) {
+        await manager.getRepository(Item).update({ id: item.id }, { approvalState: ApprovalState.MODIFIED });
+      }
+      const repo = manager.getRepository(Item);
+      const copy = await repo.save(
+        repo.create({
+          eventId: item.eventId,
+          categoryId,
+          vendorId: vendorId ?? null,
+          code: changes.code === undefined ? item.code : changes.code,
+          name: changes.name ?? item.name,
+          description: changes.description === undefined ? item.description : changes.description,
+          unit: changes.unit === undefined ? item.unit : changes.unit,
+          unitPrice: changes.unitPrice ?? item.unitPrice,
+          quantityMode: changes.quantityMode ?? item.quantityMode,
+          // the quantity of that session (its override) unless a new one is given
+          quantity: changes.quantity ?? selection.quantityOverride ?? item.quantity,
+          approvalState: ApprovalState.DRAFT,
+        }),
+      );
+      await manager.getRepository(ItemSelection).insert({ itemId: copy.id, occurrenceId, quantityOverride: null });
+      return copy;
+    });
+  }
+
   async remove(id: string, user: UserPayload): Promise<void> {
     const item = await this.itemRepository.findOneBy({ id });
     if (!item) throw new NotFoundException('Item not found');
@@ -137,7 +179,7 @@ export class ItemService {
   // ─── helpers ──────────────────────────────────────────────────────────────
 
   /** The category must be one of the item's event; the vendor one chosen for the event (Event Info, section 5). */
-  private async checkRefs(plan: BudgetPlan, eventId: string, categoryId: string, vendorId?: string | null): Promise<void> {
+  private async checkRefs(_owner: { clubId: string }, eventId: string, categoryId: string, vendorId?: string | null): Promise<void> {
     const category = await this.categoryRepository.findOneBy({ id: categoryId, eventId, deletedAt: IsNull() });
     if (!category) throw new UnprocessableEntityException('Category not found in this event');
     if (vendorId && !(await this.eventVendorRepository.exists({ where: { eventId, vendorId } }))) {

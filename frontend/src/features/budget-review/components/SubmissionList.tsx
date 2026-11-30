@@ -39,7 +39,6 @@ export function SubmissionList() {
         <h1 className="text-[24px] font-bold tracking-tight text-text-primary mt-1">
           Submissions {queue.data?.fiscalYear ? `— FY${queue.data.fiscalYear.year}` : ''}
         </h1>
-        <p className="text-[13px] text-text-muted mt-0.5">History of every plan sent to you: first submissions, resubmissions after a change request and adjustment requests.</p>
       </div>
 
       <Card className="overflow-hidden">
@@ -85,7 +84,7 @@ export function SubmissionList() {
                 <span className="text-right">Action</span>
               </div>
               {data.rows.map((s) => {
-                const row = planById.get(s.budgetPlanId);
+                const row = planById.get(s.budgetPlanId ?? '');
                 return (
                   <div
                     key={s.id}

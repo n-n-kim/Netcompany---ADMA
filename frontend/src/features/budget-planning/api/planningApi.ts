@@ -97,6 +97,9 @@ export const planningApi = {
   event: (id: string) => http.get(`/events/${id}`).then((r) => r.data.data.event as PlanEvent),
   createEvent: (budgetPlanId: string, body: EventInput) =>
     http.post('/events', { budgetPlanId, ...body }).then((r) => r.data.data.event as PlanEvent),
+  /** owner = { budgetPlanId }, { adhocRequestId }, or { adhoc: true } (new ad-hoc request with the event) */
+  createEventFor: (owner: { budgetPlanId: string } | { adhocRequestId: string } | { adhoc: true }, body: EventInput) =>
+    http.post('/events', { ...owner, ...body }).then((r) => r.data.data.event as PlanEvent),
   updateEvent: (id: string, body: Partial<EventInput>) => http.patch(`/events/${id}`, body).then((r) => r.data.data.event as PlanEvent),
   deleteEvent: (id: string) => http.delete(`/events/${id}`),
   eventBudget: (id: string) => http.get(`/events/${id}/budget-summary`).then((r) => r.data.data.budgetSummary as EventBudgetSummary),
@@ -158,6 +161,14 @@ export const planningApi = {
   createItem: (eventId: string, body: ItemInput) => http.post('/items', { eventId, ...body }).then((r) => r.data.data.item as Item),
   updateItem: (id: string, body: Partial<ItemInput>) => http.patch(`/items/${id}`, body).then((r) => r.data.data.item as Item),
   deleteItem: (id: string) => http.delete(`/items/${id}`),
+  /** "This session only": the item leaves the session, a changed copy takes its place */
+  detachItem: (id: string, occurrenceId: string, changes: Partial<ItemInput>) =>
+    http.post(`/items/${id}/detach`, { occurrenceId, ...changes }).then((r) => r.data.data.item as Item),
+  /** uncheck one session of an item */
+  removeSelection: (selectionId: string) => http.delete(`/item-selections/${selectionId}`),
+  /** the quantity of one session (null = the item quantity) */
+  updateSelection: (selectionId: string, quantityOverride: number | null) =>
+    http.patch(`/item-selections/${selectionId}`, { quantityOverride }),
   selections: (itemIds: string[]) =>
     itemIds.length
       ? http.get('/item-selections', { params: { itemId: itemIds.join(',') } }).then((r) => r.data.data.itemSelections as ItemSelection[])

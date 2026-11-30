@@ -17,6 +17,10 @@ import { Event } from '../../event/entities/event.entity';
 import { FiscalYear } from '../../fiscal-year/entities/fiscal-year.entity';
 import { FiscalYearStatus } from '../../fiscal-year/enums/fiscal-year-status.enum';
 import { Item } from '../../item/entities/item.entity';
+import { Occurrence } from '../../occurrence/entities/occurrence.entity';
+import { OccurrenceStatus } from '../../occurrence/enums/occurrence.enum';
+import { AdhocRequest } from '../../adhoc-request/entities/adhoc-request.entity';
+import { AdhocRequestStatus } from '../../adhoc-request/enums/adhoc-request-status.enum';
 import { SubmissionListQuery } from '../dto/queries/submission-list-query.dto';
 import { CreateSubmissionBody } from '../dto/requests/create-submission-body.dto';
 import { RejectBody } from '../dto/requests/reject-body.dto';
@@ -31,13 +35,13 @@ import { reviewState, carriableApprovals } from './review-state';
 export const LIST_SELECT: FindOptionsSelect<ReviewSubmission> = {
   id: true,
   budgetPlanId: true,
+  adhocRequestId: true,
   sequenceNo: true,
   submitType: true,
   status: true,
   baseSubmissionId: true,
   snapshotTotal: true,
   deltaTotal: true,
-  clubNote: true,
   submittedById: true,
   submittedAt: true,
   reviewedById: true,
@@ -55,6 +59,7 @@ export class ReviewSubmissionService {
     private readonly submissionRepository: ReviewSubmissionRepository,
     @InjectRepository(ReviewItem) private readonly reviewItemRepository: Repository<ReviewItem>,
     @InjectRepository(BudgetPlan) private readonly planRepository: Repository<BudgetPlan>,
+    @InjectRepository(AdhocRequest) private readonly adhocRepository: Repository<AdhocRequest>,
     private readonly access: PlanAccessService,
     private readonly planData: PlanDataService,
     private readonly planService: BudgetPlanService,
@@ -65,21 +70,28 @@ export class ReviewSubmissionService {
 
   async findAll(query: SubmissionListQuery, user: UserPayload): Promise<PaginationResult<ReviewSubmission>> {
     const where = buildWhere<ReviewSubmission>(query, {
-      idLists: ['budgetPlanId', 'baseSubmissionId', 'submittedById', 'reviewedById'],
-      equals: ['sequenceNo', 'submitType', 'status', 'snapshotTotal', 'deltaTotal', 'clubNote', 'decisionNote'],
+      idLists: ['budgetPlanId', 'adhocRequestId', 'baseSubmissionId', 'submittedById', 'reviewedById'],
+      equals: ['sequenceNo', 'submitType', 'status', 'snapshotTotal', 'deltaTotal', 'decisionNote'],
     });
     if (query.submittedAt) where.submittedAt = new Date(query.submittedAt);
     if (query.reviewedAt) where.reviewedAt = new Date(query.reviewedAt);
 
-    // Access scope: club members see their plan; Chairman / FC see every submitted plan.
-    const planWhere: Record<string, unknown> = {};
-    if (query.fiscalYearId) planWhere.fiscalYearId = query.fiscalYearId;
-    if (isChairmanOrFc(user)) planWhere.latestSubmissionId = Not(IsNull());
-    else planWhere.clubId = user.clubId ?? IsNull();
-    const plans = await this.planRepository.find({ where: planWhere, select: { id: true } });
-    const allowed = new Set(plans.map((p) => p.id));
-    const asked = query.budgetPlanId ?? [...allowed];
-    where.budgetPlanId = In(asked.filter((id) => allowed.has(id)));
+    // Access scope: club members see their plan / ad-hoc requests; Chairman / FC every submitted one.
+    const ownerWhere: Record<string, unknown> = {};
+    if (query.fiscalYearId) ownerWhere.fiscalYearId = query.fiscalYearId;
+    if (isChairmanOrFc(user)) ownerWhere.latestSubmissionId = Not(IsNull());
+    else ownerWhere.clubId = user.clubId ?? IsNull();
+    if (query.source === 'ADHOC' || query.adhocRequestId) {
+      const requests = await this.adhocRepository.find({ where: ownerWhere, select: { id: true } });
+      const allowed = new Set(requests.map((r) => r.id));
+      const asked = query.adhocRequestId ?? [...allowed];
+      where.adhocRequestId = In(asked.filter((id) => allowed.has(id)));
+    } else {
+      const plans = await this.planRepository.find({ where: ownerWhere, select: { id: true } });
+      const allowed = new Set(plans.map((p) => p.id));
+      const asked = query.budgetPlanId ?? [...allowed];
+      where.budgetPlanId = In(asked.filter((id) => allowed.has(id)));
+    }
 
     const [data, total] = await this.submissionRepository.findAndCount({
       where,
@@ -94,7 +106,7 @@ export class ReviewSubmissionService {
   async findOne(id: string, user: UserPayload): Promise<ReviewSubmission> {
     const submission = await this.submissionRepository.findOneBy({ id });
     if (!submission) throw new NotFoundException('Submission not found');
-    await this.access.getReadablePlan(submission.budgetPlanId, user).catch(() => {
+    await this.access.getSubmissionOwner(submission, user).catch(() => {
       throw new NotFoundException('Submission not found');
     });
     return submission;
@@ -122,8 +134,9 @@ export class ReviewSubmissionService {
    */
   async create(body: CreateSubmissionBody, user: UserPayload): Promise<ReviewSubmission> {
     if (!isClubOwner(user)) throw new ForbiddenException('Only the club owner can submit the plan');
+    if (body.adhocRequestId) return this.createAdhoc(body.adhocRequestId, user);
     const created = await this.dataSource.transaction(async (manager) => {
-      const plan = await manager.getRepository(BudgetPlan).findOne({ where: { id: body.budgetPlanId }, lock: { mode: 'pessimistic_write' } });
+      const plan = await manager.getRepository(BudgetPlan).findOne({ where: { id: body.budgetPlanId! }, lock: { mode: 'pessimistic_write' } });
       if (!plan || plan.clubId !== user.clubId) throw new NotFoundException('Budget plan not found');
       const fiscalYear = await manager.getRepository(FiscalYear).findOneByOrFail({ id: plan.fiscalYearId });
       const submissions = manager.getRepository(ReviewSubmission);
@@ -172,7 +185,8 @@ export class ReviewSubmissionService {
 
   async withdraw(id: string, user: UserPayload): Promise<ReviewSubmission> {
     const submission = await this.findOne(id, user);
-    const plan = await this.planRepository.findOneByOrFail({ id: submission.budgetPlanId });
+    if (submission.adhocRequestId) return this.withdrawAdhoc(submission, user);
+    const plan = await this.planRepository.findOneByOrFail({ id: submission.budgetPlanId! });
     if (!isClubOwner(user) || plan.clubId !== user.clubId) throw new ForbiddenException('Only the club owner can withdraw');
     if (submission.status !== SubmissionStatus.PENDING) {
       throw new ConflictException('The Chairman has already started the review');
@@ -185,6 +199,7 @@ export class ReviewSubmissionService {
       else plan.status = submission.submitType === SubmitType.ORIGIN ? BudgetPlanStatus.DRAFT : BudgetPlanStatus.CHANGES_REQUESTED;
       const previous = await manager.getRepository(ReviewSubmission).findOne({
         where: { budgetPlanId: plan.id, status: Not(SubmissionStatus.WITHDRAWN) },
+        // (rounds of the same plan only)
         order: { sequenceNo: 'DESC' },
         select: { id: true },
       });
@@ -228,9 +243,11 @@ export class ReviewSubmissionService {
     }
     const hasRequests = state.progress.changeRequested > 0 || state.progress.rejected > 0;
 
+    if (submission.adhocRequestId) return this.completeAdhoc(submission, hasRequests, user);
+
     return this.dataSource.transaction(async (manager) => {
       await this.ensureInReview(submission, user, manager);
-      const plan = await manager.getRepository(BudgetPlan).findOneByOrFail({ id: submission.budgetPlanId });
+      const plan = await manager.getRepository(BudgetPlan).findOneByOrFail({ id: submission.budgetPlanId! });
       submission.status = hasRequests ? SubmissionStatus.CHANGES_REQUESTED : SubmissionStatus.APPROVED;
       submission.reviewedById = user.userId;
       submission.reviewedAt = new Date();
@@ -261,8 +278,17 @@ export class ReviewSubmissionService {
     if (!OPEN.includes(submission.status)) throw new ConflictException('This submission is already closed');
 
     return this.dataSource.transaction(async (manager) => {
-      const plan = await manager.getRepository(BudgetPlan).findOneByOrFail({ id: submission.budgetPlanId });
       submission.status = SubmissionStatus.REJECTED;
+      submission.reviewedById = user.userId;
+      submission.reviewedAt = new Date();
+      submission.decisionNote = body.decisionNote;
+      if (submission.adhocRequestId) {
+        // an ad-hoc request is closed for good; its events are never scheduled
+        await manager.getRepository(ReviewSubmission).save(submission);
+        await manager.getRepository(AdhocRequest).update({ id: submission.adhocRequestId }, { status: AdhocRequestStatus.REJECTED });
+        return submission;
+      }
+      const plan = await manager.getRepository(BudgetPlan).findOneByOrFail({ id: submission.budgetPlanId! });
       submission.reviewedById = user.userId;
       submission.reviewedAt = new Date();
       submission.decisionNote = body.decisionNote;
@@ -334,6 +360,108 @@ export class ReviewSubmissionService {
         { resolvedInSubmissionId: submission.id },
       );
     }
+  }
+
+  // ─── ad-hoc requests ──────────────────────────────────────────────────────
+
+  /** Submit an ad-hoc request: ORIGIN the first time, RESUBMIT after a change request. */
+  private async createAdhoc(requestId: string, user: UserPayload): Promise<ReviewSubmission> {
+    return this.dataSource.transaction(async (manager) => {
+      const request = await manager.getRepository(AdhocRequest).findOne({ where: { id: requestId }, lock: { mode: 'pessimistic_write' } });
+      if (!request || request.clubId !== user.clubId) throw new NotFoundException('Ad-hoc request not found');
+      await this.access.ensureCanWriteAdhoc(request, user);
+      const submissions = manager.getRepository(ReviewSubmission);
+      if (await submissions.exists({ where: { adhocRequestId: request.id, status: In(OPEN) } })) {
+        throw new ConflictException('A submission is already waiting for the Chairman');
+      }
+
+      const content = await this.planData.loadAdhoc(request.id, manager);
+      const errors = (await this.planService.validate(content)).map((e) => e.message);
+      const today = todayVn();
+      for (const o of content.occurrences) {
+        if (o.status === OccurrenceStatus.PLANNED && o.occurrenceDate < today) {
+          const event = content.events.find((e) => e.id === o.eventId);
+          errors.push(`"${event?.title}" has a date in the past (${o.occurrenceDate})`);
+        }
+      }
+      if (errors.length) throw new UnprocessableEntityException({ message: 'The ad-hoc request is not ready to submit', errors });
+
+      const resubmit = request.status === AdhocRequestStatus.CHANGES_REQUESTED;
+      const base = resubmit && request.latestSubmissionId ? await submissions.findOneByOrFail({ id: request.latestSubmissionId }) : null;
+      const snapshot = this.planData.snapshot(content);
+      const last = await submissions.findOne({ where: { adhocRequestId: request.id }, order: { sequenceNo: 'DESC' }, select: { id: true, sequenceNo: true } });
+      const submission = await submissions.save(
+        submissions.create({
+          budgetPlanId: null,
+          adhocRequestId: request.id,
+          sequenceNo: (last?.sequenceNo ?? 0) + 1,
+          submitType: base ? SubmitType.RESUBMIT : SubmitType.ORIGIN,
+          status: SubmissionStatus.PENDING,
+          baseSubmissionId: base?.id ?? null,
+          snapshot: snapshot as unknown as Record<string, unknown>,
+          snapshotTotal: snapshot.totals.grandTotal,
+          deltaTotal: base ? snapshot.totals.grandTotal - Number(base.snapshotTotal) : null,
+          submittedById: user.userId,
+        }),
+      );
+      if (base) await this.carryOver(manager, submission, snapshot, base);
+      request.status = AdhocRequestStatus.SUBMITTED;
+      request.latestSubmissionId = submission.id;
+      await manager.getRepository(AdhocRequest).save(request);
+      return submission;
+    });
+  }
+
+  private async withdrawAdhoc(submission: ReviewSubmission, user: UserPayload): Promise<ReviewSubmission> {
+    const request = await this.adhocRepository.findOneByOrFail({ id: submission.adhocRequestId! });
+    if (!isClubOwner(user) || request.clubId !== user.clubId) throw new ForbiddenException('Only the club owner can withdraw');
+    if (submission.status !== SubmissionStatus.PENDING) throw new ConflictException('The Chairman has already started the review');
+    return this.dataSource.transaction(async (manager) => {
+      submission.status = SubmissionStatus.WITHDRAWN;
+      await manager.getRepository(ReviewSubmission).save(submission);
+      const previous = await manager.getRepository(ReviewSubmission).findOne({
+        where: { adhocRequestId: request.id, status: Not(SubmissionStatus.WITHDRAWN) },
+        order: { sequenceNo: 'DESC' },
+        select: { id: true },
+      });
+      request.status = submission.submitType === SubmitType.ORIGIN ? AdhocRequestStatus.DRAFT : AdhocRequestStatus.CHANGES_REQUESTED;
+      request.latestSubmissionId = previous?.id ?? null;
+      await manager.getRepository(AdhocRequest).save(request);
+      return submission;
+    });
+  }
+
+  /** All approved: the events are approved and their dates scheduled right away (final, no resubmit). */
+  private async completeAdhoc(submission: ReviewSubmission, hasRequests: boolean, user: UserPayload): Promise<ReviewSubmission> {
+    return this.dataSource.transaction(async (manager) => {
+      await this.ensureInReview(submission, user, manager);
+      submission.status = hasRequests ? SubmissionStatus.CHANGES_REQUESTED : SubmissionStatus.APPROVED;
+      submission.reviewedById = user.userId;
+      submission.reviewedAt = new Date();
+      submission.decisionNote = null;
+      await manager.getRepository(ReviewSubmission).save(submission);
+
+      const request = await manager.getRepository(AdhocRequest).findOneByOrFail({ id: submission.adhocRequestId! });
+      if (hasRequests) {
+        request.status = AdhocRequestStatus.CHANGES_REQUESTED;
+      } else {
+        request.status = AdhocRequestStatus.APPROVED;
+        request.approvedSubmissionId = submission.id;
+        request.approvedTotal = submission.snapshotTotal;
+        const events = await manager.getRepository(Event).find({ where: { adhocRequestId: request.id }, select: { id: true } });
+        const eventIds = events.map((e) => e.id);
+        if (eventIds.length) {
+          await manager.getRepository(Event).update({ id: In(eventIds) }, { approvalState: ApprovalState.APPROVED });
+          await manager.getRepository(Item).update({ eventId: In(eventIds) }, { approvalState: ApprovalState.APPROVED });
+          // straight into the operation: the planned dates become sessions
+          await manager
+            .getRepository(Occurrence)
+            .update({ eventId: In(eventIds), status: OccurrenceStatus.PLANNED }, { status: OccurrenceStatus.SCHEDULED });
+        }
+      }
+      await manager.getRepository(AdhocRequest).save(request);
+      return submission;
+    });
   }
 
   private async markApproved(manager: EntityManager, planId: string): Promise<void> {

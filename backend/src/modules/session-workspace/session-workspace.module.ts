@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdhocRequest } from '../adhoc-request/entities/adhoc-request.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BudgetPlan } from '../budget-plan/entities/budget-plan.entity';
 import { Event } from '../event/entities/event.entity';
@@ -25,6 +26,7 @@ import { MilestoneController, TaskController, ThreadController, ThreadCommentCon
       Thread,
       ThreadComment,
       CancellationRequest,
+      AdhocRequest,
     ]),
   ],
   controllers: [MilestoneController, TaskController, ThreadController, ThreadCommentController, CancellationRequestController],

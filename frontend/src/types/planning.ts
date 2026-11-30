@@ -65,7 +65,9 @@ export interface RecurrenceRule {
 
 export interface PlanEvent {
   id: string;
-  budgetPlanId: string;
+  /** null for an event of an ad-hoc request */
+  budgetPlanId: string | null;
+  adhocRequestId?: string | null;
   title: string;
   description: string | null;
   location: string | null;
@@ -223,7 +225,8 @@ export function snapshotEventVendorIds(e: { vendorIds?: string[]; items: Array<{
   return e.vendorIds ?? [...new Set(e.items.map((i) => i.vendorId).filter((v): v is string => Boolean(v)))];
 }
 export interface PlanSnapshot {
-  plan: { id: string; code: string; clubId: string; fiscalYearId: string };
+  /** adhoc: round of an ad-hoc request (id / code are the request's) */
+  plan: { id: string; code: string; clubId: string; fiscalYearId: string; adhoc?: boolean };
   vendors: Vendor[];
   categories: ItemCategory[];
   events: SnapshotEvent[];
@@ -233,7 +236,9 @@ export interface PlanSnapshot {
 
 export interface ReviewSubmission {
   id: string;
-  budgetPlanId: string;
+  /** round of a plan, or (null) of an ad-hoc request */
+  budgetPlanId: string | null;
+  adhocRequestId?: string | null;
   sequenceNo: number;
   submitType: SubmitType;
   status: SubmissionStatus;
@@ -242,7 +247,6 @@ export interface ReviewSubmission {
   snapshot?: PlanSnapshot;
   snapshotTotal: number;
   deltaTotal: number | null;
-  clubNote: string | null;
   submittedById: string;
   submittedAt: string;
   reviewedById: string | null;

@@ -19,7 +19,7 @@ const t = (v: string) => (v ? (v.length === 5 ? `${v}:00` : v) : null);
  * Saves step 1 of the event editor: the event with its dates (frontend state), then the agenda and
  * contributors as a diff against what the server has, then the vendor list. Returns the event id.
  */
-export function useSaveEventInfo(planId: string | undefined) {
+export function useSaveEventInfo(owner: { budgetPlanId: string } | { adhocRequestId: string } | { adhoc: true } | null) {
   return usePlanningMutation(
     async ({
       eventId,
@@ -30,7 +30,7 @@ export function useSaveEventInfo(planId: string | undefined) {
       draft: EventInfoDraft;
       server: { agenda: AgendaItem[]; assignments: Assignment[]; eventVendors: EventVendor[] };
     }): Promise<string> => {
-      const saved = eventId ? await planningApi.updateEvent(eventId, draft.event) : await planningApi.createEvent(planId!, draft.event);
+      const saved = eventId ? await planningApi.updateEvent(eventId, draft.event) : await planningApi.createEventFor(owner!, draft.event);
       const id = saved.id;
 
       // agenda

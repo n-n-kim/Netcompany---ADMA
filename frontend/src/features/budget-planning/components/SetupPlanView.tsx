@@ -199,6 +199,8 @@ export interface AnnualPurchaseInput {
 
 const EMPTY_PURCHASE = { name: '', description: '', vendorId: '', quantity: 1, unitPrice: 1000000 };
 
+const AP_PAGE_SIZE = 10;
+
 function AnnualPurchasesTab({
   purchases,
   vendors,
@@ -213,6 +215,12 @@ function AnnualPurchasesTab({
   onDeleteItem?: (id: string) => Promise<void>;
 }) {
   const totalBudget = purchases.reduce((acc, item) => acc + item.totalPrice, 0);
+
+  // Paged on the client: the plan's annual items are loaded once for the totals anyway.
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(purchases.length / AP_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageItems = purchases.slice((currentPage - 1) * AP_PAGE_SIZE, currentPage * AP_PAGE_SIZE);
 
   // ── Inline form: null = closed, 'new' = adding, otherwise the id of the item being edited ──
   const [formFor, setFormFor] = useState<string | null>(null);
@@ -286,11 +294,11 @@ function AnnualPurchasesTab({
 
         {/* Purchase rows */}
         <div className="divide-y divide-[#F1F5F5]">
-          {purchases.filter((item) => item.id !== formFor).map((item, idx) => (
+          {pageItems.filter((item) => item.id !== formFor).map((item, idx) => (
             <AnnualPurchaseRow
               key={item.id}
               item={item}
-              index={idx}
+              index={(currentPage - 1) * AP_PAGE_SIZE + idx}
               vendorName={vendors.find((v) => v.id === item.vendorId)?.name}
               readOnly={readOnly}
               onEdit={handleEditItem}
@@ -303,6 +311,13 @@ function AnnualPurchasesTab({
             </div>
           )}
         </div>
+        {purchases.length > 0 && (
+          <PaginationBar
+            pagination={{ page: currentPage, limit: AP_PAGE_SIZE, total: purchases.length, totalPages }}
+            noun="items"
+            onPageChange={setPage}
+          />
+        )}
 
         {/* Inline Add Item Row — matching BudgetBreakdownView inline input row */}
         {isAddingItem && !readOnly && (

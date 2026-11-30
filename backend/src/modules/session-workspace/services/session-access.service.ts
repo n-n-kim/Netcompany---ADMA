@@ -9,6 +9,8 @@ import { Event } from '../../event/entities/event.entity';
 import { Occurrence } from '../../occurrence/entities/occurrence.entity';
 import { OccurrenceStatus } from '../../occurrence/enums/occurrence.enum';
 import { User } from '../../user/entities/user.entity';
+import { AdhocRequest } from '../../adhoc-request/entities/adhoc-request.entity';
+import { AdhocRequestStatus } from '../../adhoc-request/enums/adhoc-request-status.enum';
 
 /**
  * Event operation, per session: milestones + tasks, threads + comments, cancellation requests.
@@ -22,7 +24,8 @@ import { User } from '../../user/entities/user.entity';
 export const OPERABLE = [BudgetPlanStatus.OPERATING, BudgetPlanStatus.CLOSED];
 export const SESSION_STATUSES = [OccurrenceStatus.SCHEDULED, OccurrenceStatus.COMPLETED, OccurrenceStatus.CANCELLED];
 
-export type SessionContext = { occurrence: Occurrence; event: Event; plan: BudgetPlan; member: boolean };
+/** plan: the budget plan or the ad-hoc request the session's event belongs to (its club). */
+export type SessionContext = { occurrence: Occurrence; event: Event; plan: { clubId: string }; member: boolean };
 
 // ─── access ──────────────────────────────────────────────────────────────────
 
@@ -33,18 +36,30 @@ export class SessionAccess {
     @InjectRepository(Event) private readonly eventRepository: Repository<Event>,
     @InjectRepository(BudgetPlan) private readonly planRepository: Repository<BudgetPlan>,
     @InjectRepository(User) private readonly userRepository: Repository<User>,
+    @InjectRepository(AdhocRequest) private readonly adhocRepository: Repository<AdhocRequest>,
   ) {}
 
   async get(occurrenceId: string, user: UserPayload): Promise<SessionContext> {
     const occurrence = await this.occurrenceRepository.findOneBy({ id: occurrenceId });
     const event = occurrence && (await this.eventRepository.findOneBy({ id: occurrence.eventId }));
-    const plan = event && (await this.planRepository.findOneBy({ id: event.budgetPlanId }));
+    // A session of a plan being run, or of an approved ad-hoc event
+    let plan: { clubId: string } | null = null;
+    let running = false;
+    if (event?.budgetPlanId) {
+      const p = await this.planRepository.findOneBy({ id: event.budgetPlanId });
+      plan = p;
+      running = Boolean(p && OPERABLE.includes(p.status));
+    } else if (event?.adhocRequestId) {
+      const r = await this.adhocRepository.findOneBy({ id: event.adhocRequestId });
+      plan = r;
+      running = r?.status === AdhocRequestStatus.APPROVED;
+    }
     const member = Boolean(plan && isInClub(user) && user.clubId === plan.clubId);
     if (
       !occurrence ||
       !event ||
       !plan ||
-      !OPERABLE.includes(plan.status) ||
+      !running ||
       !SESSION_STATUSES.includes(occurrence.status) ||
       !(member || isChairmanOrFc(user))
     ) {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CalendarClock,
@@ -27,6 +27,7 @@ import {
   EmptyBlock,
   ErrorBlock,
   LoadingBlock,
+  PaginationBar,
   Pill,
   ProgressBar,
   Vnd,
@@ -73,6 +74,7 @@ const STATES: Record<
     tile: 'text-[#4A5568]',
   },
 };
+const PAGE_SIZE = 10;
 const STATE_ORDER: SessionState[] = ['UPCOMING', 'ONGOING', 'COMPLETED', 'CANCELLED'];
 
 const parseDay = (iso: string) => {
@@ -152,11 +154,16 @@ export default function EventOperationsPage() {
   const [mode, setMode] = useState<'list' | 'calendar'>('list');
   const [quick, setQuick] = useState<Placed | null>(null);
   const navigate = useNavigate();
+  // The list is paged on the server (10 events a page); the calendar needs every session.
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [clubId, state, from, to, search]);
   const board = useEventOperations({
     clubId: isReviewer ? clubId || undefined : undefined,
+    state: state || undefined,
     from,
     to,
     search,
+    ...(mode === 'list' ? { page, limit: PAGE_SIZE } : {}),
   });
   const clubs = useOperationClubs(true); // names for the session card too
   const clubName = useMemo(
@@ -213,11 +220,6 @@ export default function EventOperationsPage() {
         <div>
           <Breadcrumbs items={[{ label: 'Event Operation' }, { label: 'Events' }]} />
           <h1 className="mt-2 text-[24px] font-bold text-text-primary">Events &amp; Sessions</h1>
-          <p className="mt-1 text-[13px] text-text-muted">
-            {isReviewer
-              ? 'Every club’s approved events and how their sessions are going.'
-              : 'Your club’s approved events and their sessions.'}
-          </p>
         </div>
         <div className="flex rounded-md border border-[#E2E8F0] bg-white p-1">
           {(
@@ -361,16 +363,8 @@ export default function EventOperationsPage() {
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-[#EDF2F7] px-5 py-3">
             <p className="text-[13px] text-text-muted">
-              {isReviewer && (
-                <>
-                  <b className="text-text-primary">{view.byClub.size}</b> club
-                  {view.byClub.size === 1 ? '' : 's'} ·{' '}
-                </>
-              )}
-              <b className="text-text-primary">{view.events.length}</b> event
-              {view.events.length === 1 ? '' : 's'} ·{' '}
-              <b className="text-text-primary">{view.sessions.length}</b> session
-              {view.sessions.length === 1 ? '' : 's'}
+              <b className="text-text-primary">{data?.pagination.total ?? 0}</b> event
+              {data?.pagination.total === 1 ? '' : 's'}
               {board.isFetching && !board.isLoading && (
                 <span className="ml-2 text-[11px]">Updating…</span>
               )}
@@ -443,12 +437,13 @@ export default function EventOperationsPage() {
                   ))}
             </>
           )}
+          {data && <PaginationBar pagination={data.pagination} noun="events" onPageChange={setPage} />}
         </Card>
       )}
 
       {quick && (
         <SessionModal
-          placed={quick}
+          placed={{ ...quick, session: data?.sessions.find((x) => x.id === quick.session.id) ?? quick.session }}
           club={clubName.get(quick.event.clubId)}
           onClose={() => setQuick(null)}
           onViewDetail={() => navigate(`/events/sessions/${quick.session.id}`)}
@@ -612,6 +607,11 @@ function EventBlock({
         <div className="min-w-0">
           <p className="text-[14px] leading-snug font-semibold break-words text-text-primary">
             {event.title}
+            {event.adhocRequestId && (
+              <span className="ml-2 rounded border border-[#D6BCFA] bg-[#FAF5FF] px-1.5 py-0.5 align-middle text-[10px] font-bold tracking-wider text-[#6B46C1] uppercase">
+                Ad-hoc
+              </span>
+            )}
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-text-muted">
             {event.location && (
@@ -834,12 +834,10 @@ function SessionList({
                         <span
                           className={cn(
                             'inline-block rounded border px-2 py-0.5 text-[10px] font-bold tracking-wider whitespace-nowrap uppercase',
-                            s.pendingCancellation
-                              ? 'border-[#F6AD55] bg-[#FFFAF0] text-[#C05621]'
-                              : BADGE[s.state],
+                            BADGE[s.state],
                           )}
                         >
-                          {s.pendingCancellation ? 'Cancellation pending' : STATES[s.state].label}
+                          {STATES[s.state].label}
                         </span>
                       </span>
                       <span className="text-right">

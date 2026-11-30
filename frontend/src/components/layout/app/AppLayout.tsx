@@ -1,33 +1,23 @@
-import { useState } from 'react';
 import { Outlet } from 'react-router';
-import { Sidebar, MobileSidebar } from '@/components/layout/app/Sidebar';
 import { Header } from '@/components/layout/app/Header';
+import { AppSwitcher, TopNav } from '@/components/layout/app/AppNav';
 
+/** App pages: the navigation of the current app sits in the header (no sidebar). */
 export function AppLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
   return (
-    <div className="flex h-screen overflow-hidden bg-surface-canvas">
-
-      {/* ── Desktop sidebar (hidden on mobile) ── */}
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-
-      {/* ── Mobile drawer + backdrop ── */}
-      <MobileSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      {sidebarOpen && (
-        <div
-          className="md:hidden fixed inset-0 z-40 bg-black/40"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* ── Main area ── */}
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        <Header onMenuToggle={() => setSidebarOpen((v) => !v)} />
-        <main className="flex-1 overflow-y-auto p-6">
-          <Outlet />
-        </main>
-      </div>
+    <div className="flex h-screen flex-col overflow-hidden bg-surface-canvas">
+      <Header
+        leading={
+          <div className="flex h-full min-w-0 items-center gap-4">
+            <AppSwitcher />
+            <span className="h-6 w-px shrink-0 bg-border-default" />
+            <TopNav />
+          </div>
+        }
+      />
+      <main className="flex-1 overflow-y-auto p-6">
+        <Outlet />
+      </main>
     </div>
   );
 }

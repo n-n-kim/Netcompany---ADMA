@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { UserPayload } from 'src/common/types/user-payload';
 import { isClubOwner, isChairmanOrFc } from 'src/common/utils/role';
 import { buildWhere } from 'src/common/zod/list.zod';
-import { nowIct } from '../../event-operation/services/event-operation.service';
 import { Occurrence } from '../../occurrence/entities/occurrence.entity';
 import { OccurrenceStatus } from '../../occurrence/enums/occurrence.enum';
 import { cancellationListSchema } from '../dto/queries/cancellation-list.dto';
@@ -28,6 +27,7 @@ import { ThreadComment } from '../entities/thread-comment.entity';
 import { Thread } from '../entities/thread.entity';
 import { CancellationStatus } from '../enums/cancellation-status.enum';
 import { SessionAccess } from './session-access.service';
+import { assertCanStillCancel } from 'src/common/utils/session-cutoff';
 
 // ─── service ─────────────────────────────────────────────────────────────────
 
@@ -249,10 +249,11 @@ export class SessionWorkspaceService {
   }
 
   async requestCancellation(body: z.infer<typeof createCancellationSchema>, user: UserPayload): Promise<CancellationRequest> {
-    const { occurrence, member } = await this.access.get(body.occurrenceId, user);
+    const { occurrence, event, member } = await this.access.get(body.occurrenceId, user);
     if (!member || !isClubOwner(user)) throw new ForbiddenException('Only the club owner can ask to cancel a session');
     if (occurrence.status !== OccurrenceStatus.SCHEDULED) throw new ConflictException('Only a scheduled session can be cancelled');
-    if (occurrence.occurrenceDate < nowIct().date) throw new ConflictException('A past session cannot be cancelled');
+    // only up to 12 hours before it starts
+    assertCanStillCancel(occurrence.occurrenceDate, occurrence.startTime ?? event.startTime);
     if (await this.cancellationRepository.exists({ where: { occurrenceId: occurrence.id, status: CancellationStatus.PENDING } })) {
       throw new ConflictException('A cancellation request is already waiting');
     }
@@ -274,8 +275,12 @@ export class SessionWorkspaceService {
     if (!isChairmanOrFc(user)) throw new ForbiddenException('Only the Chairman or FC can decide');
     const request = await this.cancellationRepository.findOneBy({ id });
     if (!request) throw new NotFoundException('Cancellation request not found');
-    const { occurrence } = await this.access.get(request.occurrenceId, user);
+    const { occurrence, event } = await this.access.get(request.occurrenceId, user);
     if (request.status !== CancellationStatus.PENDING) throw new ConflictException('The request was already decided');
+    // approving cancels the session: same 12-hour limit (rejecting is always possible)
+    if (body.status === CancellationStatus.APPROVED) {
+      assertCanStillCancel(occurrence.occurrenceDate, occurrence.startTime ?? event.startTime);
+    }
     return this.dataSource.transaction(async (manager) => {
       request.status = body.status;
       request.decisionNote = body.decisionNote ?? null;

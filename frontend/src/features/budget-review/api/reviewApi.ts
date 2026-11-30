@@ -38,6 +38,9 @@ export interface ReviewQueue {
 
 export interface SubmissionFilters {
   status?: SubmissionStatus;
+  adhocRequestId?: string;
+  /** rounds of annual plans (default) or of ad-hoc requests */
+  source?: 'PLAN' | 'ADHOC';
   submitType?: SubmitType;
   budgetPlanId?: string;
   fiscalYearId?: string;

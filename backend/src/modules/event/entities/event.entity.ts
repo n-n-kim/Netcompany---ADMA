@@ -1,6 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from 'src/common/entities/base.entity';
 import { ApprovalState } from 'src/common/enums/approval-state.enum';
+import { AdhocRequest } from '../../adhoc-request/entities/adhoc-request.entity';
 import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
 import { User } from '../../user/entities/user.entity';
 import { EventFrequency } from '../enums/event-frequency.enum';
@@ -8,12 +9,21 @@ import type { RecurrenceRule } from '../services/recurrence/recurrence-rule';
 
 @Entity('event')
 export class Event extends BaseEntity {
-  @Column({ type: 'uuid', name: 'budget_plan_id' })
-  budgetPlanId: string;
+  /** Event of the annual plan; null for an ad-hoc event (exactly one of the two is set). */
+  @Column({ type: 'uuid', name: 'budget_plan_id', nullable: true })
+  budgetPlanId: string | null;
 
   @ManyToOne(() => BudgetPlan, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'budget_plan_id' })
   budgetPlan?: BudgetPlan;
+
+  /** Event asked during the operation year (ad-hoc request); null for a plan event. */
+  @Column({ type: 'uuid', name: 'adhoc_request_id', nullable: true })
+  adhocRequestId: string | null;
+
+  @ManyToOne(() => AdhocRequest, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'adhoc_request_id' })
+  adhocRequest?: AdhocRequest;
 
   @Column({ type: 'varchar', length: 200 })
   title: string;

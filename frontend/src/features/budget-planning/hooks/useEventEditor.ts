@@ -15,7 +15,7 @@ import {
   useSelections,
   useVendors,
 } from '../api/usePlanning';
-import { useCurrentPlan } from './useCurrentPlan';
+import { useEventOwner } from './useEventOwner';
 
 /**
  * Everything the create / edit event page reads from the server.
@@ -23,7 +23,7 @@ import { useCurrentPlan } from './useCurrentPlan';
  */
 export function useEventEditorData(eventId: string | undefined) {
   const user = useAuthStore((s) => s.user);
-  const current = useCurrentPlan();
+  const owner = useEventOwner();
   const event = useEvent(eventId);
   const agenda = useAgenda(eventId);
   const assignments = useAssignments(eventId);
@@ -42,10 +42,12 @@ export function useEventEditorData(eventId: string | undefined) {
     (event.isSuccess && agenda.isSuccess && assignments.isSuccess && eventVendors.isSuccess && occurrences.isSuccess && (!user?.clubId || members.isSuccess));
 
   return {
-    plan: current.plan,
-    fiscalYear: current.fiscalYear,
-    /** The plan can be changed now (same rules as the backend). */
-    canEdit: current.canEdit,
+    /** The plan or ad-hoc request the events belong to. */
+    owner,
+    plan: owner.id ? { id: owner.id } : null,
+    fiscalYear: owner.fiscalYear,
+    /** The events can be changed now (same rules as the backend). */
+    canEdit: owner.canEdit,
     isClubOwner: user?.roleName === 'CLUB_OWNER',
     event: event.data,
     agenda: agenda.data ?? [],

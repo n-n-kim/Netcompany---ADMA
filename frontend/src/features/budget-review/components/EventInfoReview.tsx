@@ -9,6 +9,7 @@ import { eventStats, sectionKey, SECTION_KEYS } from '../utils/review';
 import type { EventSectionKey, FieldRequest, ReviewDecision, ReviewEvent } from '../types';
 import { DecisionBadge, RequestableField, RequestChangeDialog } from './ReviewParts';
 import { EventReviewHeader } from './EventReviewHeader';
+import { reviewBase } from '../utils/review';
 
 const SECTION_TITLE: Record<EventSectionKey, string> = {
   basic: 'Basic Info',
@@ -178,7 +179,7 @@ export function EventInfoReview({ planId, eventId }: { planId: string; eventId: 
   const index = SECTION_KEYS.indexOf(active);
   const key = sectionKey(event.id, active);
   const infoApproved = SECTION_KEYS.every((k) => event.sections[k] === 'APPROVED');
-  const budgetUrl = `/approval-queue/${plan.id}/events/${event.id}/budget`;
+  const budgetUrl = `${reviewBase(plan)}/${plan.id}/events/${event.id}/budget`;
 
   const changedFields = event.changedFields ?? [];
   const ctl: FieldCtl = {

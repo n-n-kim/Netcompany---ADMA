@@ -19,7 +19,9 @@ import {
 import type { ReviewItem, ReviewSubmission, SubmissionStatus } from '@/types/planning';
 import { useCurrentPlan } from '../hooks/useCurrentPlan';
 import { StatusBadge } from './StatusBadge';
-import { SubmitPlanDialog } from './SubmitPlanDialog';
+import { useSubmitPlanNow } from '../hooks/useSubmitPlanNow';
+import { PaginationBar } from './PaginationBar';
+import type { Pagination } from '@/types/planning';
 
 const SUBMISSION_STYLE: Record<SubmissionStatus, { label: string; className: string }> = {
   PENDING: { label: 'Pending review', className: 'bg-[#FFFAEB] text-[#B7791F] border-[#F6E05E]' },
@@ -37,9 +39,25 @@ function SubmissionBadge({ status }: { status: SubmissionStatus }) {
   return <span className={cn('inline-flex px-2 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wider whitespace-nowrap', s.className)}>{s.label}</span>;
 }
 
+const PAGE_SIZE = 10;
 const GRID = 'grid-cols-[0.6fr_1fr_1.3fr_1.1fr_1.4fr_1fr]';
 
-function SubmissionsTab({ rows, onWithdraw, withdrawing }: { rows: ReviewSubmission[]; onWithdraw: (id: string) => void; withdrawing: boolean }) {
+export function SubmissionsTab({
+  rows,
+  pagination,
+  onPageChange,
+  onWithdraw,
+  withdrawing,
+  openPath = (id) => `/planning/feedback/${id}`,
+}: {
+  rows: ReviewSubmission[];
+  /** where a round opens (the plan's workbench by default) */
+  openPath?: (id: string) => string;
+  pagination?: Pagination;
+  onPageChange: (page: number) => void;
+  onWithdraw: (id: string) => void;
+  withdrawing: boolean;
+}) {
   const navigate = useNavigate();
   return (
     <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm">
@@ -56,7 +74,7 @@ function SubmissionsTab({ rows, onWithdraw, withdrawing }: { rows: ReviewSubmiss
           {rows.map((s) => (
             <div
               key={s.id}
-              onClick={() => navigate(`/planning/feedback/${s.id}`)}
+              onClick={() => navigate(openPath(s.id))}
               className={`grid ${GRID} gap-3 px-4 py-3 border-b border-[#F1F5F5] items-center text-[13px] cursor-pointer hover:bg-[#F9FCFC]`}
             >
               <span className="font-mono font-semibold">#{s.sequenceNo}</span>
@@ -97,7 +115,7 @@ function SubmissionsTab({ rows, onWithdraw, withdrawing }: { rows: ReviewSubmiss
                     <Undo2 size={12} /> Withdraw
                   </button>
                 )}
-                <Link to={`/planning/feedback/${s.id}`} className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#103633] hover:underline">
+                <Link to={openPath(s.id)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#103633] hover:underline">
                   Open <ArrowRight size={12} />
                 </Link>
               </span>
@@ -106,6 +124,7 @@ function SubmissionsTab({ rows, onWithdraw, withdrawing }: { rows: ReviewSubmiss
           {rows.length === 0 && <div className="py-12 text-center text-[13px] text-text-muted">The plan has not been submitted yet.</div>}
         </div>
       </div>
+      {pagination && <PaginationBar pagination={pagination} noun="rounds" onPageChange={onPageChange} />}
     </div>
   );
 }
@@ -113,7 +132,7 @@ function SubmissionsTab({ rows, onWithdraw, withdrawing }: { rows: ReviewSubmiss
 const REQ_GRID = 'grid-cols-[minmax(160px,1.3fr)_120px_minmax(160px,2fr)_90px_150px]';
 
 /** The change requests of a submission as a list; a row opens its discussion in a dialog where the club replies. */
-function CommentsTab({ submission, writable }: { submission: ReviewSubmission | undefined; /** latest round still waiting for the club's fix */ writable: boolean }) {
+export function CommentsTab({ submission, writable }: { submission: ReviewSubmission | undefined; /** latest round still waiting for the club's fix */ writable: boolean }) {
   const detail = useSubmission(submission?.id);
   const items = useReviewItems(submission?.id);
   const requests = (items.data ?? []).filter((i) => i.decision === 'CHANGE_REQUESTED' || i.decision === 'REJECTED');
@@ -202,14 +221,18 @@ export function FeedbackView() {
   const navigate = useNavigate();
   const current = useCurrentPlan();
   const plan = current.plan;
-  const submissions = useSubmissions({ budgetPlanId: plan?.id, limit: 50 }, Boolean(plan));
+  const [page, setPage] = useState(1);
+  const submissions = useSubmissions({ budgetPlanId: plan?.id, page, limit: PAGE_SIZE }, Boolean(plan));
+  // The Comment tab follows the last round with change requests, else the latest one, whatever the page
+  const latestRound = useSubmissions({ budgetPlanId: plan?.id, page: 1, limit: 1 }, Boolean(plan));
+  const changesRound = useSubmissions({ budgetPlanId: plan?.id, status: 'CHANGES_REQUESTED', page: 1, limit: 1 }, Boolean(plan));
   const withdraw = useWithdraw();
   const [tab, setTab] = useState<'submissions' | 'comments'>('submissions');
-  const [submitting, setSubmitting] = useState(false);
+  const submit = useSubmitPlanNow();
 
   const rows = useMemo(() => submissions.data?.rows ?? [], [submissions.data]);
   // The round to discuss: the last one with change requests, else the latest.
-  const focus = rows.find((s) => s.status === 'CHANGES_REQUESTED') ?? rows[0];
+  const focus = changesRound.data?.rows[0] ?? latestRound.data?.rows[0];
   const crumb =
     plan?.status === 'CHANGES_REQUESTED'
       ? 'Fix Request Adjustment (Chairman asked for fixes)'
@@ -258,8 +281,8 @@ export function FeedbackView() {
             </button>
             <button
               type="button"
-              onClick={() => setSubmitting(true)}
-              disabled={!current.canSubmit}
+              onClick={() => plan && submit.send(plan.id, current.submitKind)}
+              disabled={!current.canSubmit || submit.isPending}
               title={current.submitBlocker ?? undefined}
               className="flex items-center gap-2 px-4 py-2 text-[13px] font-bold text-white bg-[#103633] rounded-md hover:bg-[#164844] disabled:bg-[#A0AEC0] disabled:cursor-not-allowed"
             >
@@ -267,25 +290,13 @@ export function FeedbackView() {
             </button>
           </div>
         </div>
-        {current.submitBlocker === 'Waiting for the Chairman' && (
-          <div className="mt-3 flex items-center gap-2 rounded-md border border-[#90CDF4] bg-[#EBF8FF] px-4 py-2.5 text-[12px] text-[#2C5282]">
-            <Lock size={14} /> Round #{rows[0]?.sequenceNo} is waiting for the Chairman. Editing, resubmitting and replying are locked until the
-            Chairman answers; you can still withdraw it while the review has not started.
-          </div>
-        )}
-        {current.isAdjusting && !plan?.hasPendingAdjustment && (
-          <p className="mt-1 text-[12px] text-text-muted">
-            The plan is approved. You can still change it (add an event, fix an item…) and send the changes as an adjustment request, with or
-            without a request from the Chairman.
-          </p>
-        )}
       </div>
 
       <div className="bg-white rounded-lg border border-[#EDF2F7] shadow-sm px-4">
         <div className="flex items-center gap-6">
           {(
             [
-              { key: 'submissions', label: 'Submission List', icon: <ScrollText size={15} />, count: rows.length },
+              { key: 'submissions', label: 'Submission List', icon: <ScrollText size={15} />, count: submissions.data?.pagination.total ?? rows.length },
               { key: 'comments', label: 'Comment', icon: <MessageSquare size={15} />, count: null },
             ] as const
           ).map((t) => (
@@ -311,6 +322,8 @@ export function FeedbackView() {
       ) : tab === 'submissions' ? (
         <SubmissionsTab
           rows={rows}
+          pagination={submissions.data?.pagination}
+          onPageChange={setPage}
           withdrawing={withdraw.isPending}
           onWithdraw={(id) =>
             withdraw.mutate(id, {
@@ -326,7 +339,6 @@ export function FeedbackView() {
         />
       )}
 
-      {submitting && plan && <SubmitPlanDialog plan={plan} kind={current.submitKind} onClose={() => setSubmitting(false)} />}
     </div>
   );
 }

@@ -84,3 +84,7 @@ export const formatVnd = (amount: number) => new Intl.NumberFormat('vi-VN').form
 
 export const formatDateTime = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** Review screens of an ad-hoc request live under /adhoc-review, a plan's under /approval-queue. */
+export const reviewBase = (plan: { adhoc?: boolean }) => (plan.adhoc ? '/adhoc-review' : '/approval-queue');
+export const queueLabel = (plan: { adhoc?: boolean }) => (plan.adhoc ? 'Ad-hoc Plan Review' : 'Approval Queue');

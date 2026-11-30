@@ -5,6 +5,7 @@ import { UserPayload } from 'src/common/types/user-payload';
 import { ItemListQueryDto } from './dto/queries/item-list-query.dto';
 import { CreateItemBodyDto } from './dto/requests/create-item-body.dto';
 import { PatchItemBodyDto } from './dto/requests/patch-item-body.dto';
+import { DetachItemBodyDto } from './dto/requests/detach-item-body.dto';
 import { ItemService } from './services/item.service';
 
 @Controller('items')
@@ -34,6 +35,12 @@ export class ItemController {
     @CurrentUser() user: UserPayload,
   ): Promise<CoreResponse> {
     return { message: 'Update item successfully', data: { item: await this.itemService.update(id, body, user) } };
+  }
+
+  /** Edit the item for one session only (the item leaves it, a changed copy takes its place). */
+  @Post(':id/detach')
+  async detach(@Param('id', ParseUUIDPipe) id: string, @Body() body: DetachItemBodyDto, @CurrentUser() user: UserPayload): Promise<CoreResponse> {
+    return { message: 'Item edited for this session', data: { item: await this.itemService.detach(id, body, user) } };
   }
 
   @Delete(':id')

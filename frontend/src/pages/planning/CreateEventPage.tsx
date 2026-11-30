@@ -1688,11 +1688,13 @@ function CreateEventPage() {
   const { eventId: routeEventId } = useParams<{ eventId: string }>();
   const isEdit = Boolean(routeEventId);
   const data = useEventEditorData(routeEventId);
-  const saveInfo = useSaveEventInfo(data.plan?.id);
+  const saveInfo = useSaveEventInfo(data.owner.ownerBody);
 
   // Operation year of the plan: FY N happens from Jan 1 to Dec 31 of year N.
   const year = data.fiscalYear?.year ?? new Date().getFullYear() + 1;
-  const range = useMemo(() => ({ min: `${year}-01-01`, max: `${year}-12-31` }), [year]);
+  // An ad-hoc event cannot start before today
+  const minDate = data.owner.minDate;
+  const range = useMemo(() => ({ min: minDate && minDate > `${year}-01-01` ? minDate : `${year}-01-01`, max: `${year}-12-31` }), [year, minDate]);
   const isLocked = !data.canEdit;
 
   const [pageStep, setPageStep] = useState<'SETUP' | 'BREAKDOWN'>(searchParams.get('step') === 'budget' ? 'BREAKDOWN' : 'SETUP');
@@ -1782,7 +1784,7 @@ function CreateEventPage() {
     };
   }, []);
 
-  const goToSetupPlan = () => navigate('/planning/budget');
+  const goToSetupPlan = () => navigate(data.owner.home);
 
   // Schedule: dates are generated in the browser and sent with the event.
   const applySchedule = (next: AppliedSchedule) => {
@@ -1805,7 +1807,7 @@ function CreateEventPage() {
     if (!applied) return void toast.error('Please set up and apply the schedule rule first.');
     if (plannedDates(occurrences).length === 0) return void toast.error('The schedule has no date left: bring back at least one date.');
     if (!data.isClubOwner) return void toast.error('Only the club owner can create or edit events.');
-    if (!data.plan) return void toast.error('Your club has no budget plan for the planning year.');
+    if (!data.owner.ownerBody) return void toast.error(data.owner.missingMessage);
     const badAgenda = agendaItems.find((a) => !a.activity.trim());
     if (badAgenda) return void toast.error('Every agenda line needs an activity name.');
 
@@ -1839,7 +1841,7 @@ function CreateEventPage() {
       });
       toast.success('Event information saved.');
       // A new event gets its edit URL (still on step 1); an edited one stays where it is.
-      if (!isEdit) navigate(`/planning/events/${id}/edit`, { replace: true });
+      if (!isEdit) navigate(data.owner.editPath(id), { replace: true });
       else setHydrated(false); // reload the form from the saved data
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to save event.'));
@@ -1869,7 +1871,7 @@ function CreateEventPage() {
               onClick={goToSetupPlan}
               className="px-4 py-2 text-[13px] font-medium text-[#718096] border border-[#E2E8F0] rounded-md hover:bg-[#F7FAFA] transition-colors cursor-pointer"
             >
-              {pageStep === 'BREAKDOWN' ? 'Back to Setup Plan' : 'Cancel'}
+              {pageStep === 'BREAKDOWN' ? `Back to ${data.owner.homeLabel}` : 'Cancel'}
             </button>
             {pageStep === 'BREAKDOWN' && !isLocked && (
               <button
