@@ -1,4 +1,5 @@
 import { SetupPlanView, useSetupPlanPage, useSubmitPlanNow } from '@/features/budget-planning';
+import { Breadcrumbs } from '@/components/common/kit';
 
 export default function BudgetPlanningPage() {
   const { plan, fiscalYear, noPlan, setupPlan, eventsPagination, setEventsPage, vendors, isLoading, saveAnnualPurchase, removeAnnualPurchase } =
@@ -9,7 +10,7 @@ export default function BudgetPlanningPage() {
     <div className="flex flex-col gap-4 -m-6 min-h-[calc(100vh-56px)]">
       {/* Page title bar */}
       <div className="px-6 pt-5 pb-3 bg-white border-b border-[#EDF2F7]">
-        <p className="text-[11px] text-text-muted tracking-wide">Budget Planning › Setup Plan</p>
+        <Breadcrumbs items={[{ label: 'Budget Planning' }, { label: 'Setup Plan' }]} />
         <div className="flex items-end justify-between mt-1">
           <h1 className="text-[22px] font-bold tracking-tight text-text-primary">
             Setup Plan{' '}

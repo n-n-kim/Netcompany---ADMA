@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
-import { Button, Card, EmptyBlock, ErrorBlock, LoadingBlock, PaginationBar, Pill, ProgressBar, Vnd } from '@/components/common/kit';
+import { Breadcrumbs, Button, Card, EmptyBlock, ErrorBlock, LoadingBlock, PaginationBar, Pill, ProgressBar, Vnd } from '@/components/common/kit';
 import { useRole } from '@/features/auth';
 import {
   reportApi,
@@ -123,7 +123,7 @@ export default function ReportsPage() {
     <div className="flex flex-col gap-4 pb-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-[12px] text-text-muted">Reporting › {presentation.eyebrow}</p>
+          <Breadcrumbs items={[{ label: 'Reporting' }, { label: presentation.eyebrow }]} />
           <h1 className="mt-1 text-[24px] font-bold text-text-primary">{presentation.title}</h1>
         </div>
         <div className="flex items-center gap-2">

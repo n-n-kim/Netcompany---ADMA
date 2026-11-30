@@ -250,9 +250,9 @@ export function FeedbackView() {
             Club budget plan
           </Link>
           <ChevronRight size={12} className="opacity-60" />
-          <span>Budget Adjustment</span>
+          <span className="font-mono font-semibold text-text-primary">Budget Adjustment</span>
           <ChevronRight size={12} className="opacity-60" />
-          <span className="flex items-center gap-1.5 font-semibold text-text-primary">
+          <span className="flex items-center gap-1.5 font-mono font-semibold text-text-primary">
             {plan?.status === 'CHANGES_REQUESTED' && <span className="size-1.5 rounded-full bg-[#E53E3E]" />}
             {crumb}
           </span>
