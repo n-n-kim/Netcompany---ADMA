@@ -5,12 +5,17 @@ import { UserPayload } from 'src/common/types/user-payload';
 import { FiscalYearListQueryDto } from './dto/queries/fiscal-year-list-query.dto';
 import { PatchFiscalYearBodyDto } from './dto/requests/patch-fiscal-year-body.dto';
 import { FiscalYearService } from './services/fiscal-year.service';
+import { FiscalYearAllocationService } from './services/fiscal-year-allocation.service';
+import { AllocationQueryDto } from './dto/queries/allocation-query.dto';
 
 // ─── Controller / module ────────────────────────────────────────────────────
 
 @Controller('fiscal-years')
 export class FiscalYearController {
-  constructor(private readonly fiscalYearService: FiscalYearService) {}
+  constructor(
+    private readonly fiscalYearService: FiscalYearService,
+    private readonly allocationService: FiscalYearAllocationService,
+  ) {}
 
   @Get()
   async findAll(@Query() query: FiscalYearListQueryDto): Promise<CoreResponse> {
@@ -22,6 +27,16 @@ export class FiscalYearController {
   @Get('current')
   async current(): Promise<CoreResponse> {
     return { message: 'Get current fiscal years successfully', data: await this.fiscalYearService.current() };
+  }
+
+  /** Calculation: budget handed out by the year (approved plans, adjustments, ad-hoc requests), paged. */
+  @Get(':id/allocation')
+  async allocation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: AllocationQueryDto,
+    @CurrentUser() user: UserPayload,
+  ): Promise<CoreResponse> {
+    return { message: 'Get budget allocation successfully', data: { allocation: await this.allocationService.allocation(id, query, user) } };
   }
 
   @Get(':id')

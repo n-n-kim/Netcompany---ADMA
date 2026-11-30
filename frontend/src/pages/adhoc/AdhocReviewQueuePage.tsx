@@ -32,8 +32,9 @@ export default function AdhocReviewQueuePage() {
   const rows = useMemo(() => list.data?.rows ?? [], [list.data]);
   const clubs = useClubs();
   const clubName = new Map((clubs.data ?? []).map((c) => [c.id, c.name]));
-  // latest round of each request (number, date, total)
-  const rounds = useSubmissions({ source: 'ADHOC', limit: 100 });
+  // latest round of each request of this page (number, date, total)
+  const latestIds = rows.map((r) => r.latestSubmissionId).filter((id): id is string => Boolean(id));
+  const rounds = useSubmissions({ ids: latestIds.join(','), limit: PAGE_SIZE }, latestIds.length > 0);
   const roundOf = new Map((rounds.data?.rows ?? []).map((s) => [s.id, s]));
 
   return (

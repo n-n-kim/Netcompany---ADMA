@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Search } from 'lucide-react';
 import { useRole } from '@/features/auth';
 import { getApiErrorMessage } from '@/utils/api-error';
 import { planningApi, type VendorInput } from '../api/planningApi';
-import { usePlanningMutation, useVendors } from '../api/usePlanning';
+import { usePlanningMutation, useVendorPage } from '../api/usePlanning';
 import { VendorsTab } from './VendorsTab';
 import { Breadcrumbs } from '@/components/common/kit';
 
@@ -15,16 +15,22 @@ import { Breadcrumbs } from '@/components/common/kit';
 export function VendorsView() {
   const { user, isClubOwner, isReviewer, isSystemAdmin } = useRole();
   const isBoard = isReviewer || isSystemAdmin;
-  const vendors = useVendors();
   const [q, setQ] = useState('');
+  const [term, setTerm] = useState('');
+  const [page, setPage] = useState(1);
+  // search on the server a moment after typing stops; a new search starts at page 1
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setTerm(q.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const vendors = useVendorPage(term, page);
   const create = usePlanningMutation((body: VendorInput) => planningApi.createVendor(body));
   const update = usePlanningMutation(({ id, body }: { id: string; body: VendorInput }) => planningApi.updateVendor(id, body));
   const remove = usePlanningMutation((id: string) => planningApi.deleteVendor(id));
 
-  const rows = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return (vendors.data ?? []).filter((v) => !term || [v.name, v.contactName, v.phone, v.email].some((x) => x?.toLowerCase().includes(term)));
-  }, [vendors.data, q]);
 
   const run = async (action: () => Promise<unknown>, success: string, failure: string): Promise<boolean> => {
     try {
@@ -44,7 +50,7 @@ export function VendorsView() {
         <Breadcrumbs items={[{ label: 'Vendors' }, { label: isBoard ? 'Every club' : 'Your club' }]} />
         <div className="flex items-end justify-between mt-1 gap-3">
           <h1 className="text-[22px] font-bold tracking-tight text-text-primary">
-            Vendors <span className="text-[16px] font-medium text-text-muted">({vendors.data?.length ?? 0})</span>
+            Vendors <span className="text-[16px] font-medium text-text-muted">({vendors.data?.pagination.total ?? 0})</span>
           </h1>
           <div className="relative">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
@@ -62,7 +68,9 @@ export function VendorsView() {
           <p className="py-10 text-center text-[13px] text-text-muted">Loading…</p>
         ) : (
           <VendorsTab
-            vendors={rows}
+            vendors={vendors.data?.rows ?? []}
+            pagination={vendors.data?.pagination}
+            onPageChange={setPage}
             canAdd={isClubOwner || isReviewer}
             // Club vendor: members of that club. Shared vendor (no club): the board. Not based on who created it.
             canChange={(v) => (v.clubId ? Boolean(user?.clubId) && v.clubId === user?.clubId : isBoard)}

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { PaginationBar } from '@/components/common/kit';
+import type { Pagination } from '@/types/planning';
 import type { Vendor as VendorDto } from '@/types/planning';
 import type { VendorInput } from '../api/planningApi';
 
@@ -21,6 +23,8 @@ export function VendorsTab({
   onCreate,
   onUpdate,
   onDelete,
+  pagination,
+  onPageChange,
 }: {
   vendors: VendorDto[];
   /** may add a vendor (club owner, board) */
@@ -30,11 +34,17 @@ export function VendorsTab({
   onCreate: (body: VendorInput) => Promise<boolean>;
   onUpdate: (id: string, body: VendorInput) => Promise<boolean>;
   onDelete: (id: string) => Promise<void>;
+  /** the page shown (the list is paged on the server) */
+  pagination?: Pagination;
+  onPageChange?: (page: number) => void;
 }) {
   // `null` = no form open, 'new' = adding, otherwise the id of the vendor being edited
   const [formFor, setFormFor] = useState<'new' | string | null>(null);
   const [form, setForm] = useState(EMPTY);
   const [isSaving, setIsSaving] = useState(false);
+  // the list arrives already paged from the server
+  const pageRows = vendors;
+  const offset = pagination ? (pagination.page - 1) * pagination.limit : 0;
 
   const open = (target: 'new' | VendorDto) => {
     setForm(
@@ -153,7 +163,7 @@ export function VendorsTab({
       </div>
 
       <div className="divide-y divide-[#F1F5F5]">
-        {vendors.map((vendor, idx) =>
+        {pageRows.map((vendor, idx) =>
           formFor === vendor.id ? (
             <div key={vendor.id}>{formRow}</div>
           ) : (
@@ -161,7 +171,7 @@ export function VendorsTab({
               key={vendor.id}
               className={`grid ${VENDOR_GRID} gap-2 px-4 py-3 items-center group hover:bg-[#F9FCFC] transition-colors bg-white text-[12px] text-[#181c1e]`}
             >
-              <div className="font-mono text-[11px] text-[#718096]">{String(idx + 1).padStart(2, '0')}</div>
+              <div className="font-mono text-[11px] text-[#718096]">{String(offset + idx + 1).padStart(2, '0')}</div>
               <div className="font-bold text-[13px] pr-2">{vendor.name}</div>
               <div className="text-[#4A5568]">{vendor.contactName || '—'}</div>
               <div className="text-[#4A5568]">{vendor.phone || '—'}</div>
@@ -201,6 +211,8 @@ export function VendorsTab({
           </div>
         )}
       </div>
+
+      {pagination && onPageChange && pagination.total > 0 && <PaginationBar pagination={pagination} noun="vendors" onPageChange={onPageChange} />}
 
       {formFor === 'new' && formRow}
 

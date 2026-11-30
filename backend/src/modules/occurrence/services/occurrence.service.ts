@@ -32,9 +32,10 @@ export class OccurrenceService {
     const { event, plan } = await this.access.getReadableEvent(occurrence.eventId, user).catch(() => {
       throw new NotFoundException('Session not found');
     });
-    // Chairman / FC, or the owner of the event's club: cancelled right away, no request
-    if (!isChairmanOrFc(user) && !(isClubOwner(user) && user.clubId === plan.clubId)) {
-      throw new ForbiddenException('Only the club owner, the Chairman or FC can cancel a session');
+    // Only the owner of the event's club cancels (right away, no request). The board only reads
+    // the operation and talks in the threads.
+    if (!(isClubOwner(user) && user.clubId === plan.clubId)) {
+      throw new ForbiddenException('Only the club owner can cancel a session');
     }
     if (occurrence.status !== OccurrenceStatus.SCHEDULED) throw new ConflictException('Only a scheduled session can be cancelled');
     // only up to 12 hours before it starts

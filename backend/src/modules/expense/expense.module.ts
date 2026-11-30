@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { Occurrence } from '../occurrence/entities/occurrence.entity';
+import { ItemSelection } from '../item-selection/entities/item-selection.entity';
+import { FiscalYear } from '../fiscal-year/entities/fiscal-year.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PlanAccessModule } from 'src/common/access/plan-access.module';
 import { repositoryProvider } from 'src/common/repository/repository.provider';
@@ -18,7 +21,7 @@ import { ExpenseInvoiceRepository } from './repositories/expense-invoice.reposit
 import { ExpenseService } from './services/expense.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ExpenseInvoice, ExpenseInvoiceItem, ExpenseHistory, BudgetPlan, Club, User, Item, Event, ItemCategory, AnnualPurchaseItem]), PlanAccessModule],
+  imports: [TypeOrmModule.forFeature([ExpenseInvoice, ExpenseInvoiceItem, ExpenseHistory, BudgetPlan, Club, User, Item, Event, ItemCategory, AnnualPurchaseItem, Occurrence, ItemSelection, FiscalYear]), PlanAccessModule],
   controllers: [ExpenseInvoiceController, ExpenseDashboardController, ExpenseReferenceController],
   providers: [repositoryProvider(ExpenseInvoiceRepository, ExpenseInvoice), repositoryProvider(ExpenseInvoiceItemRepository, ExpenseInvoiceItem), ExpenseService],
   exports: [ExpenseService],

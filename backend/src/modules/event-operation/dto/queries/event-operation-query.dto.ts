@@ -22,6 +22,8 @@ export const eventOperationQuerySchema = z.object({
   /** Page of events (with their sessions); without it every event is returned (calendar). */
   page: z.coerce.number().int().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(10),
+  /** what a page counts: events (default) or clubs (every event of the clubs of the page, for the board grouped by club) */
+  pageBy: z.enum(['event', 'club']).default('event'),
 });
 export type EventOperationQuery = z.infer<typeof eventOperationQuerySchema>;
 export class EventOperationQueryDto extends createZodDto(eventOperationQuerySchema) {}

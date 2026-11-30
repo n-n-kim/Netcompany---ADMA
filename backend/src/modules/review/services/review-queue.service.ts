@@ -5,15 +5,24 @@ import type { PlanSnapshot } from 'src/common/access/plan-data.service';
 import { UserPayload } from 'src/common/types/user-payload';
 import { currentYear } from 'src/common/utils/fiscal-year';
 import { isChairmanOrFc } from 'src/common/utils/role';
+import { RoleName } from 'src/common/enums/role-name.enum';
 import { BudgetPlan } from '../../budget-plan/entities/budget-plan.entity';
 import { Club } from '../../club/entities/club.entity';
+import { User } from '../../user/entities/user.entity';
 import { FiscalYear } from '../../fiscal-year/entities/fiscal-year.entity';
 import { ReviewQueueQuery } from '../dto/queries/review-queue-query.dto';
 import { ReviewItem } from '../entities/review-item.entity';
 import { ReviewSubmission } from '../entities/review-submission.entity';
 import { ReviewProgress, reviewState } from './review-state';
 
+export type QueueStatus = 'PENDING_REVIEW' | 'IN_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED' | 'REJECTED' | 'NOT_SUBMITTED';
+/** order of the queue: what needs the Chairman first */
+const ORDER: Record<QueueStatus, number> = { PENDING_REVIEW: 0, IN_REVIEW: 1, CHANGES_REQUESTED: 2, APPROVED: 3, REJECTED: 4, NOT_SUBMITTED: 5 };
+
 export type QueueRow = {
+  /** where the plan stands in the queue */
+  queueStatus: QueueStatus;
+  ownerName: string | null;
   budgetPlanId: string;
   planCode: string;
   planStatus: string;
@@ -37,6 +46,7 @@ export class ReviewQueueService {
     @InjectRepository(BudgetPlan) private readonly planRepository: Repository<BudgetPlan>,
     @InjectRepository(FiscalYear) private readonly fiscalYearRepository: Repository<FiscalYear>,
     @InjectRepository(Club) private readonly clubRepository: Repository<Club>,
+    @InjectRepository(User) private readonly userRepository: Repository<User>,
     @InjectRepository(ReviewSubmission) private readonly submissionRepository: Repository<ReviewSubmission>,
     @InjectRepository(ReviewItem) private readonly reviewItemRepository: Repository<ReviewItem>,
   ) {}
@@ -46,11 +56,16 @@ export class ReviewQueueService {
     const fiscalYear = query.fiscalYearId
       ? await this.fiscalYearRepository.findOneBy({ id: query.fiscalYearId })
       : await this.fiscalYearRepository.findOneBy({ year: currentYear() + 1 });
-    if (!fiscalYear) return { fiscalYear: null, rows: [], counts: {}, pagination: emptyPage(query) };
+    if (!fiscalYear) return { fiscalYear: null, rows: [], counts: {}, requestedTotal: 0, pagination: emptyPage(query) };
 
     const plans = await this.planRepository.find({ where: { fiscalYearId: fiscalYear.id }, order: { code: 'ASC' } });
     const clubs = plans.length ? await this.clubRepository.findBy({ id: In(plans.map((p) => p.clubId)) }) : [];
     const clubName = new Map(clubs.map((c) => [c.id, c.name]));
+    // only the name, for the row and the search (no user entity in the response)
+    const owners = plans.length
+      ? await this.userRepository.find({ where: { clubId: In(plans.map((p) => p.clubId)), roleName: RoleName.CLUB_OWNER }, select: { clubId: true, name: true } })
+      : [];
+    const ownerName = new Map(owners.map((u) => [u.clubId, u.name]));
     const latestIds = plans.map((p) => p.latestSubmissionId).filter((id): id is string => Boolean(id));
     const latest = latestIds.length ? await this.submissionRepository.findBy({ id: In(latestIds) }) : [];
     const latestById = new Map(latest.map((s) => [s.id, s]));
@@ -67,7 +82,18 @@ export class ReviewQueueService {
         ? reviewState(snapshot, base ?? null, items.filter((i) => i.submissionId === submission!.id)).progress
         : null;
       const { snapshot: _drop, ...submissionWithoutSnapshot } = submission ?? ({} as ReviewSubmission);
+      const s = submission?.status;
+      const queueStatus: QueueStatus =
+        !s || s === 'WITHDRAWN'
+          ? plan.status === 'APPROVED' || plan.status === 'OPERATING'
+            ? 'APPROVED'
+            : 'NOT_SUBMITTED'
+          : s === 'PENDING'
+            ? 'PENDING_REVIEW'
+            : (s as QueueStatus);
       return {
+        queueStatus,
+        ownerName: ownerName.get(plan.clubId) ?? null,
         budgetPlanId: plan.id,
         planCode: plan.code,
         planStatus: plan.status,
@@ -82,23 +108,26 @@ export class ReviewQueueService {
       };
     });
 
+    // counts and the requested total cover the whole year, whatever the filter / page
     const counts = rows.reduce<Record<string, number>>((acc, r) => {
-      const key = r.latestSubmission?.status ?? 'NOT_SUBMITTED';
-      acc[key] = (acc[key] ?? 0) + 1;
+      acc[r.queueStatus] = (acc[r.queueStatus] ?? 0) + 1;
       return acc;
     }, {});
+    const requestedTotal = rows.reduce((sum, r) => sum + Number(r.latestSubmission?.snapshotTotal ?? 0), 0);
 
-    if (query.status) rows = rows.filter((r) => (r.latestSubmission?.status ?? 'NOT_SUBMITTED') === query.status);
+    if (query.status) rows = rows.filter((r) => r.queueStatus === query.status);
     if (query.q) {
       const q = query.q.toLowerCase();
-      rows = rows.filter((r) => r.clubName.toLowerCase().includes(q) || r.planCode.toLowerCase().includes(q));
+      rows = rows.filter((r) => [r.clubName, r.planCode, r.ownerName ?? ''].some((x) => x.toLowerCase().includes(q)));
     }
+    rows.sort((a, b) => ORDER[a.queueStatus] - ORDER[b.queueStatus] || a.clubName.localeCompare(b.clubName));
     const total = rows.length;
     const page = rows.slice((query.page - 1) * query.limit, query.page * query.limit);
     return {
       fiscalYear,
       rows: page,
       counts,
+      requestedTotal,
       pagination: { total, page: query.page, limit: query.limit, totalPages: Math.ceil(total / query.limit) },
     };
   }

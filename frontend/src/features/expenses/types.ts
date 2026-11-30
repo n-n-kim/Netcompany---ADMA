@@ -1,3 +1,4 @@
+import type { Pagination } from '@/types/planning';
 export type ExpenseStatus = 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
 
 export interface ExpenseInvoice {
@@ -14,8 +15,12 @@ export interface ExpenseLine {
 }
 
 export interface ExpenseDashboard {
+  /** fiscal year of the plans in scope (the operating one by default) */
+  fiscalYearId: string | null;
   summary: { approvedBudget: number; actualSpending: number; remaining: number; pendingCount: number; unplannedSpending: number };
   events: Array<{ budgetPlanId: string; clubId: string; clubName: string; eventId: string; title: string; budget: number; spent: number; remaining: number; itemsSpent: number; itemCount: number }>;
+  /** the event table is paged on the server */
+  eventsPagination: Pagination;
   categories: Array<{ name: string; budget: number; spent: number; remaining: number }>;
   recentInvoices: ExpenseInvoice[];
   plans: Array<{ id: string; code: string; clubId: string; clubName: string }>;

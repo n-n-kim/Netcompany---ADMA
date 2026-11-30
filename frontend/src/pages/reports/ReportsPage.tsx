@@ -48,7 +48,7 @@ export default function ReportsPage() {
   const [breakdown, setBreakdown] = useState<BreakdownView>('events');
   const [breakdownPage, setBreakdownPage] = useState(1);
   const [exporting, setExporting] = useState(false);
-  const dashboard = useReportingDashboard(filters);
+  const dashboard = useReportingDashboard(filters, { breakdown, page: breakdownPage });
   const effectiveSnapshotFilters = dashboard.data
     ? { fiscalYearId: dashboard.data.filters.fiscalYear.id, clubId: filters.clubId }
     : filters;
@@ -80,18 +80,10 @@ export default function ReportsPage() {
 
   const report = dashboard.data;
   const presentation = reportPresentation(report.access.view, report.filters.scope.clubName);
+  // one page of the selected breakdown, paged on the server
   const rows = report.breakdowns[breakdown];
-  const breakdownLimit = 6;
-  const breakdownPagination = {
-    page: Math.min(breakdownPage, Math.max(1, Math.ceil(rows.length / breakdownLimit))),
-    limit: breakdownLimit,
-    total: rows.length,
-    totalPages: Math.max(1, Math.ceil(rows.length / breakdownLimit)),
-  };
-  const visibleRows = rows.slice(
-    (breakdownPagination.page - 1) * breakdownLimit,
-    breakdownPagination.page * breakdownLimit,
-  );
+  const breakdownPagination = report.breakdownPagination[breakdown];
+  const visibleRows = rows;
   const noData = report.filters.source.planCount === 0;
 
   const onExport = async () => {

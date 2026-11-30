@@ -2,6 +2,12 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException, 
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, IsNull, In, FindOptionsWhere } from 'typeorm';
 import { PlanDataService } from 'src/common/access/plan-data.service';
+import { planBudget } from 'src/common/budget/budget';
+import { currentYear } from 'src/common/utils/fiscal-year';
+import { FiscalYear } from '../../fiscal-year/entities/fiscal-year.entity';
+import { ItemSelection } from '../../item-selection/entities/item-selection.entity';
+import { Occurrence } from '../../occurrence/entities/occurrence.entity';
+import { ExpenseDashboardQuery } from '../dto/queries/expense-dashboard.dto';
 import { RoleName } from 'src/common/enums/role-name.enum';
 import { PaginationResult } from 'src/common/repository/base.repository';
 import { UserPayload } from 'src/common/types/user-payload';
@@ -38,6 +44,9 @@ export class ExpenseService {
     @InjectRepository(ItemCategory) private readonly categoryRepository: Repository<ItemCategory>,
     @InjectRepository(AnnualPurchaseItem) private readonly annualRepository: Repository<AnnualPurchaseItem>,
     @InjectRepository(ExpenseHistory) private readonly historyRepository: Repository<ExpenseHistory>,
+    @InjectRepository(Occurrence) private readonly occurrenceRepository: Repository<Occurrence>,
+    @InjectRepository(ItemSelection) private readonly selectionRepository: Repository<ItemSelection>,
+    @InjectRepository(FiscalYear) private readonly fiscalYearRepository: Repository<FiscalYear>,
     private readonly planData: PlanDataService,
   ) {}
 
@@ -153,42 +162,100 @@ export class ExpenseService {
     };
   }
 
-  async dashboard(budgetPlanId: string | undefined, user: UserPayload) {
-    const plans = await this.scopedOperationalPlans(budgetPlanId, user);
-    const invoices = plans.length ? await this.invoiceRepository.findBy({ budgetPlanId: In(plans.map((p) => p.id)) }) : [];
+  /**
+   * Calculation: budget vs spending of the plans in scope (one fiscal year, or one plan).
+   * Everything is loaded in a few batched queries for all plans at once (no per-plan loop),
+   * and only what the money needs (events, items, sessions, selections, categories, annual purchases).
+   */
+  async dashboard(query: ExpenseDashboardQuery, user: UserPayload) {
+    const { page, limit } = query;
+    let fiscalYearId = query.fiscalYearId;
+    if (!query.budgetPlanId && !fiscalYearId) {
+      fiscalYearId = (await this.fiscalYearRepository.findOne({ where: { year: currentYear() }, select: { id: true } }))?.id;
+    }
+    const plans = await this.scopedOperationalPlans(query.budgetPlanId, user, fiscalYearId);
+    const planIds = plans.map((p) => p.id);
+    const none = { page, limit, total: 0, totalPages: 0 };
+    if (!planIds.length) {
+      return {
+        fiscalYearId: fiscalYearId ?? null,
+        summary: { approvedBudget: 0, actualSpending: 0, remaining: 0, pendingCount: 0, unplannedSpending: 0 },
+        events: [],
+        eventsPagination: none,
+        categories: [],
+        recentInvoices: [],
+        plans: [],
+      };
+    }
+
+    const [invoices, events, annual, clubs] = await Promise.all([
+      this.invoiceRepository.findBy({ budgetPlanId: In(planIds) }),
+      this.eventRepository.find({ where: { budgetPlanId: In(planIds) }, select: { id: true, budgetPlanId: true, title: true, expectedParticipants: true }, order: { startDate: 'ASC', createdAt: 'ASC' } }),
+      this.annualRepository.find({ where: { budgetPlanId: In(planIds) }, select: { id: true, budgetPlanId: true, unitPrice: true, quantity: true } }),
+      this.clubRepository.findBy({ id: In([...new Set(plans.map((p) => p.clubId))]) }),
+    ]);
+    const eventIds = events.map((e) => e.id);
     const approved = invoices.filter((i) => i.status === ExpenseStatus.APPROVED);
-    const lines = approved.length ? await this.lineRepository.findBy({ expenseInvoiceId: In(approved.map((i) => i.id)) }) : [];
-    const clubs = plans.length ? await this.clubRepository.findBy({ id: In([...new Set(plans.map((p) => p.clubId))]) }) : [];
+    const [items, categories, occurrences, lines] = await Promise.all([
+      eventIds.length ? this.itemRepository.find({ where: { eventId: In(eventIds) }, select: { id: true, eventId: true, categoryId: true, unitPrice: true, quantity: true, quantityMode: true } }) : [],
+      eventIds.length ? this.categoryRepository.find({ where: { eventId: In(eventIds) }, select: { id: true, eventId: true, name: true } }) : [],
+      eventIds.length ? this.occurrenceRepository.find({ where: { eventId: In(eventIds) }, select: { id: true, eventId: true, occurrenceDate: true, status: true } }) : [],
+      approved.length ? this.lineRepository.findBy({ expenseInvoiceId: In(approved.map((i) => i.id)) }) : [],
+    ]);
+    const selections = items.length
+      ? await this.selectionRepository.find({ where: { itemId: In(items.map((i) => i.id)) }, select: { itemId: true, occurrenceId: true, quantityOverride: true } })
+      : [];
+
     const clubNames = new Map(clubs.map((c) => [c.id, c.name]));
+    const group = <T>(rows: T[], key: (row: T) => string) => {
+      const map = new Map<string, T[]>();
+      for (const row of rows) map.set(key(row), [...(map.get(key(row)) ?? []), row]);
+      return map;
+    };
+    const eventsByPlan = group(events, (e) => e.budgetPlanId!);
+    const annualByPlan = group(annual, (a) => a.budgetPlanId);
+    const itemsByEvent = group(items, (i) => i.eventId);
+    const occurrencesByEvent = group(occurrences, (o) => o.eventId);
+    const selectionsByItem = group(selections, (s) => s.itemId);
+    const categoriesByEvent = group(categories, (c) => c.eventId);
+    // approved spending per planned item
+    const spentByItem = new Map<string, number>();
+    for (const line of lines) if (line.itemId) spentByItem.set(line.itemId, (spentByItem.get(line.itemId) ?? 0) + line.actualAmount);
+
     const eventRows: Array<Record<string, unknown>> = [];
     const categorySpend = new Map<string, { budget: number; spent: number }>();
     let approvedBudget = 0;
     for (const plan of plans) {
-      const content = await this.planData.load(plan.id);
-      const budget = this.planData.budget(content);
+      const planEvents = eventsByPlan.get(plan.id) ?? [];
+      const planItems = planEvents.flatMap((e) => itemsByEvent.get(e.id) ?? []);
+      const budget = planBudget(
+        planEvents,
+        planEvents.flatMap((e) => occurrencesByEvent.get(e.id) ?? []),
+        planItems,
+        planItems.flatMap((i) => selectionsByItem.get(i.id) ?? []),
+        annualByPlan.get(plan.id) ?? [],
+      );
       approvedBudget += plan.approvedTotal ?? budget.grandTotal;
-      const planInvoices = approved.filter((i) => i.budgetPlanId === plan.id);
-      const planLines = lines.filter((l) => planInvoices.some((i) => i.id === l.expenseInvoiceId));
-      for (const event of content.events) {
-        const eventItems = content.items.filter((item) => item.eventId === event.id);
-        const eventLines = planLines.filter((line) => line.itemId && eventItems.some((item) => item.id === line.itemId));
-        const spent = eventLines.reduce((sum, line) => sum + line.actualAmount, 0);
+      for (const event of planEvents) {
+        const eventItems = itemsByEvent.get(event.id) ?? [];
+        const spentItems = eventItems.filter((i) => spentByItem.has(i.id));
+        const spent = spentItems.reduce((sum, i) => sum + spentByItem.get(i.id)!, 0);
         const planned = budget.byEvent[event.id] ?? 0;
-        eventRows.push({ budgetPlanId: plan.id, clubId: plan.clubId, clubName: clubNames.get(plan.clubId) ?? 'Club', eventId: event.id, title: event.title, budget: planned, spent, remaining: planned - spent, itemsSpent: new Set(eventLines.map((line) => line.itemId)).size, itemCount: eventItems.length });
-      }
-      for (const category of content.categories) {
-        const catItems = content.items.filter((item) => item.categoryId === category.id);
-        const catLines = planLines.filter((line) => line.itemId && catItems.some((item) => item.id === line.itemId));
-        const row = categorySpend.get(category.name) ?? { budget: 0, spent: 0 };
-        row.budget += budget.byCategory[category.id] ?? 0;
-        row.spent += catLines.reduce((sum, line) => sum + line.actualAmount, 0);
-        categorySpend.set(category.name, row);
+        eventRows.push({ budgetPlanId: plan.id, clubId: plan.clubId, clubName: clubNames.get(plan.clubId) ?? 'Club', eventId: event.id, title: event.title, budget: planned, spent, remaining: planned - spent, itemsSpent: spentItems.length, itemCount: eventItems.length });
+        for (const category of categoriesByEvent.get(event.id) ?? []) {
+          const row = categorySpend.get(category.name) ?? { budget: 0, spent: 0 };
+          row.budget += budget.byCategory[category.id] ?? 0;
+          row.spent += eventItems.filter((i) => i.categoryId === category.id).reduce((sum, i) => sum + (spentByItem.get(i.id) ?? 0), 0);
+          categorySpend.set(category.name, row);
+        }
       }
     }
     const actualSpending = approved.reduce((sum, invoice) => sum + invoice.total, 0);
     return {
+      fiscalYearId: fiscalYearId ?? null,
       summary: { approvedBudget, actualSpending, remaining: approvedBudget - actualSpending, pendingCount: invoices.filter((i) => i.status === ExpenseStatus.PENDING_REVIEW).length, unplannedSpending: lines.filter((l) => !l.itemId && !l.annualPurchaseItemId).reduce((sum, l) => sum + l.actualAmount, 0) },
-      events: eventRows,
+      events: eventRows.slice((page - 1) * limit, page * limit),
+      eventsPagination: { page, limit, total: eventRows.length, totalPages: Math.ceil(eventRows.length / limit) },
       categories: [...categorySpend.entries()].map(([name, value]) => ({ name, ...value, remaining: value.budget - value.spent })),
       recentInvoices: invoices.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 10),
       plans: plans.map((p) => ({ id: p.id, code: p.code, clubId: p.clubId, clubName: clubNames.get(p.clubId) ?? 'Club' })),
@@ -219,9 +286,10 @@ export class ExpenseService {
     return rows.map((row) => ({ itemId: row.itemId ?? null, annualPurchaseItemId: row.annualPurchaseItemId ?? null, description: row.description, categoryName: row.categoryName ?? null, actualQuantity: row.actualQuantity, unit: row.unit ?? null, actualUnitPrice: row.actualUnitPrice, actualAmount: Math.round(row.actualQuantity * row.actualUnitPrice * 100) / 100 }));
   }
 
-  private async scopedOperationalPlans(id: string | undefined, user: UserPayload): Promise<BudgetPlan[]> {
+  private async scopedOperationalPlans(id: string | undefined, user: UserPayload, fiscalYearId?: string): Promise<BudgetPlan[]> {
     const where: FindOptionsWhere<BudgetPlan> = { status: In([BudgetPlanStatus.APPROVED, BudgetPlanStatus.OPERATING, BudgetPlanStatus.CLOSED]) };
     if (id) where.id = id;
+    else if (fiscalYearId) where.fiscalYearId = fiscalYearId;
     if ([RoleName.CLUB_OWNER, RoleName.CONTRIBUTOR].includes(user.roleName)) where.clubId = user.clubId ?? IsNull();
     return this.planRepository.find({ where, order: { code: 'ASC' } });
   }

@@ -21,6 +21,7 @@ import {
   type Placed,
 } from '@/features/event-operation/OperationCalendar';
 import { useRole } from '@/features/auth';
+import { useCurrentFiscalYears, useFiscalYears } from '@/features/fiscal-year';
 import {
   Breadcrumbs,
   Card,
@@ -75,6 +76,8 @@ const STATES: Record<
   },
 };
 const PAGE_SIZE = 10;
+/** Chairman / FC: the list is paged by club, so every club shows up (not 10 events of the first club). */
+const CLUBS_PER_PAGE = 5;
 const STATE_ORDER: SessionState[] = ['UPCOMING', 'ONGOING', 'COMPLETED', 'CANCELLED'];
 
 const parseDay = (iso: string) => {
@@ -154,16 +157,24 @@ export default function EventOperationsPage() {
   const [mode, setMode] = useState<'list' | 'calendar'>('list');
   const [quick, setQuick] = useState<Placed | null>(null);
   const navigate = useNavigate();
-  // The list is paged on the server (10 events a page); the calendar needs every session.
+  // One fiscal year at a time, the operating one by default.
+  const years = useFiscalYears();
+  const current = useCurrentFiscalYears();
+  const [pickedYear, setPickedYear] = useState('');
+  const fiscalYearId = pickedYear || current.data?.operating?.id || '';
+  // Club members: events paged on the server. Chairman / FC: every event of the year, paged by club here.
+  // The calendar needs every session.
   const [page, setPage] = useState(1);
-  useEffect(() => setPage(1), [clubId, state, from, to, search]);
+  useEffect(() => setPage(1), [clubId, state, from, to, search, fiscalYearId]);
   const board = useEventOperations({
+    fiscalYearId: fiscalYearId || undefined,
     clubId: isReviewer ? clubId || undefined : undefined,
     state: state || undefined,
     from,
     to,
     search,
-    ...(mode === 'list' ? { page, limit: PAGE_SIZE } : {}),
+    // Chairman / FC: a page = CLUBS_PER_PAGE clubs with all their events (paged on the server)
+    ...(mode === 'list' ? (isReviewer ? { page, limit: CLUBS_PER_PAGE, pageBy: 'club' as const } : { page, limit: PAGE_SIZE }) : {}),
   });
   const clubs = useOperationClubs(true); // names for the session card too
   const clubName = useMemo(
@@ -212,6 +223,9 @@ export default function EventOperationsPage() {
   const clubIds = [...view.byClub.keys()].sort((a, b) =>
     (clubName.get(a) ?? '').localeCompare(clubName.get(b) ?? ''),
   );
+  const pagination = data?.pagination;
+  const eventCount = (isReviewer ? data?.eventCount : data?.pagination.total) ?? 0;
+  const clubCount = isReviewer ? (data?.pagination.total ?? 0) : 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -277,9 +291,18 @@ export default function EventOperationsPage() {
         <div
           className={cn(
             'grid items-end gap-3',
-            isReviewer ? 'grid-cols-[1fr_1fr_1.4fr_auto]' : 'grid-cols-[1fr_1.4fr_auto]',
+            isReviewer ? 'grid-cols-[0.6fr_1fr_1fr_1.4fr_auto]' : 'grid-cols-[0.6fr_1fr_1.4fr_auto]',
           )}
         >
+          <Field label="Fiscal year">
+            <select value={fiscalYearId} onChange={(e) => setPickedYear(e.target.value)} className={selectClass}>
+              {(years.data ?? []).map((y) => (
+                <option key={y.id} value={y.id}>
+                  FY{y.year}
+                </option>
+              ))}
+            </select>
+          </Field>
           {isReviewer && (
             <Field label="Club">
               <select
@@ -363,8 +386,14 @@ export default function EventOperationsPage() {
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-[#EDF2F7] px-5 py-3">
             <p className="text-[13px] text-text-muted">
-              <b className="text-text-primary">{data?.pagination.total ?? 0}</b> event
-              {data?.pagination.total === 1 ? '' : 's'}
+              <b className="text-text-primary">{eventCount}</b> event
+              {eventCount === 1 ? '' : 's'}
+              {isReviewer && clubCount > 0 && (
+                <>
+                  {' '}
+                  · <b className="text-text-primary">{clubCount}</b> club{clubCount === 1 ? '' : 's'}
+                </>
+              )}
               {board.isFetching && !board.isLoading && (
                 <span className="ml-2 text-[11px]">Updating…</span>
               )}
@@ -437,7 +466,7 @@ export default function EventOperationsPage() {
                   ))}
             </>
           )}
-          {data && <PaginationBar pagination={data.pagination} noun="events" onPageChange={setPage} />}
+          {pagination && <PaginationBar pagination={pagination} noun={isReviewer ? 'clubs' : 'events'} onPageChange={setPage} />}
         </Card>
       )}
 

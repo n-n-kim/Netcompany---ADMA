@@ -43,8 +43,13 @@ export class VendorService {
       idLists: ['createdById', 'clubId'],
       equals: ['name', 'contactName', 'phone', 'email', 'note'],
     });
-    if (query.q) where.name = ILike(`%${query.q.replace(/[%_]/g, '\\$&')}%`);
-    return this.vendorRepository.findWithPagination({ where: this.visible(where, user), order: { name: 'ASC' }, page: query.page, limit: query.limit });
+    // q: any of the contact fields contains the text (OR), still narrowed to what the user may see
+    const term = query.q ? ILike(`%${query.q.replace(/[%_]/g, '\\$&')}%`) : null;
+    const variants: FindOptionsWhere<Vendor>[] = term
+      ? (['name', 'contactName', 'phone', 'email'] as const).map((k) => ({ ...where, [k]: term }))
+      : [where];
+    const scoped = variants.flatMap((w) => [this.visible(w, user)].flat());
+    return this.vendorRepository.findWithPagination({ where: scoped, order: { name: 'ASC' }, page: query.page, limit: query.limit });
   }
 
   async findOne(id: string, user: UserPayload): Promise<Vendor> {
