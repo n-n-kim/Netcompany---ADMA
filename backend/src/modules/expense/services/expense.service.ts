@@ -90,7 +90,7 @@ export class ExpenseService {
         return invoice;
       });
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException('Invoice number already exists in this club');
+      if (isUniqueViolation(error)) throw new ConflictException('Invoice name already exists in this club');
       throw error;
     }
   }
