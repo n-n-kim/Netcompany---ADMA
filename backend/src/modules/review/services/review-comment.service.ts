@@ -15,6 +15,7 @@ import { ReviewSubmission } from '../entities/review-submission.entity';
 import { ReviewCommentRepository } from '../repositories/review-comment.repository';
 import { readableSubmissionIds } from './review-item.service';
 import { ReviewSubmissionService } from './review-submission.service';
+import { NotificationService } from '../../notification/services/notification.service';
 
 @Injectable()
 export class ReviewCommentService {
@@ -24,6 +25,7 @@ export class ReviewCommentService {
     @InjectRepository(ReviewItem) private readonly reviewItemRepository: Repository<ReviewItem>,
     private readonly submissionService: ReviewSubmissionService,
     private readonly access: PlanAccessService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async findAll(query: CommentListQuery, user: UserPayload): Promise<PaginationResult<ReviewComment>> {
@@ -52,7 +54,7 @@ export class ReviewCommentService {
         throw new UnprocessableEntityException('You can only reply to a message of the same thread');
       }
     }
-    return this.commentRepository.save(
+    const comment = await this.commentRepository.save(
       this.commentRepository.create({
         submissionId: submission.id,
         reviewItemId: body.reviewItemId ?? null,
@@ -61,6 +63,8 @@ export class ReviewCommentService {
         body: body.body,
       }),
     );
+    await this.notifications.onComment(comment, submission, user);
+    return comment;
   }
 
   async update(id: string, body: PatchCommentBody, user: UserPayload): Promise<ReviewComment> {

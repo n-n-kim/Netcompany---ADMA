@@ -424,13 +424,6 @@ function PlanHeader({
   isSubmittingPlan?: boolean;
   onViewFeedback?: () => void;
 }) {
-  const deadline = new Date(plan.deadline);
-  const formattedDeadline = deadline.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-
   // Same rules as the backend: draft -> submit, changes requested -> resubmit, approved -> adjustment request.
   const canSubmit = plan.submitBlocker === null && !isSubmittingPlan;
   const submitLabel =
@@ -452,17 +445,6 @@ function PlanHeader({
             Adjustment pending
           </span>
         )}
-        {plan.code && <span className="font-mono text-[12px] text-text-muted">{plan.code}</span>}
-        <div className="flex items-center gap-1.5 text-[12px] text-text-muted">
-          <span className="w-1.5 h-1.5 rounded-full bg-red-400 inline-block" />
-          <span>
-            Deadline:{' '}
-            <span className="font-semibold text-text-secondary">{formattedDeadline}</span>
-            <span className="text-red-500 ml-1">
-              ({plan.daysRemaining} days left)
-            </span>
-          </span>
-        </div>
         <div className="text-[12px] text-text-muted">
           Total: <VndAmount amount={plan.total} size="sm" className="text-text-primary" />
         </div>

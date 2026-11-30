@@ -30,6 +30,7 @@ import { ReportsModule } from "../reports/reports.module";
 import { ReviewModule } from '../review/review.module';
 import { SessionWorkspaceModule } from '../session-workspace/session-workspace.module';
 import { AdhocRequestModule } from "../adhoc-request/adhoc-request.module";
+import { NotificationModule } from "../notification/notification.module";
 import { UserModule } from "../user/user.module";
 import { VendorModule } from "../vendor/vendor.module";
 
@@ -62,6 +63,7 @@ import { VendorModule } from "../vendor/vendor.module";
     EventOperationModule,
     SessionWorkspaceModule,
     AdhocRequestModule,
+    NotificationModule,
     ItemModule,
     ItemSelectionModule,
     AnnualPurchaseItemModule,

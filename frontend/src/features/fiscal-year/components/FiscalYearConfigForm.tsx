@@ -78,7 +78,7 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
   const isFullyLocked = !isChairman || fiscalYear.status === 'OPERATING' || fiscalYear.status === 'CLOSED';
   const isOpenDateLocked = isFullyLocked || locked;
   const isDeadlineLocked = isFullyLocked;
-  const isPoolLocked = isFullyLocked || locked;
+  const isPoolLocked = isFullyLocked;
 
   const {
     register,
@@ -135,9 +135,12 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
 
   const onUpdate = (data: FormValues) => {
     update.mutate(
-      { id: fiscalYear.id, body: { planningDeadlineDate: data.deadline } },
       {
-        onSuccess: () => toast.success('Deadline updated'),
+        id: fiscalYear.id,
+        body: { planningDeadlineDate: data.deadline, targetBudgetPool: Number(data.pool.replace(/[^\d]/g, '')) },
+      },
+      {
+        onSuccess: () => toast.success('Fiscal year updated'),
         onError: (err) => toast.error(apiErrorMessage(err, 'Failed to update')),
       },
     );
@@ -162,13 +165,7 @@ export function FiscalYearConfigForm({ fiscalYear }: { fiscalYear: FiscalYear })
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-text-primary">Fiscal year {fiscalYear.year}</h2>
-          <p className="text-sm text-text-muted">
-            Clubs plan their FY{fiscalYear.year} budget now; the events happen from 01/01/{fiscalYear.year} to 31/12/{fiscalYear.year}.
-          </p>
-        </div>
+      <div className="flex justify-end">
         <span
           className={cn(
             'rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide',

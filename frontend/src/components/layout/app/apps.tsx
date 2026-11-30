@@ -46,7 +46,7 @@ export const APPS: AppModule[] = [
     icon: BudgetPlanIcon,
     items: [
       { label: 'Setup Plan', to: '/planning/budget', icon: ClipboardCheck, roles: CLUB },
-      { label: 'Feedback & Adjustment', to: '/planning/feedback', icon: RefreshCcw, roles: CLUB },
+      { label: 'Feedback', to: '/planning/feedback', icon: RefreshCcw, roles: CLUB },
       { label: 'Approval Queue', to: '/approval-queue', icon: ClipboardCheck, roles: BOARD },
       { label: 'Submissions', to: '/submissions', icon: CheckCircle, roles: BOARD },
       { label: 'Fiscal Year Config', to: '/planning/fiscal-year-config', icon: Settings2, roles: BOARD },

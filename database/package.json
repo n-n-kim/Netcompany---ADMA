@@ -10,7 +10,8 @@
     "migration:revert": "typeorm-ts-node-commonjs -d typeorm.datasource.ts migration:revert",
     "migration:show": "typeorm-ts-node-commonjs -d typeorm.datasource.ts migration:show",
     "seed": "ts-node seeds/run-seed.ts",
-    "seed:fy2025": "ts-node seeds/operation-fy2025.seed.ts"
+    "seed:fy2025": "ts-node seeds/operation-fy2025.seed.ts",
+    "seed:notifications": "ts-node seeds/notification.seed.ts"
   },
   "dependencies": {
     "dotenv": "^17.2.2",

@@ -21,6 +21,7 @@ import { Occurrence } from '../../occurrence/entities/occurrence.entity';
 import { OccurrenceStatus } from '../../occurrence/enums/occurrence.enum';
 import { AdhocRequest } from '../../adhoc-request/entities/adhoc-request.entity';
 import { AdhocRequestStatus } from '../../adhoc-request/enums/adhoc-request-status.enum';
+import { NotificationService } from '../../notification/services/notification.service';
 import { SubmissionListQuery } from '../dto/queries/submission-list-query.dto';
 import { CreateSubmissionBody } from '../dto/requests/create-submission-body.dto';
 import { RejectBody } from '../dto/requests/reject-body.dto';
@@ -64,6 +65,7 @@ export class ReviewSubmissionService {
     private readonly planData: PlanDataService,
     private readonly planService: BudgetPlanService,
     private readonly dataSource: DataSource,
+    private readonly notifications: NotificationService,
   ) {}
 
   // ─── reads ────────────────────────────────────────────────────────────────
@@ -134,8 +136,13 @@ export class ReviewSubmissionService {
    */
   async create(body: CreateSubmissionBody, user: UserPayload): Promise<ReviewSubmission> {
     if (!isClubOwner(user)) throw new ForbiddenException('Only the club owner can submit the plan');
-    if (body.adhocRequestId) return this.createAdhoc(body.adhocRequestId, user);
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = body.adhocRequestId ? await this.createAdhoc(body.adhocRequestId, user) : await this.createPlanSubmission(body, user);
+    await this.notifications.onSubmitted(created, user);
+    return created;
+  }
+
+  private async createPlanSubmission(body: CreateSubmissionBody, user: UserPayload): Promise<ReviewSubmission> {
+    return this.dataSource.transaction(async (manager) => {
       const plan = await manager.getRepository(BudgetPlan).findOne({ where: { id: body.budgetPlanId! }, lock: { mode: 'pessimistic_write' } });
       if (!plan || plan.clubId !== user.clubId) throw new NotFoundException('Budget plan not found');
       const fiscalYear = await manager.getRepository(FiscalYear).findOneByOrFail({ id: plan.fiscalYearId });
@@ -180,7 +187,6 @@ export class ReviewSubmissionService {
       await manager.getRepository(BudgetPlan).save(plan);
       return submission;
     });
-    return created;
   }
 
   async withdraw(id: string, user: UserPayload): Promise<ReviewSubmission> {
@@ -243,8 +249,14 @@ export class ReviewSubmissionService {
     }
     const hasRequests = state.progress.changeRequested > 0 || state.progress.rejected > 0;
 
-    if (submission.adhocRequestId) return this.completeAdhoc(submission, hasRequests, user);
+    const done = submission.adhocRequestId
+      ? await this.completeAdhoc(submission, hasRequests, user)
+      : await this.completePlan(submission, hasRequests, user);
+    await this.notifications.onReviewed(done, user);
+    return done;
+  }
 
+  private async completePlan(submission: ReviewSubmission, hasRequests: boolean, user: UserPayload): Promise<ReviewSubmission> {
     return this.dataSource.transaction(async (manager) => {
       await this.ensureInReview(submission, user, manager);
       const plan = await manager.getRepository(BudgetPlan).findOneByOrFail({ id: submission.budgetPlanId! });
@@ -277,7 +289,7 @@ export class ReviewSubmissionService {
     const submission = await this.findOne(id, user);
     if (!OPEN.includes(submission.status)) throw new ConflictException('This submission is already closed');
 
-    return this.dataSource.transaction(async (manager) => {
+    const rejected = await this.dataSource.transaction(async (manager) => {
       submission.status = SubmissionStatus.REJECTED;
       submission.reviewedById = user.userId;
       submission.reviewedAt = new Date();
@@ -304,6 +316,8 @@ export class ReviewSubmissionService {
       await manager.getRepository(BudgetPlan).save(plan);
       return submission;
     });
+    await this.notifications.onReviewed(rejected, user);
+    return rejected;
   }
 
   // ─── helpers ──────────────────────────────────────────────────────────────
