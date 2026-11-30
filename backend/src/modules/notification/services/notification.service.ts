@@ -130,7 +130,8 @@ export class NotificationService {
         type: NotificationType.COMMENT,
         title: `${author?.name ?? 'Someone'} commented on ${s.code}`,
         body: text,
-        link: fromBoard ? s.clubLink : s.boardLink,
+        // the discussion lives on a review item: the page opens it from ?comment=
+        link: `${fromBoard ? s.clubLink : s.boardLink}${comment.reviewItemId ? `?comment=${comment.reviewItemId}` : ''}`,
       });
     });
   }

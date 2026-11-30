@@ -1,11 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { ArrowRight, CalendarDays, Check, ChevronRight, ClipboardList, Package, Pencil, ShoppingCart, X } from 'lucide-react';
 import { getApiErrorMessage } from '@/utils/api-error';
 import { cn } from '@/lib/utils';
 import { formatVnd } from '@/utils/format';
-import { ChatButton, fieldLabel, ResolveToggle, ReviewChatModal, useComments, useReviewItems, useSubmission } from '@/features/budget-review';
+import {
+  ChatButton,
+  fieldLabel,
+  locateReviewItem,
+  ResolveToggle,
+  ReviewChatModal,
+  threadTitle,
+  useComments,
+  useReviewItems,
+  useSubmission,
+} from '@/features/budget-review';
 import type { AgendaItem, Assignment, ClubMember, Item, ItemCategory, Occurrence, PlanEvent, ReviewItem, Vendor } from '@/types/planning';
 import { snapshotEventVendorIds } from '@/types/planning';
 import { useEventEditorData } from '../hooks/useEventEditor';
@@ -143,6 +153,24 @@ export function RevisionWorkbench({ submissionId }: { submissionId: string }) {
   /** The change request whose discussion is open. */
   const [chat, setChat] = useState<{ item: ReviewItem; title: string; subtitle?: string } | null>(null);
   const comments = useComments(submissionId);
+  // ?comment=<reviewItemId> (comment notification): open the event / annual purchases it is about, then its discussion
+  const threadId = params.get('comment');
+  useEffect(() => {
+    if (!threadId || !reviewItems.data || !snapshot) return;
+    const item = reviewItems.data.find((i) => i.id === threadId);
+    const next = new URLSearchParams(params);
+    next.delete('comment');
+    next.delete('event');
+    next.delete('view');
+    if (item) {
+      const place = locateReviewItem(snapshot, item);
+      if (place.kind === 'event') next.set('event', place.eventId);
+      if (place.kind === 'annual') next.set('view', 'annual');
+      setTab(place.kind === 'event' && place.itemId ? 'items' : 'info');
+      setChat({ item, ...threadTitle(snapshot, item) });
+    }
+    setParams(next, { replace: true });
+  }, [threadId, reviewItems.data, snapshot, params, setParams]);
   const liveBudget = useEventBudget(eventId);
   /** Inline edit of a basic field of the current event. */
   const [editField, setEditField] = useState<{ field: string; value: string } | null>(null);

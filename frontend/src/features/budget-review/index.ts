@@ -16,6 +16,7 @@ export {
   useUserNames,
 } from './components/ReviewUi';
 export { ReviewChatModal, ChatButton, ResolveToggle, useChatCount } from './components/ReviewChat';
+export { CommentLinkModal, locateReviewItem, threadTitle, type ThreadPlace } from './components/CommentLink';
 export { DecisionBadge, CommentsDialog, Breadcrumbs as ReviewBreadcrumbs } from './components/ReviewParts';
 export {
   useSubmissions,

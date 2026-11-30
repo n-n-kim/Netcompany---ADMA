@@ -5,8 +5,8 @@ export default function FiscalYearConfigPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
       <div>
-        <Breadcrumbs items={[{ label: 'Budget Planning' }, { label: 'Fiscal Year Config' }]} />
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-text-primary">Fiscal year config</h1>
+        <Breadcrumbs items={[{ label: 'Budget Planning' }, { label: 'Fiscal Year' }]} />
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-text-primary">Fiscal year</h1>
       </div>
       <FiscalYearConfig />
     </div>

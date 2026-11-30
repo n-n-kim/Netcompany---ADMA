@@ -35,8 +35,21 @@ const QUEUE_STYLE: Record<PlanQueueStatus, { label: string; className: string; d
   REJECTED: { label: 'Rejected', className: 'bg-[#2D3748] text-white', dot: 'bg-[#E53E3E]' },
 };
 
-export function QueueStatusBadge({ status }: { status: PlanQueueStatus }) {
+export function QueueStatusBadge({ status, variant = 'pill' }: { status: PlanQueueStatus; variant?: 'pill' | 'badge' }) {
   const style = QUEUE_STYLE[status];
+  if (variant === 'badge') {
+    // same shape as the plan status badge: square, bordered, uppercase, no dot
+    return (
+      <span
+        className={cn(
+          'inline-flex items-center px-2.5 py-1 rounded border border-current/25 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap',
+          style.className,
+        )}
+      >
+        {style.label}
+      </span>
+    );
+  }
   return (
     <span
       className={cn(

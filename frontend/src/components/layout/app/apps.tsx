@@ -47,9 +47,9 @@ export const APPS: AppModule[] = [
     items: [
       { label: 'Setup Plan', to: '/planning/budget', icon: ClipboardCheck, roles: CLUB },
       { label: 'Feedback', to: '/planning/feedback', icon: RefreshCcw, roles: CLUB },
+      { label: 'Fiscal Year', to: '/planning/fiscal-year-config', icon: Settings2, roles: BOARD },
       { label: 'Approval Queue', to: '/approval-queue', icon: ClipboardCheck, roles: BOARD },
       { label: 'Submissions', to: '/submissions', icon: CheckCircle, roles: BOARD },
-      { label: 'Fiscal Year Config', to: '/planning/fiscal-year-config', icon: Settings2, roles: BOARD },
       { label: 'Vendors', to: '/vendors', icon: Truck, roles: MEMBERS },
     ],
     paths: ['/planning'],
