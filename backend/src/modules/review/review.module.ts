@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { User } from '../user/entities/user.entity';
 import { AdhocRequest } from '../adhoc-request/entities/adhoc-request.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { repositoryProvider } from 'src/common/repository/repository.provider';
@@ -25,7 +26,7 @@ import { ReviewSubmissionService } from './services/review-submission.service';
 @Module({
   imports: [
     TypeOrmModule.forFeature([
-      AdhocRequest,ReviewSubmission, ReviewItem, ReviewComment, BudgetPlan, FiscalYear, Club, Event, Item, AnnualPurchaseItem]),
+      AdhocRequest,ReviewSubmission, ReviewItem, ReviewComment, BudgetPlan, FiscalYear, Club, Event, Item, AnnualPurchaseItem, User]),
     BudgetPlanModule,
     NotificationModule,
   ],

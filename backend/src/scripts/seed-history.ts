@@ -116,6 +116,18 @@ const CLUBS: Record<string, { code: string; events: EventT[]; annual: AnnualT[];
           { cat: 'Operations', name: 'Referees', unit: 'day', price: 3000000, mode: 'FIXED', qty: 1 },
         ],
         agenda: [['07:30', '08:00', 'Check-in and warm-up'], ['08:00', '12:00', 'Group stage'], ['13:00', '16:30', 'Knock-out rounds'], ['16:30', '17:30', 'Finals and awards']] },
+      { title: 'Beginner Class', description: 'Saturday class for new players with a coach.', location: 'Saigon Sports Center, Court 1', participants: 14, frequency: 'WEEKLY', rule: weekly([6]), from: '03-01', to: '10-31', start: '09:00', end: '10:30',
+        items: [
+          { cat: 'Venue', name: 'Court rental', unit: 'session', price: 300000, mode: 'FIXED', qty: 1, vendor: 'Saigon Sports Center' },
+          { cat: 'Operations', name: 'Coach fee', unit: 'session', price: 500000, mode: 'FIXED', qty: 1 },
+        ] },
+      { title: 'Club Committee Meeting', description: 'First Monday: plan the month and review the budget.', location: 'Meeting Room Hanoi, Floor 5', participants: 8, frequency: 'MONTHLY', rule: nth(1, 1), from: '01-01', to: '12-31', start: '12:00', end: '13:00',
+        items: [{ cat: 'Food & Drinks', name: 'Lunch boxes', unit: 'person', price: 60000, mode: 'PER_PARTICIPANT', qty: 1 }] },
+      { title: 'Company Sports Day', description: 'Badminton corner at the company sports day.', location: 'Tao Dan Park', participants: 50, frequency: 'ONCE', from: '05-16', start: '07:00', end: '12:00',
+        items: [
+          { cat: 'Equipment', name: 'Portable nets and rackets', unit: 'set', price: 2500000, mode: 'FIXED', qty: 1 },
+          { cat: 'Food & Drinks', name: 'Breakfast and drinks', unit: 'person', price: 50000, mode: 'PER_PARTICIPANT', qty: 1, vendor: 'Hoa Sen Catering' },
+        ] },
     ],
     annual: [
       { name: 'Rackets for new members', unit: 'piece', price: 900000, qty: 6, month: 3 },
@@ -158,6 +170,18 @@ const CLUBS: Record<string, { code: string; events: EventT[]; annual: AnnualT[];
           { cat: 'Operations', name: 'Medical team', unit: 'day', price: 2500000, mode: 'FIXED', qty: 1 },
         ],
         agenda: [['07:00', '07:30', 'Team check-in'], ['07:30', '12:00', 'Group matches'], ['13:30', '16:00', 'Semi-finals and final'], ['16:00', '17:00', 'Awards']] },
+      { title: 'Sunday Kick-off', description: 'Sunday morning 7-a-side for families and friends.', location: 'Rach Mieu Pitch', participants: 20, frequency: 'WEEKLY', rule: weekly([7]), from: '02-01', to: '11-30', start: '07:00', end: '09:00',
+        items: [
+          { cat: 'Venue', name: 'Pitch rental', unit: 'session', price: 800000, mode: 'FIXED', qty: 1 },
+          { cat: 'Food & Drinks', name: 'Water', unit: 'person', price: 10000, mode: 'PER_PARTICIPANT', qty: 1 },
+        ] },
+      { title: 'Monthly Fitness Session', description: 'First Saturday strength and conditioning with a trainer.', location: 'Netcompany Gym, Floor 2', participants: 15, frequency: 'MONTHLY', rule: nth(1, 6), from: '02-01', to: '12-31', start: '08:00', end: '09:30',
+        items: [{ cat: 'Operations', name: 'Trainer fee', unit: 'session', price: 1200000, mode: 'FIXED', qty: 1 }] },
+      { title: 'Football Night Screening', description: 'Big screen night for the summer tournament final.', location: 'Netcompany Lounge, Floor 4', participants: 60, frequency: 'ONCE', from: '06-20', start: '20:00', end: '23:30',
+        items: [
+          { cat: 'Equipment', name: 'Projector and screen', unit: 'night', price: 3000000, mode: 'FIXED', qty: 1, vendor: 'Lumen Stage & Sound' },
+          { cat: 'Food & Drinks', name: 'Snacks and drinks', unit: 'person', price: 70000, mode: 'PER_PARTICIPANT', qty: 1 },
+        ] },
     ],
     annual: [
       { name: 'Match balls', unit: 'piece', price: 650000, qty: 10, month: 2 },
@@ -199,6 +223,22 @@ const CLUBS: Record<string, { code: string; events: EventT[]; annual: AnnualT[];
           { cat: 'Food & Drinks', name: 'Tea break', unit: 'person', price: 40000, mode: 'PER_PARTICIPANT', qty: 1, vendor: 'Hoa Sen Catering' },
         ],
         agenda: [['17:00', '18:00', 'Sound check'], ['18:30', '19:45', 'Part 1: band'], ['20:00', '21:00', 'Part 2: guest singers']] },
+      { title: 'Guitar for Beginners', description: 'Tuesday guitar class, instruments provided.', location: 'Melody Studio, District 3', participants: 10, frequency: 'WEEKLY', rule: weekly([2]), from: '03-01', to: '11-30', start: '18:00', end: '19:30',
+        items: [
+          { cat: 'Operations', name: 'Teacher fee', unit: 'session', price: 600000, mode: 'FIXED', qty: 1 },
+          { cat: 'Venue', name: 'Room rental', unit: 'session', price: 300000, mode: 'FIXED', qty: 1 },
+        ] },
+      { title: 'Karaoke Night', description: 'Second Friday karaoke with the whole office.', location: 'ICOOL Karaoke, Nguyen Du', participants: 25, frequency: 'MONTHLY', rule: nth(2, 5), from: '02-01', to: '12-31', start: '19:00', end: '22:00',
+        items: [
+          { cat: 'Venue', name: 'Karaoke room', unit: 'night', price: 1800000, mode: 'FIXED', qty: 1 },
+          { cat: 'Food & Drinks', name: 'Fruit and drinks', unit: 'person', price: 50000, mode: 'PER_PARTICIPANT', qty: 1 },
+        ] },
+      { title: 'Spring Music Festival', description: 'Outdoor afternoon festival with three bands.', location: 'Saigon Outcast', participants: 120, frequency: 'ONCE', from: '04-18', start: '14:00', end: '20:00',
+        items: [
+          { cat: 'Venue', name: 'Venue rental', unit: 'day', price: 12000000, mode: 'FIXED', qty: 1 },
+          { cat: 'Equipment', name: 'Sound and stage', unit: 'set', price: 8000000, mode: 'FIXED', qty: 1, vendor: 'Lumen Stage & Sound' },
+          { cat: 'Food & Drinks', name: 'Food stalls', unit: 'person', price: 80000, mode: 'PER_PARTICIPANT', qty: 1, vendor: 'Hoa Sen Catering' },
+        ] },
     ],
     annual: [
       { name: 'Guitar strings and drum heads', unit: 'set', price: 1500000, qty: 4, month: 2 },
@@ -232,6 +272,19 @@ const CLUBS: Record<string, { code: string; events: EventT[]; annual: AnnualT[];
           { cat: 'Food & Drinks', name: 'Opening reception', unit: 'person', price: 60000, mode: 'PER_PARTICIPANT', qty: 1, vendor: 'Hoa Sen Catering' },
         ],
         agenda: [['09:00', '09:30', 'Opening speech'], ['09:30', '17:00', 'Exhibition open'], ['17:00', '18:00', 'Audience award']] },
+      { title: 'Weekly Photo Critique', description: 'Thursday lunch: share and critique the photos of the week.', location: 'Meeting Room Saigon, Floor 6', participants: 12, frequency: 'WEEKLY', rule: weekly([4]), from: '04-01', to: '12-31', start: '12:00', end: '13:00',
+        items: [{ cat: 'Food & Drinks', name: 'Lunch boxes', unit: 'person', price: 55000, mode: 'PER_PARTICIPANT', qty: 1 }] },
+      { title: 'Portrait Studio Day', description: 'Third Saturday studio session with lights and models.', location: 'Chill Studio, Binh Thanh', participants: 14, frequency: 'MONTHLY', rule: nth(3, 6), from: '02-01', to: '11-30', start: '09:00', end: '12:00',
+        items: [
+          { cat: 'Venue', name: 'Studio rental', unit: 'session', price: 1500000, mode: 'FIXED', qty: 1 },
+          { cat: 'Operations', name: 'Model fee', unit: 'session', price: 1000000, mode: 'FIXED', qty: 1 },
+        ] },
+      { title: 'Photo Contest Awards', description: 'Awards night of the company photo contest.', location: 'Netcompany Lounge, Floor 4', participants: 70, frequency: 'ONCE', from: '08-22', start: '17:30', end: '20:00',
+        items: [
+          { cat: 'Prizes', name: 'Contest prizes', unit: 'set', price: 7000000, mode: 'FIXED', qty: 1 },
+          { cat: 'Printing', name: 'Winner prints', unit: 'set', price: 2500000, mode: 'FIXED', qty: 1, vendor: 'PrintLab District 3' },
+          { cat: 'Food & Drinks', name: 'Finger food', unit: 'person', price: 70000, mode: 'PER_PARTICIPANT', qty: 1, vendor: 'Hoa Sen Catering' },
+        ] },
     ],
     annual: [
       { name: 'Studio lights kit', unit: 'set', price: 6500000, qty: 1, month: 3 },
@@ -266,6 +319,18 @@ const CLUBS: Record<string, { code: string; events: EventT[]; annual: AnnualT[];
           { cat: 'Equipment', name: 'Streaming setup', unit: 'day', price: 4000000, mode: 'FIXED', qty: 1, vendor: 'Lumen Stage & Sound' },
         ],
         agenda: [['08:00', '08:30', 'Check-in'], ['08:30', '12:00', 'Qualifiers'], ['13:00', '16:00', 'Playoffs'], ['16:00', '17:00', 'Grand final']] },
+      { title: 'Lunch Break Mobile Games', description: 'Tuesday lunch mobile tournaments.', location: 'Netcompany Lounge, Floor 4', participants: 20, frequency: 'WEEKLY', rule: weekly([2]), from: '03-01', to: '12-31', start: '12:00', end: '13:00',
+        items: [{ cat: 'Food & Drinks', name: 'Lunch', unit: 'person', price: 50000, mode: 'PER_PARTICIPANT', qty: 1 }] },
+      { title: 'Board Game Sunday', description: 'Last Sunday: board games cafe afternoon.', location: 'Boardgame Station, District 3', participants: 16, frequency: 'MONTHLY', rule: nth(-1, 7), from: '01-01', to: '12-31', start: '14:00', end: '18:00',
+        items: [
+          { cat: 'Venue', name: 'Cafe table fee', unit: 'person', price: 60000, mode: 'PER_PARTICIPANT', qty: 1 },
+          { cat: 'Food & Drinks', name: 'Drinks', unit: 'person', price: 40000, mode: 'PER_PARTICIPANT', qty: 1 },
+        ] },
+      { title: 'Summer Game Jam', description: 'Weekend game jam: teams build a game from scratch.', location: 'Netcompany Office, Floor 6', participants: 40, frequency: 'ONCE', from: '07-18', start: '09:00', end: '21:00',
+        items: [
+          { cat: 'Food & Drinks', name: 'Meals', unit: 'person', price: 200000, mode: 'PER_PARTICIPANT', qty: 1, vendor: 'Hoa Sen Catering' },
+          { cat: 'Prizes', name: 'Jam prizes', unit: 'set', price: 6000000, mode: 'FIXED', qty: 1 },
+        ] },
     ],
     annual: [
       { name: 'Gaming headsets', unit: 'piece', price: 1500000, qty: 4, month: 3 },

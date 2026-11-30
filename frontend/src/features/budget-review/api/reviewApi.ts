@@ -16,6 +16,8 @@ import type {
 } from '@/types/planning';
 
 export interface QueueRow {
+  queueStatus: import('../types').PlanQueueStatus;
+  ownerName: string | null;
   budgetPlanId: string;
   planCode: string;
   planStatus: BudgetPlan['status'];
@@ -32,11 +34,16 @@ export interface QueueRow {
 export interface ReviewQueue {
   fiscalYear: FiscalYear | null;
   rows: QueueRow[];
+  /** per queue status, over the whole year */
   counts: Record<string, number>;
+  /** latest submission of every club, over the whole year */
+  requestedTotal: number;
   pagination: Pagination;
 }
 
 export interface SubmissionFilters {
+  /** comma list of submission ids */
+  ids?: string;
   status?: SubmissionStatus;
   adhocRequestId?: string;
   /** rounds of annual plans (default) or of ad-hoc requests */
@@ -59,7 +66,7 @@ export interface DecisionInput {
 const clean = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ''));
 
 export const reviewApi = {
-  queue: (params: { status?: string; q?: string; page?: number }) =>
+  queue: (params: { status?: string; q?: string; page?: number; limit?: number }) =>
     http.get('/review-queue', { params: clean(params) }).then((r) => r.data.data as ReviewQueue),
 
   submissions: (filters: SubmissionFilters) =>

@@ -10,6 +10,7 @@ import { ReportQueryDto } from './dto/queries/report-query.dto';
 import { ReportSnapshotListDto } from './dto/queries/report-snapshot-list.dto';
 import { GenerateReportDto } from './dto/requests/generate-report.dto';
 import { ReportsService } from './services/reports.service';
+import { pageBreakdowns } from './services/report-paging';
 
 @Controller('reports')
 export class ReportsController {
@@ -20,7 +21,7 @@ export class ReportsController {
   async dashboard(@Query() query: ReportQueryDto, @CurrentUser() user: UserPayload): Promise<CoreResponse> {
     return {
       message: 'Get reporting dashboard successfully',
-      data: { report: await this.reportsService.dashboard(query, user) },
+      data: { report: pageBreakdowns(await this.reportsService.dashboard(query, user), query) },
     };
   }
 

@@ -160,15 +160,22 @@ export class EventOperationService {
     const listed = events.filter((e) => shown.has(e.id)).sort((a, b) => clubOf(a).localeCompare(clubOf(b)));
 
     // 2. Only the requested page is priced and returned
-    const total = listed.length;
-    const pageEvents = query.page ? listed.slice((query.page - 1) * query.limit, query.page * query.limit) : listed;
+    let total = listed.length;
+    let pageEvents = query.page ? listed.slice((query.page - 1) * query.limit, query.page * query.limit) : listed;
+    if (query.page && query.pageBy === 'club') {
+      // a page = `limit` clubs (by name) with all their events, so every club of the page shows complete
+      const clubIds = [...new Set(listed.map(clubIdOf))];
+      total = clubIds.length;
+      const inPage = new Set(clubIds.slice((query.page - 1) * query.limit, query.page * query.limit));
+      pageEvents = listed.filter((e) => inPage.has(clubIdOf(e)));
+    }
     const pagination = {
       page: query.page ?? 1,
       limit: query.page ? query.limit : total,
       total,
       totalPages: query.page ? Math.ceil(total / query.limit) : total ? 1 : 0,
     };
-    if (!pageEvents.length) return { ...empty, pagination };
+    if (!pageEvents.length) return { ...empty, pagination, eventCount: listed.length };
     const pageIds = [...new Set(pageEvents.map((e) => e.id))];
     const inPage = new Set(pageIds);
     const pageAll = all.filter((s) => inPage.has(s.o.eventId));
@@ -244,6 +251,6 @@ export class EventOperationService {
       };
     });
     const matchingIds = new Set(matching.map((m) => m.o.id));
-    return { events: result, sessions: pageSessions.filter((s) => matchingIds.has(s.id)), pagination };
+    return { events: result, sessions: pageSessions.filter((s) => matchingIds.has(s.id)), pagination, eventCount: listed.length };
   }
 }

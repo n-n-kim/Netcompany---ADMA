@@ -133,7 +133,7 @@ export class CancellationRequestController {
     };
   }
 
-  /** Chairman / FC: APPROVED cancels the session, REJECTED keeps it. */
+  /** Closed: the club owner cancels a session directly; the board only reads (403 for everyone). */
   @Patch(':id')
   async decide(@Param('id', ParseUUIDPipe) id: string, @Body() body: DecideCancellationDto, @CurrentUser() user: UserPayload): Promise<CoreResponse> {
     return {

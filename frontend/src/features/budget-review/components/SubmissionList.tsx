@@ -26,6 +26,7 @@ export function SubmissionList() {
       budgetPlanId: values.plan || undefined,
       fiscalYearId,
       page,
+      limit: 10,
     },
     Boolean(fiscalYearId),
   );

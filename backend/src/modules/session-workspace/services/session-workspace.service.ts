@@ -271,27 +271,10 @@ export class SessionWorkspaceService {
     await this.cancellationRepository.delete({ id });
   }
 
-  async decideCancellation(id: string, body: z.infer<typeof decideCancellationSchema>, user: UserPayload): Promise<CancellationRequest> {
-    if (!isChairmanOrFc(user)) throw new ForbiddenException('Only the Chairman or FC can decide');
-    const request = await this.cancellationRepository.findOneBy({ id });
-    if (!request) throw new NotFoundException('Cancellation request not found');
-    const { occurrence, event } = await this.access.get(request.occurrenceId, user);
-    if (request.status !== CancellationStatus.PENDING) throw new ConflictException('The request was already decided');
-    // approving cancels the session: same 12-hour limit (rejecting is always possible)
-    if (body.status === CancellationStatus.APPROVED) {
-      assertCanStillCancel(occurrence.occurrenceDate, occurrence.startTime ?? event.startTime);
-    }
-    return this.dataSource.transaction(async (manager) => {
-      request.status = body.status;
-      request.decisionNote = body.decisionNote ?? null;
-      request.decidedBy = user.userId;
-      request.decidedAt = new Date();
-      if (body.status === CancellationStatus.APPROVED) {
-        await manager
-          .getRepository(Occurrence)
-          .update({ id: occurrence.id }, { status: OccurrenceStatus.CANCELLED, note: request.reason.slice(0, 255) });
-      }
-      return manager.getRepository(CancellationRequest).save(request);
-    });
+  /** The board does not cancel sessions (the club owner cancels directly from the session): closed for everyone. */
+  async decideCancellation(_id: string, _body: z.infer<typeof decideCancellationSchema>, user: UserPayload): Promise<CancellationRequest> {
+    if (isChairmanOrFc(user)) throw new ForbiddenException('The Chairman / FC cannot cancel a session');
+    throw new ForbiddenException('Only the club owner cancels a session, directly from the session');
   }
+
 }

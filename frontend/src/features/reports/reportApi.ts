@@ -1,14 +1,19 @@
 import { http } from '@/lib/axios';
 import type { ReportFilters, ReportingDashboard, ReportSnapshot } from './types';
 
+/** the breakdown table shown and its page */
+export type BreakdownPage = { breakdown: 'clubs' | 'events' | 'categories'; page: number };
+
 export const reportKeys = {
   all: ['reports'] as const,
-  dashboard: (filters: ReportFilters) => ['reports', 'dashboard', filters] as const,
+  dashboard: (filters: ReportFilters, table?: BreakdownPage) => ['reports', 'dashboard', filters, table] as const,
   snapshots: (filters: ReportFilters) => ['reports', 'snapshots', filters] as const,
 };
 export const reportApi = {
-  dashboard: (filters: ReportFilters) =>
-    http.get('/reports', { params: filters }).then((response) => response.data.data.report as ReportingDashboard),
+  dashboard: (filters: ReportFilters, table?: BreakdownPage) =>
+    http
+      .get('/reports', { params: { ...filters, ...(table ? { breakdown: table.breakdown, breakdownPage: table.page } : {}) } })
+      .then((response) => response.data.data.report as ReportingDashboard),
 
   snapshots: (filters: ReportFilters) =>
     http.get('/report-snapshots', { params: { ...filters, limit: 8 } }).then((response) => response.data.data.reports as ReportSnapshot[]),

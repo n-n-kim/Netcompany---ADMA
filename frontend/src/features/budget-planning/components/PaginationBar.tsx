@@ -39,7 +39,7 @@ export function PaginationBar({
         <span className="font-semibold text-text-secondary">{total}</span> {noun}
       </p>
 
-      {totalPages > 1 && (
+      {(
         <nav className="flex items-center gap-1" aria-label="Pagination">
           <button
             type="button"
@@ -51,7 +51,7 @@ export function PaginationBar({
             <ChevronLeft size={14} className="mx-auto" />
           </button>
 
-          {pageWindow(page, totalPages).map((p, i) =>
+          {pageWindow(page, Math.max(1, totalPages)).map((p, i) =>
             p === null ? (
               <span key={`gap-${i}`} className="px-1 text-text-muted">…</span>
             ) : (

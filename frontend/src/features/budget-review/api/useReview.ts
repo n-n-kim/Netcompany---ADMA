@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { reviewApi, reviewKeys, type DecisionInput, type SubmissionFilters } from './reviewApi';
 
-export const useReviewQueue = (params: { status?: string; q?: string; page?: number }, enabled = true) =>
+export const useReviewQueue = (params: { status?: string; q?: string; page?: number; limit?: number }, enabled = true) =>
   useQuery({ queryKey: reviewKeys.queue(params), queryFn: () => reviewApi.queue(params), placeholderData: keepPreviousData, enabled });
 
 export const useSubmissions = (filters: SubmissionFilters, enabled = true) =>

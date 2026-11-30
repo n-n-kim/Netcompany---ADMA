@@ -9,7 +9,7 @@ export const vendorListQuerySchema = z.object({
   ids: uuidList.optional(),
   createdById: uuidList.optional(),
   clubId: uuidList.optional(),
-  /** name contains (case-insensitive) */
+  /** name, contact, phone or email contains (case-insensitive) */
   q: z.string().trim().max(100).optional(),
   name: z.string().optional(),
   contactName: z.string().optional(),

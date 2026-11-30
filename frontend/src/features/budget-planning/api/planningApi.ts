@@ -135,6 +135,11 @@ export const planningApi = {
   // plan-level lists
   vendors: () =>
     http.get('/vendors', { params: { limit: 200 } }).then((r) => r.data.data.vendors as Vendor[]),
+  /** one page of the vendor list (Vendors page), searched on the server */
+  vendorPage: (q: string, p: number, limit = 10) =>
+    http
+      .get('/vendors', { params: { ...(q ? { q } : {}), page: p, limit } })
+      .then((r) => ({ rows: r.data.data.vendors as Vendor[], pagination: r.data.data.pagination as Pagination })),
   createVendor: (body: Partial<VendorInput>) =>
     http.post('/vendors', body).then((r) => r.data.data.vendor as Vendor),
   updateVendor: (id: string, body: Partial<VendorInput>) => http.patch(`/vendors/${id}`, body).then((r) => r.data.data.vendor as Vendor),
@@ -193,6 +198,7 @@ export const planningKeys = {
   eventVendors: (eventId: string) => [...planningKeys.all, 'event-vendors', eventId] as const,
   members: (clubId: string) => [...planningKeys.all, 'members', clubId] as const,
   vendors: () => [...planningKeys.all, 'vendors'] as const,
+  vendorPage: (q: string, p: number) => [...planningKeys.all, 'vendors', 'page', q, p] as const,
   categories: (eventId: string) => [...planningKeys.all, 'categories', eventId] as const,
   annual: (planId: string) => [...planningKeys.all, 'annual', planId] as const,
   items: (eventId: string) => [...planningKeys.all, 'items', eventId] as const,

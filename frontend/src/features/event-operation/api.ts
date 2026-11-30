@@ -49,6 +49,7 @@ export interface OperationEvent {
 }
 
 export interface OperationFilters {
+  fiscalYearId?: string;
   clubId?: string;
   state?: SessionState;
   from?: string;
@@ -59,6 +60,8 @@ export interface OperationFilters {
   /** page of events; omitted = every event (calendar) */
   page?: number;
   limit?: number;
+  /** a page counts clubs (with all their events) instead of events */
+  pageBy?: 'event' | 'club';
 }
 
 export interface OperationBoard {
@@ -66,6 +69,8 @@ export interface OperationBoard {
   sessions: OperationSession[];
   /** total = events matching the filters */
   pagination: { page: number; limit: number; total: number; totalPages: number };
+  /** events matching the filters, whatever the page */
+  eventCount?: number;
 }
 
 export const operationKeys = {

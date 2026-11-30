@@ -11,9 +11,9 @@ import { useCancelSession } from './workspace-api';
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
 
 /**
- * Calling off a session right away (no request): the club owner of the event's club,
- * the Chairman or FC. Shown while the session has not finished; disabled once it starts
- * in less than 12 hours.
+ * Calling off a session right away (no request): only the club owner of the event's club
+ * (the Chairman / FC only view and talk in the threads). Shown while the session has not
+ * finished; disabled once it starts in less than 12 hours.
  */
 export function CancelSessionButton({
   session,
@@ -22,12 +22,12 @@ export function CancelSessionButton({
   session: OperationSession;
   event: OperationEvent;
 }) {
-  const { isReviewer, isClubOwner, clubId } = useRole();
+  const { isClubOwner, clubId } = useRole();
   const cancel = useCancelSession(session.id);
   const [open, setOpen] = useState(false);
 
   const notFinished = session.state === 'UPCOMING' || session.state === 'ONGOING';
-  const allowed = isReviewer || (isClubOwner && clubId === event.clubId);
+  const allowed = isClubOwner && clubId === event.clubId;
   if (!notFinished || !allowed) return null;
   const closed = cancelWindowClosed(session, event);
 

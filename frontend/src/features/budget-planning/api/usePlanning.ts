@@ -49,6 +49,10 @@ export const useClubMembers = (clubId?: string | null) =>
 /** The vendors of the whole system (shared by every plan). */
 export const useVendors = () => useQuery({ queryKey: planningKeys.vendors(), queryFn: planningApi.vendors, staleTime: 60_000 });
 
+/** Vendors page: searched and paged on the server. */
+export const useVendorPage = (q: string, p: number) =>
+  useQuery({ queryKey: planningKeys.vendorPage(q, p), queryFn: () => planningApi.vendorPage(q, p), placeholderData: keepPreviousData });
+
 export const useCategories = (eventId?: string) =>
   useQuery({ queryKey: planningKeys.categories(eventId ?? ''), queryFn: () => planningApi.categories(eventId!), enabled: Boolean(eventId) });
 

@@ -1,12 +1,13 @@
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ArrowRight, CheckCircle2, ClipboardList, Clock3, FileWarning, History, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useReviewQueueRows } from '../hooks/useReviewPlans';
+import { useReviewQueue } from '../api/useReview';
 import { useQueueFilters, type QueueFilter } from '../hooks/useQueueFilters';
 import { formatDateTime, formatVnd, percent } from '../utils/review';
 import type { PlanQueueStatus } from '../types';
 import { Breadcrumbs, ProgressBar, QueueStatusBadge } from './ReviewParts';
+import { PaginationBar } from '@/components/common/kit';
 
 const FILTERS: Array<{ key: QueueFilter; label: string }> = [
   { key: 'ALL', label: 'All' },
@@ -19,15 +20,6 @@ const FILTERS: Array<{ key: QueueFilter; label: string }> = [
 ];
 
 // Plans waiting for the Chairman come first.
-const ORDER: Record<PlanQueueStatus, number> = {
-  PENDING_REVIEW: 0,
-  IN_REVIEW: 1,
-  CHANGES_REQUESTED: 2,
-  APPROVED: 3,
-  REJECTED: 4,
-  NOT_SUBMITTED: 5,
-};
-
 const GRID = 'grid-cols-[minmax(200px,2fr)_105px_120px_52px_52px_125px_minmax(120px,1fr)_135px_90px]';
 
 function KpiCard({
@@ -58,27 +50,20 @@ function KpiCard({
 /** Approval Queue: the budget plan of every club for the fiscal year (one plan per club). */
 export function ApprovalQueueList() {
   const navigate = useNavigate();
-  const { rows: queue, fiscalYear: fy, isLoading, isError } = useReviewQueueRows();
   const { status, search, setStatus, setSearch } = useQueueFilters();
-
-  const fiscalYear = fy?.year;
-  const count = (s: PlanQueueStatus) => queue.filter((q) => q.status === s).length;
+  // filtered, sorted and paged on the server; counts / requested total cover the whole year
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [status, search]);
+  const queue = useReviewQueue({ status: status === 'ALL' ? undefined : status, q: search.trim() || undefined, page, limit: 10 });
+  const { isLoading, isError } = queue;
+  const fiscalYear = queue.data?.fiscalYear?.year;
+  const pageRows = (queue.data?.rows ?? []).map((row) => ({ row, status: row.queueStatus, ownerName: row.ownerName ?? '—' }));
+  const pagination = queue.data?.pagination;
+  const counts = queue.data?.counts ?? {};
+  const count = (s: PlanQueueStatus) => counts[s] ?? 0;
+  const all = Object.values(counts).reduce((a, b) => a + b, 0);
   const awaiting = count('PENDING_REVIEW') + count('IN_REVIEW');
-  const requested = queue.reduce((sum, q) => sum + Number(q.row.latestSubmission?.snapshotTotal ?? 0), 0);
-
-  const rows = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return queue
-      .filter((q) => status === 'ALL' || q.status === status)
-      .filter(
-        (q) =>
-          !term ||
-          q.row.clubName.toLowerCase().includes(term) ||
-          q.row.planCode.toLowerCase().includes(term) ||
-          q.ownerName.toLowerCase().includes(term),
-      )
-      .sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.row.clubName.localeCompare(b.row.clubName));
-  }, [queue, status, search]);
+  const requested = queue.data?.requestedTotal ?? 0;
 
   return (
     <div className="flex flex-col gap-5">
@@ -135,7 +120,7 @@ export function ApprovalQueueList() {
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#EDF2F7] flex-wrap">
           <div className="flex items-center gap-1 flex-wrap">
             {FILTERS.map((f) => {
-              const n = f.key === 'ALL' ? queue.length : count(f.key);
+              const n = f.key === 'ALL' ? all : count(f.key);
               const active = status === f.key;
               return (
                 <button
@@ -187,7 +172,7 @@ export function ApprovalQueueList() {
 
             {isLoading && <div className="py-12 text-center text-[13px] text-text-muted">Loading…</div>}
             {isError && <div className="py-12 text-center text-[13px] text-[#C53030]">Could not load the queue.</div>}
-            {rows.map(({ row, status: s, ownerName }) => {
+            {pageRows.map(({ row, status: s, ownerName }) => {
               const sub = row.latestSubmission;
               const submitted = Boolean(sub);
               const progress = row.progress ? percent(row.progress.approved, row.progress.total) : 0;
@@ -271,9 +256,10 @@ export function ApprovalQueueList() {
               );
             })}
 
-            {rows.length === 0 && (
+            {!isLoading && pageRows.length === 0 && (
               <div className="py-12 text-center text-[13px] text-text-muted">No plan matches this filter.</div>
             )}
+            {pagination && <PaginationBar pagination={pagination} noun="plans" onPageChange={setPage} />}
           </div>
         </div>
       </div>

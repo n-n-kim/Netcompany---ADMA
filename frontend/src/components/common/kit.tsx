@@ -248,12 +248,12 @@ export function PaginationBar({
       <span>
         Showing <b className="text-text-primary">{from}–{to}</b> of <b className="text-text-primary">{total}</b> {noun}
       </span>
-      {totalPages > 1 && (
+      {(
         <div className="flex items-center gap-1">
-          <button type="button" disabled={page <= 1} onClick={() => onPageChange(page - 1)} className="p-1.5 rounded border border-[#E2E8F0] disabled:opacity-40">
+          <button type="button" disabled={page <= 1} onClick={() => onPageChange(page - 1)} className="p-1.5 rounded border border-[#E2E8F0] disabled:opacity-40 disabled:cursor-not-allowed">
             <ChevronLeft size={13} />
           </button>
-          {pageWindow(page, totalPages).map((p, i) =>
+          {pageWindow(page, Math.max(1, totalPages)).map((p, i) =>
             p === null ? (
               <span key={`gap${i}`} className="px-1">…</span>
             ) : (
@@ -267,7 +267,7 @@ export function PaginationBar({
               </button>
             ),
           )}
-          <button type="button" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)} className="p-1.5 rounded border border-[#E2E8F0] disabled:opacity-40">
+          <button type="button" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)} className="p-1.5 rounded border border-[#E2E8F0] disabled:opacity-40 disabled:cursor-not-allowed">
             <ChevronRight size={13} />
           </button>
         </div>

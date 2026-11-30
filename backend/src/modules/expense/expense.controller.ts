@@ -40,7 +40,7 @@ export class ExpenseInvoiceController {
 export class ExpenseDashboardController {
   constructor(private readonly service: ExpenseService) {}
   @Get() async dashboard(@Query() query: ExpenseDashboardDto, @CurrentUser() user: UserPayload): Promise<CoreResponse> {
-    return { message: 'Get expense dashboard successfully', data: { dashboard: await this.service.dashboard(query.budgetPlanId, user) } };
+    return { message: 'Get expense dashboard successfully', data: { dashboard: await this.service.dashboard(query, user) } };
   }
 }
 

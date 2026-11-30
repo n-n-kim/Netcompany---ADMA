@@ -77,11 +77,13 @@ export interface ReportingDashboard {
     forecastCumulative: number;
     isFuture: boolean;
   }>;
+  /** one page of each breakdown (paged on the server) */
   breakdowns: {
     clubs: ReportBreakdownRow[];
     events: ReportBreakdownRow[];
     categories: ReportBreakdownRow[];
   };
+  breakdownPagination: Record<'clubs' | 'events' | 'categories', { page: number; limit: number; total: number; totalPages: number }>;
   attention: Array<{ type: string; severity: 'HIGH' | 'MEDIUM'; title: string; amount: number; detail: string }>;
   dataQuality: { status: 'COMPLETE' | 'PARTIAL' | 'NO_DATA'; warnings: string[] };
 }
