@@ -119,8 +119,8 @@ export class SessionWorkspaceService {
   async createTask(body: z.infer<typeof createTaskSchema>, user: UserPayload): Promise<Task> {
     const milestone = await this.milestoneRepository.findOneBy({ id: body.milestoneId });
     if (!milestone) throw new NotFoundException('Milestone not found');
-    const { plan } = await this.access.getWorkable(milestone.occurrenceId, user);
-    await this.access.checkAssignees(body.assigneeIds, plan.clubId);
+    const { event } = await this.access.getWorkable(milestone.occurrenceId, user);
+    await this.access.checkAssignees(body.assigneeIds, event.id);
     const sortOrder = body.sortOrder ?? (await this.taskRepository.count({ where: { milestoneId: milestone.id } }));
     return this.taskRepository.save(
       this.taskRepository.create({
@@ -140,14 +140,14 @@ export class SessionWorkspaceService {
   async updateTask(id: string, body: z.infer<typeof patchTaskSchema>, user: UserPayload): Promise<Task> {
     const task = await this.taskRepository.findOneBy({ id });
     if (!task) throw new NotFoundException('Task not found');
-    const { plan } = await this.access.getWorkable(task.occurrenceId, user);
+    const { event } = await this.access.getWorkable(task.occurrenceId, user);
     if (body.milestoneId && body.milestoneId !== task.milestoneId) {
       const target = await this.milestoneRepository.findOneBy({ id: body.milestoneId });
       if (!target || target.occurrenceId !== task.occurrenceId) {
         throw new UnprocessableEntityException('The milestone must belong to the same session');
       }
     }
-    if (body.assigneeIds) await this.access.checkAssignees(body.assigneeIds, plan.clubId);
+    if (body.assigneeIds) await this.access.checkAssignees(body.assigneeIds, event.id);
     for (const [key, value] of Object.entries(body)) if (value !== undefined) (task as any)[key] = value;
     if (body.assigneeIds) task.assigneeIds = [...new Set(body.assigneeIds)];
     return this.taskRepository.save(task);

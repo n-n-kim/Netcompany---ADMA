@@ -179,6 +179,7 @@ export default function SessionDetailPage() {
         <TasksTab
           sessionId={session.id}
           members={members.data ?? []}
+          teamIds={event.team.map((t) => t.userId)}
           canEdit={isMember}
           meId={user?.id}
         />

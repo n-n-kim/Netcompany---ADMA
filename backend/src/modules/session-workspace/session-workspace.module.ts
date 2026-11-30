@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { Assignment } from '../assignment/entities/assignment.entity';
 import { AdhocRequest } from '../adhoc-request/entities/adhoc-request.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BudgetPlan } from '../budget-plan/entities/budget-plan.entity';
@@ -17,6 +18,7 @@ import { MilestoneController, TaskController, ThreadController, ThreadCommentCon
 @Module({
   imports: [
     TypeOrmModule.forFeature([
+      Assignment,
       Occurrence,
       Event,
       BudgetPlan,

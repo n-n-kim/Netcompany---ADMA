@@ -9,6 +9,7 @@ import { Event } from '../../event/entities/event.entity';
 import { Occurrence } from '../../occurrence/entities/occurrence.entity';
 import { OccurrenceStatus } from '../../occurrence/enums/occurrence.enum';
 import { User } from '../../user/entities/user.entity';
+import { Assignment } from '../../assignment/entities/assignment.entity';
 import { AdhocRequest } from '../../adhoc-request/entities/adhoc-request.entity';
 import { AdhocRequestStatus } from '../../adhoc-request/enums/adhoc-request-status.enum';
 
@@ -36,6 +37,7 @@ export class SessionAccess {
     @InjectRepository(Event) private readonly eventRepository: Repository<Event>,
     @InjectRepository(BudgetPlan) private readonly planRepository: Repository<BudgetPlan>,
     @InjectRepository(User) private readonly userRepository: Repository<User>,
+    @InjectRepository(Assignment) private readonly assignmentRepository: Repository<Assignment>,
     @InjectRepository(AdhocRequest) private readonly adhocRepository: Repository<AdhocRequest>,
   ) {}
 
@@ -90,9 +92,10 @@ export class SessionAccess {
   }
 
   /** Assignees must belong to the session's club. */
-  async checkAssignees(userIds: string[], clubId: string): Promise<void> {
+  /** A task can only go to people added to the event (its team, Event Info › Contributors). */
+  async checkAssignees(userIds: string[], eventId: string): Promise<void> {
     if (!userIds.length) return;
-    const found = await this.userRepository.count({ where: { id: In(userIds), clubId } });
-    if (found !== new Set(userIds).size) throw new UnprocessableEntityException('Assignees must be members of the club');
+    const found = await this.assignmentRepository.count({ where: { eventId, userId: In([...new Set(userIds)]) } });
+    if (found !== new Set(userIds).size) throw new UnprocessableEntityException('Assignees must be added to the event first');
   }
 }

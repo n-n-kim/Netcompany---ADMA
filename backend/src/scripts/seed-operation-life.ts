@@ -153,6 +153,11 @@ async function main() {
   for (const r of await q(`SELECT club_id, id FROM "user" WHERE club_id IS NOT NULL AND is_active AND role_name IN ('CLUB_OWNER','CONTRIBUTOR') ORDER BY (role_name = 'CLUB_OWNER') DESC, email`)) {
     members.set(r.club_id, [...(members.get(r.club_id) ?? []), r.id]);
   }
+  // tasks only go to people added to the event (its team)
+  const eventTeam = new Map<string, string[]>();
+  for (const r of await q(`SELECT event_id, user_id FROM assignment ORDER BY created_at, user_id`)) {
+    eventTeam.set(r.event_id, [...(eventTeam.get(r.event_id) ?? []), r.user_id]);
+  }
   const hasAgenda = new Set((await q(`SELECT DISTINCT event_id FROM agenda_item`)).map((r: { event_id: string }) => r.event_id));
 
   // 1. agenda
@@ -204,7 +209,8 @@ async function main() {
       const taskRows: Array<Record<string, unknown>> = [];
       ms.forEach((m, i) => m.tasks.forEach(([title, priority], k) => {
         const status = done ? 'DONE' : soonest ? (i === 0 ? (k === 0 ? 'DONE' : 'IN_PROGRESS') : k === 0 ? 'IN_PROGRESS' : 'TODO') : i === 0 && k === 0 ? 'IN_PROGRESS' : 'TODO';
-        const who = [team[(i + k) % team.length], ...(rnd() < 0.3 ? [team[(i + k + 1) % team.length]] : [])];
+        const crew = eventTeam.get(e.id) ?? [];
+        const who = crew.length ? [crew[(i + k) % crew.length], ...(rnd() < 0.3 ? [crew[(i + k + 1) % crew.length]] : [])] : [];
         taskRows.push({ milestone_id: milestoneIds[i], occurrence_id: s.id, title, priority, status, assignee_ids: [...new Set(who)], sort_order: k, created_by: team[0], created_at: at(addDays(s.d, -6), '10:00') });
       }));
       taskCount += (await insertMany('task', taskRows)).length;

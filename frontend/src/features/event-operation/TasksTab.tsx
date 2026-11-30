@@ -70,14 +70,19 @@ function milestoneState(tasks: Task[]): { label: string; className: string; bar:
 export function TasksTab({
   sessionId,
   members,
+  teamIds,
   canEdit,
   meId,
 }: {
   sessionId: string;
+  /** club members, for the names */
   members: ClubMember[];
+  /** people added to the event: the only ones a task can be assigned to */
+  teamIds: string[];
   canEdit: boolean;
   meId: string | undefined;
 }) {
+  const team = useMemo(() => members.filter((m) => teamIds.includes(m.id)), [members, teamIds]);
   const milestones = useMilestones(sessionId);
   const tasks = useTasks(sessionId);
   const saveTask = useSaveTask(sessionId);
@@ -160,7 +165,7 @@ export function TasksTab({
           className="h-8 rounded-md border border-[#E2E8F0] bg-[#F7FAFA] px-2 text-[12px] focus:border-[#103633] focus:outline-none"
         >
           <option value="">Filter by assignee</option>
-          {members.map((m) => (
+          {team.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}
             </option>
@@ -365,7 +370,7 @@ export function TasksTab({
           sessionId={sessionId}
           task={editTask}
           milestones={list}
-          members={members}
+          members={team}
           onClose={() => setEditTask(null)}
         />
       )}
@@ -795,6 +800,9 @@ function TaskModal({
         <div className="flex flex-col gap-1.5">
           <Label>Assignees ({form.assigneeIds.length})</Label>
           <div className="flex max-h-44 flex-col overflow-y-auto rounded-md border border-[#E2E8F0]">
+            {members.length === 0 && (
+              <p className="px-3 py-2 text-[12px] text-text-muted">Nobody is added to this event yet: add people in Event Info › Contributors first.</p>
+            )}
             {members.map((m) => {
               const checked = form.assigneeIds.includes(m.id);
               return (
