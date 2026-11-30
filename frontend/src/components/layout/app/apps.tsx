@@ -42,7 +42,7 @@ const MEMBERS: RoleName[] = [...CLUB, ...BOARD];
 export const APPS: AppModule[] = [
   {
     id: 'budget',
-    name: 'Budget Plan',
+    name: 'Planning Stage',
     icon: BudgetPlanIcon,
     items: [
       { label: 'Setup Plan', to: '/planning/budget', icon: ClipboardCheck, roles: CLUB },
@@ -56,7 +56,7 @@ export const APPS: AppModule[] = [
   },
   {
     id: 'operation',
-    name: 'Event Operation',
+    name: 'Operating Stage',
     icon: EventOperationIcon,
     items: [
       { label: 'Events', to: '/events', icon: CalendarDays, roles: MEMBERS },
