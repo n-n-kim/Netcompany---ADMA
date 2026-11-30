@@ -25,11 +25,12 @@ export function Breadcrumbs({ items }: { items: Array<{ label: string; to?: stri
   );
 }
 
-export function ProgressBar({ value, className, tone = 'green' }: { value: number; className?: string; tone?: 'green' | 'amber' }) {
+export function ProgressBar({ value, className, tone = 'green' }: { value: number; className?: string; tone?: 'green' | 'amber' | 'red' }) {
+  const barColor = tone === 'green' ? 'bg-[#2F855A]' : tone === 'red' ? 'bg-[#E53E3E]' : 'bg-[#D69E2E]';
   return (
     <div className={cn('h-1.5 rounded-full bg-[#E2E8F0] overflow-hidden', className)}>
       <div
-        className={cn('h-full rounded-full transition-all', tone === 'green' ? 'bg-[#2F855A]' : 'bg-[#D69E2E]')}
+        className={cn('h-full rounded-full transition-all', barColor)}
         style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
       />
     </div>

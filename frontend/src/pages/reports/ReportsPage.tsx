@@ -4,23 +4,16 @@ import {
   BarChart3,
   CalendarClock,
   Download,
-  FileCheck2,
-  FilePlus2,
   Gauge,
-  Info,
   Loader2,
-  TrendingUp,
   WalletCards,
 } from 'lucide-react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
-import { Breadcrumbs, Button, Card, EmptyBlock, ErrorBlock, LoadingBlock, PaginationBar, Pill, ProgressBar, Vnd } from '@/components/common/kit';
-import { useRole } from '@/features/auth';
+import { Breadcrumbs, Button, Card, EmptyBlock, ErrorBlock, LoadingBlock, PaginationBar, ProgressBar, Vnd } from '@/components/common/kit';
 import {
   reportApi,
-  useGenerateReport,
   useReportingDashboard,
-  useReportSnapshots,
   type ReportBreakdownRow,
   type ReportFilters,
   type ReportPeriod,
@@ -43,17 +36,11 @@ const PERIODS: Array<{ value: ReportPeriod; label: string }> = [
 type BreakdownView = 'clubs' | 'events' | 'categories';
 
 export default function ReportsPage() {
-  const { role } = useRole();
   const [filters, setFilters] = useState<ReportFilters>({ period: 'ANNUAL' });
   const [breakdown, setBreakdown] = useState<BreakdownView>('events');
   const [breakdownPage, setBreakdownPage] = useState(1);
   const [exporting, setExporting] = useState(false);
   const dashboard = useReportingDashboard(filters, { breakdown, page: breakdownPage });
-  const effectiveSnapshotFilters = dashboard.data
-    ? { fiscalYearId: dashboard.data.filters.fiscalYear.id, clubId: filters.clubId }
-    : filters;
-  const snapshots = useReportSnapshots(effectiveSnapshotFilters, role !== 'CONTRIBUTOR');
-  const generate = useGenerateReport();
 
   const defaultBreakdown = dashboard.data?.access.defaultBreakdown;
   useEffect(() => {
@@ -98,19 +85,6 @@ export default function ReportsPage() {
     }
   };
 
-  const onGenerate = () => {
-    generate.mutate(
-      { ...selectedFilters, fiscalYearId: report.filters.fiscalYear.id },
-      {
-        onSuccess: (result) =>
-          result.status === 'GENERATED'
-            ? toast.success('A report snapshot was generated.')
-            : toast.warning(result.failureReason ?? 'The report is incomplete.'),
-        onError: (error) => toast.error(apiErrorMessage(error, 'Could not generate the report.')),
-      },
-    );
-  };
-
   return (
     <div className="flex flex-col gap-4 pb-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -122,11 +96,6 @@ export default function ReportsPage() {
           {report.access.canExport && (
             <Button variant="outline" onClick={onExport} disabled={exporting || noData}>
               {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Export CSV
-            </Button>
-          )}
-          {report.access.canGenerate && (
-            <Button onClick={onGenerate} disabled={generate.isPending || noData}>
-              {generate.isPending ? <Loader2 size={14} className="animate-spin" /> : <FilePlus2 size={14} />} Generate report
             </Button>
           )}
         </div>
@@ -183,7 +152,7 @@ export default function ReportsPage() {
 
       <ReportMetrics report={report} />
 
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
+      <section>
         <Card>
           <div className="border-b border-[#EDF2F7] px-5 py-4">
             <h2 className="text-[16px] font-bold">{presentation.trendTitle}</h2>
@@ -200,20 +169,12 @@ export default function ReportsPage() {
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Line type="monotone" dataKey="plannedCumulative" name="Planned" stroke="#94A3B8" strokeDasharray="5 5" strokeWidth={2} dot={false} />
                   <Line type="monotone" dataKey="actualCumulative" name="Approved actual" stroke="#164844" strokeWidth={3} dot={{ r: 3 }} />
-                  {report.access.canViewForecast && (
-                    <Line type="monotone" dataKey="forecastCumulative" name="Forecast" stroke="#D97706" strokeWidth={2} dot={false} />
-                  )}
                 </LineChart>
               </ResponsiveContainer>
             </div>
           ) : <EmptyBlock title="No monthly reporting data" />}
         </Card>
 
-        {report.access.canViewForecast ? (
-          <ForecastCard report={report} title={presentation.forecastTitle} />
-        ) : (
-          <ContributorContextCard report={report} />
-        )}
       </section>
 
       <Card>
@@ -233,7 +194,7 @@ export default function ReportsPage() {
         {rows.length ? <><BreakdownTable rows={visibleRows} view={breakdown} /><PaginationBar pagination={breakdownPagination} noun={breakdown} onPageChange={setBreakdownPage} /></> : <EmptyBlock title="No breakdown data for this scope" hint="Try another fiscal year, reporting period or club." />}
       </Card>
 
-      <section className={`grid gap-4 ${report.access.canViewArchive ? 'xl:grid-cols-2' : ''}`}>
+      <section>
         <Card>
           <div className="flex items-center gap-2 border-b border-[#EDF2F7] px-5 py-4">
             <AlertTriangle size={16} className="text-[#D97706]" /><h2 className="text-[16px] font-bold">{presentation.attentionTitle}</h2>
@@ -251,27 +212,6 @@ export default function ReportsPage() {
           ) : <EmptyBlock title="No exceptions in this scope" hint="Approved spending remains within the current plan." />}
         </Card>
 
-        {report.access.canViewArchive && (
-          <Card>
-            <div className="flex items-center gap-2 border-b border-[#EDF2F7] px-5 py-4">
-              <CalendarClock size={16} /><div><h2 className="text-[16px] font-bold">Generated reports</h2><p className="text-[11px] text-text-muted">Monthly reports are also generated automatically.</p></div>
-            </div>
-            {snapshots.isLoading ? <LoadingBlock label="Loading report archive…" /> : snapshots.data?.length ? (
-              <div className="divide-y divide-[#EDF2F7]">
-                {snapshots.data.slice(0, 5).map((snapshot) => (
-                  <div key={snapshot.id} className="flex items-center gap-3 px-5 py-3 text-[12px]">
-                    <FileCheck2 size={15} className={snapshot.status === 'GENERATED' ? 'text-[#2F855A]' : 'text-[#D97706]'} />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold">{snapshot.period} · {snapshot.periodStart} to {snapshot.periodEnd}</p>
-                      <p className="truncate text-text-muted">{snapshot.failureReason ?? `Generated ${formatDateTime(snapshot.generatedAt)}`}</p>
-                    </div>
-                    <Pill tone={snapshot.status === 'GENERATED' ? 'green' : 'amber'}>{snapshot.status}</Pill>
-                  </div>
-                ))}
-              </div>
-            ) : <EmptyBlock title="No generated report yet" hint="Generate a snapshot now or wait for the next scheduled monthly run." />}
-          </Card>
-        )}
       </section>
     </div>
   );
@@ -283,8 +223,7 @@ function reportPresentation(view: ReportingDashboard['access']['view'], clubName
       title: 'Program Budget & Expense Overview',
       description: 'Compare clubs, monitor program-wide utilization and identify financial risks that need a Chairman decision.',
       trendTitle: 'Program spending pace',
-      trendDescription: 'Cumulative approved spending, planned budget and the current program projection.',
-      forecastTitle: 'Program forecast',
+      trendDescription: 'Cumulative approved spending compared with the approved program budget.',
       breakdownTitle: 'Program comparison',
       breakdownDescription: 'Start with clubs, then drill into events or spending categories.',
       attentionTitle: 'Program risks and exceptions',
@@ -296,8 +235,7 @@ function reportPresentation(view: ReportingDashboard['access']['view'], clubName
       title: 'Expense Control & Reconciliation',
       description: 'Review approved actuals, pending invoices, unplanned spending and budget variance across all clubs.',
       trendTitle: 'Actual vs planned control trend',
-      trendDescription: 'Use approved actuals and the current projection to spot reconciliation or overspend risks.',
-      forecastTitle: 'Financial projection',
+      trendDescription: 'Use approved actuals against the approved plan to spot reconciliation or overspend risks.',
       breakdownTitle: 'Financial analysis',
       breakdownDescription: 'Category is the default control view; club and event detail remain available for investigation.',
       attentionTitle: 'Control exceptions',
@@ -307,10 +245,9 @@ function reportPresentation(view: ReportingDashboard['access']['view'], clubName
     return {
       eyebrow: 'Club management',
       title: `${clubName ?? 'My Club'} Budget Report`,
-      description: 'Track your club’s approved budget, event spending, remaining funds and expected year-end position.',
+      description: 'Track your club’s approved budget, event spending and current remaining funds.',
       trendTitle: 'Club spending pace',
-      trendDescription: 'Cumulative approved spending, planned budget and the current club projection.',
-      forecastTitle: 'Club forecast',
+      trendDescription: 'Cumulative approved spending compared with the approved club budget.',
       breakdownTitle: 'Club spending detail',
       breakdownDescription: 'Inspect the club by event or category without exposing other clubs’ data.',
       attentionTitle: 'Club items requiring attention',
@@ -322,7 +259,6 @@ function reportPresentation(view: ReportingDashboard['access']['view'], clubName
     description: 'A read-only operational view of approved and pending club expenses for contributors who record spending.',
     trendTitle: 'Club actual vs planned progress',
     trendDescription: 'Approved spending is shown against the plan; pending records are excluded until reviewed.',
-    forecastTitle: '',
     breakdownTitle: 'Where the club has spent',
     breakdownDescription: 'Inspect approved spending by event or category. Program-level and other-club data are hidden.',
     attentionTitle: 'Expense records to follow up',
@@ -357,53 +293,8 @@ function ReportMetrics({ report }: { report: ReportingDashboard }) {
       <MetricCard label={clubView ? 'Club approved budget' : 'Program approved budget'} amount={report.summary.approvedBudget} hint={`${report.filters.source.planCount} plan(s) in scope`} icon={<WalletCards size={17} />} />
       <MetricCard label="Approved actuals" amount={report.summary.actualSpending} hint={`${Math.round(report.summary.utilization)}% of approved budget`} icon={<BarChart3 size={17} />} progress={report.summary.utilization} />
       <MetricCard label="Remaining" amount={report.summary.remaining} hint={report.summary.remaining < 0 ? 'Scope is over budget' : 'Budget still available'} icon={<Gauge size={17} />} danger={report.summary.remaining < 0} />
-      <MetricCard label={clubView ? 'Club forecast' : 'Program forecast'} amount={report.summary.forecastAmount} hint={`${report.summary.forecastConfidence.toLowerCase()} confidence`} icon={<TrendingUp size={17} />} danger={report.summary.forecastVariance < 0} />
+      <MetricCard label="Pending review" amount={report.summary.pendingReviewAmount} hint={`${report.summary.pendingReviewCount} invoice(s) awaiting review`} icon={<CalendarClock size={17} />} />
     </section>
-  );
-}
-
-function ForecastCard({ report, title }: { report: ReportingDashboard; title: string }) {
-  return (
-    <Card className="p-5">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2"><TrendingUp size={17} className="text-[#164844]" /><h2 className="text-[16px] font-bold">{title}</h2></div>
-        <Pill tone={report.summary.forecastConfidence === 'HIGH' ? 'green' : report.summary.forecastConfidence === 'MEDIUM' ? 'amber' : 'gray'}>
-          {report.summary.forecastConfidence} confidence
-        </Pill>
-      </div>
-      <div className="mt-5 rounded-lg bg-[#F7FAFC] p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Expected spend</p>
-        <p className="mt-1 text-[24px] font-bold"><Vnd amount={report.summary.forecastAmount} /></p>
-        <p className={`mt-2 text-[12px] ${report.summary.forecastVariance < 0 ? 'text-[#C53030]' : 'text-[#276749]'}`}>
-          {report.summary.forecastVariance < 0 ? 'Projected over budget by ' : 'Projected buffer of '}
-          <Vnd amount={Math.abs(report.summary.forecastVariance)} />
-        </p>
-      </div>
-      <div className="mt-4 flex items-start gap-2 text-[11px] leading-5 text-text-muted">
-        <Info size={14} className="mt-0.5 shrink-0" />
-        <p>{report.summary.forecastMethod} It is an explainable planning signal, not an AI prediction.</p>
-      </div>
-      <div className="mt-4 border-t border-[#EDF2F7] pt-4 text-[12px]">
-        <div className="flex justify-between"><span className="text-text-muted">Pending review</span><b><Vnd amount={report.summary.pendingReviewAmount} /></b></div>
-        <div className="mt-2 flex justify-between"><span className="text-text-muted">Unplanned approved</span><b><Vnd amount={report.summary.unplannedSpending} /></b></div>
-      </div>
-    </Card>
-  );
-}
-
-function ContributorContextCard({ report }: { report: ReportingDashboard }) {
-  return (
-    <Card className="p-5">
-      <div className="flex items-center gap-2"><Info size={17} className="text-[#164844]" /><h2 className="text-[16px] font-bold">Contributor view</h2></div>
-      <p className="mt-3 text-[12px] leading-5 text-text-muted">
-        This page supports expense entry and follow-up. It shows only your club’s approved plan and expense status; forecasting, exports, generated reports and other clubs are restricted.
-      </p>
-      <div className="mt-5 space-y-3 rounded-lg bg-[#F7FAFC] p-4 text-[12px]">
-        <div className="flex justify-between"><span className="text-text-muted">Approved invoices</span><b>{report.filters.source.approvedInvoiceCount}</b></div>
-        <div className="flex justify-between"><span className="text-text-muted">Pending invoices</span><b>{report.summary.pendingReviewCount}</b></div>
-        <div className="flex justify-between"><span className="text-text-muted">Unplanned approved</span><b><Vnd amount={report.summary.unplannedSpending} /></b></div>
-      </div>
-    </Card>
   );
 }
 
@@ -463,8 +354,4 @@ function formatMoney(value: number): string {
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(`${value}T00:00:00`));
-}
-
-function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
